@@ -5,3 +5,7 @@ node_modules/
 coverage/
 pnpm-lock.yaml
 .pnpm-store/
+.agents/
+.convex/
+packages/backend/.claude/
+packages/backend/convex/_generated/
