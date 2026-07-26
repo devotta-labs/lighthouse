@@ -13,7 +13,8 @@ services:
       - -ec
       - |
         if [ -s dump.sql.gz ]; then echo "dump.sql.gz already present"; exit 0; fi
-        wget --output-document dump.sql.gz "$$DUMP_URL"
+        wget --output-document dump.sql.gz.partial "$$DUMP_URL"
+        mv dump.sql.gz.partial dump.sql.gz
         echo "downloaded $$DUMP_URL"
     volumes:
       - db-dump:/dump
