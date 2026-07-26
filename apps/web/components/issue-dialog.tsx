@@ -2,6 +2,7 @@
 
 import { convexAction } from "@convex-dev/react-query"
 import { useQuery } from "@tanstack/react-query"
+import DOMPurify from "dompurify"
 import { ArrowSquareOutIcon, PaperclipIcon } from "@phosphor-icons/react"
 import { api } from "@workspace/backend/convex/_generated/api"
 import { Button } from "@workspace/ui/components/button"
@@ -26,6 +27,9 @@ const richText = cn(
   "[&_blockquote]:mt-2 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
   "[&_table]:mt-2 [&_table]:border-collapse [&_td]:border [&_td]:p-1.5 [&_th]:border [&_th]:p-1.5"
 )
+
+const sanitize = (html: string) =>
+  DOMPurify.sanitize(html, { ADD_ATTR: ["target"] })
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString("en-GB", {
@@ -88,7 +92,9 @@ export function IssueDialog({
               {details.descriptionHtml ? (
                 <div
                   className={cn("mt-4", richText)}
-                  dangerouslySetInnerHTML={{ __html: details.descriptionHtml }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitize(details.descriptionHtml),
+                  }}
                 />
               ) : (
                 <p className="mt-4 text-sm text-muted-foreground">
@@ -142,7 +148,9 @@ export function IssueDialog({
                         </div>
                         <div
                           className={cn("mt-1", richText)}
-                          dangerouslySetInnerHTML={{ __html: comment.bodyHtml }}
+                          dangerouslySetInnerHTML={{
+                            __html: sanitize(comment.bodyHtml),
+                          }}
                         />
                       </li>
                     ))}
