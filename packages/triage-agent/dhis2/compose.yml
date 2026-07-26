@@ -1,0 +1,69 @@
+name: dhis2
+
+# Template. Every image, version and database dump is an override — see README.md.
+services:
+  # Downloads the dump into a named volume once. Re-running is a no-op.
+  db-dump:
+    image: busybox:1.37
+    working_dir: /dump
+    environment:
+      DUMP_URL: ${DHIS2_DB_DUMP_URL:-https://databases.dhis2.org/sierra-leone/dev/dhis2-db-sierra-leone.sql.gz}
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -s dump.sql.gz ]; then echo "dump.sql.gz already present"; exit 0; fi
+        wget --output-document dump.sql.gz "$$DUMP_URL"
+        echo "downloaded $$DUMP_URL"
+    volumes:
+      - db-dump:/dump
+
+  db:
+    image: ${DHIS2_DB_IMAGE:-ghcr.io/baosystems/postgis:18-3.6}
+    restart: unless-stopped
+    depends_on:
+      db-dump:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: dhis2
+      POSTGRES_USER: dhis
+      POSTGRES_PASSWORD: dhis
+      PGPASSWORD: dhis
+    volumes:
+      - db:/var/lib/postgresql
+      - db-dump:/dump:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    # Deliberately over TCP: during the initdb restore Postgres listens on the
+    # unix socket only, so a socket-based check would report ready too early.
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'psql --no-password --quiet --username dhis postgres://127.0.0.1/dhis2 --command "SELECT 1" > /dev/null',
+        ]
+      start_period: 300s
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+  # No healthcheck: dhis2/core-dev images are distroless (jib), with no shell
+  # and no curl, so any healthcheck reports `unhealthy` forever. Poll the server
+  # from the sandbox instead — see README.md.
+  web:
+    image: ${DHIS2_IMAGE:-dhis2/core-dev:master}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Not JAVA_OPTS: the distroless entrypoint is a bare `java -cp`, which
+      # ignores it. JAVA_TOOL_OPTIONS is read by the JVM itself.
+      JAVA_TOOL_OPTIONS: ${DHIS2_JAVA_OPTS:--Xms1g -Xmx4g}
+    volumes:
+      - ./dhis.conf:/opt/dhis2/dhis.conf:ro
+    ports:
+      - "${DHIS2_PORT:-8080}:8080"
+
+volumes:
+  db: {}
+  db-dump: {}
