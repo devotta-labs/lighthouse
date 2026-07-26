@@ -3,6 +3,12 @@ name: dhis2
 # Template. Every image, version and database dump is an override — see README.md.
 services:
   # Downloads the dump into a named volume once. Re-running is a no-op.
+  #
+  # busybox wget does no TLS certificate validation (verified against
+  # expired.badssl.com and self-signed.badssl.com on busybox:1.37), so this
+  # container does not need the sandbox proxy CA that the README note covers.
+  # The trade-off is an unauthenticated fetch of a public demo database, which
+  # is acceptable here; anything that starts validating certs will need the CA.
   db-dump:
     image: busybox:1.37
     working_dir: /dump
@@ -13,7 +19,15 @@ services:
       - -ec
       - |
         if [ -s dump.sql.gz ]; then echo "dump.sql.gz already present"; exit 0; fi
-        wget --output-document dump.sql.gz.partial "$$DUMP_URL"
+        # Downloaded to a temp name and renamed only on success. Writing
+        # straight to dump.sql.gz would let an interrupted download leave a
+        # non-empty file that the check above mistakes for a finished one, and
+        # the next run would restore a truncated archive.
+        if ! wget --output-document dump.sql.gz.partial "$$DUMP_URL"; then
+          rm -f dump.sql.gz.partial
+          echo "failed to download $$DUMP_URL" >&2
+          exit 1
+        fi
         mv dump.sql.gz.partial dump.sql.gz
         echo "downloaded $$DUMP_URL"
     volumes:
