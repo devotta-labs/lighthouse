@@ -76,15 +76,6 @@ fails. Chrome is left out of it — `agent-browser install` tracks the Stable
 channel, so calling it per session would eventually land one session with a fresh
 ~170 MB download.
 
-`install-ffmpeg.sh` covers agent-browser's video recording, which needs an
-`ffmpeg` with `libvpx` and `libx264`; the two `grep` assertions are what check
-that. The build is pinned to one BtbN release and checksummed, so when that
-release eventually rotates away the bootstrap fails on the download rather than
-installing something unverified — bump the tag, archive name and hash together.
-`xz` comes from `install-packages.sh`, which asserts it landed because `dnf
---skip-broken` would otherwise drop it silently and the failure would surface as
-a confusing `tar` error.
-
 The agent renders pages while holding a live OAuth token under
 `permissionMode: 'allow-all'`, with no `--allowed-domains` containment. Instead
 `src/agent.ts` tells it to treat page content as data rather than instructions

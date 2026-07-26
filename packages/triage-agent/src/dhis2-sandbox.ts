@@ -16,7 +16,7 @@ type SessionStep = {
 
 type ProjectStep = SessionStep & { workDir: string }
 
-const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-3"
+const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser-4"
 
 const TEMPLATE_DIR_NAME = "dhis2"
 
@@ -28,7 +28,6 @@ type BootstrapScript =
   | "add-skills"
   | "install-agent-browser"
   | "install-compose"
-  | "install-ffmpeg"
   | "install-packages"
   | "start-dockerd"
   | "upgrade-agent-browser"
@@ -44,7 +43,6 @@ const INSTALL_PACKAGES = bootstrapScript("install-packages")
 const INSTALL_COMPOSE = bootstrapScript("install-compose")
 const START_DOCKERD = bootstrapScript("start-dockerd")
 const INSTALL_AGENT_BROWSER = bootstrapScript("install-agent-browser")
-const INSTALL_FFMPEG = bootstrapScript("install-ffmpeg")
 const UPGRADE_AGENT_BROWSER = bootstrapScript("upgrade-agent-browser")
 const ADD_SKILLS = bootstrapScript("add-skills")
 
@@ -151,12 +149,6 @@ export const dhis2SandboxConfig: HarnessAgentSandboxConfig = {
         session,
         command: INSTALL_AGENT_BROWSER,
         what: "install agent-browser and Chrome in the sandbox",
-        abortSignal,
-      }),
-      runOrThrow({
-        session,
-        command: INSTALL_FFMPEG,
-        what: "install ffmpeg for agent-browser video recording in the sandbox",
         abortSignal,
       }),
     ])
