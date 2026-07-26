@@ -56,13 +56,13 @@ All three are environment overrides; nothing else needs editing. Put them in a
 `.env` file next to `compose.yml` (Compose reads it automatically) or prefix the
 command.
 
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `DHIS2_IMAGE` | `dhis2/core-dev:master` | DHIS2 version |
-| `DHIS2_DB_DUMP_URL` | `…/sierra-leone/dev/dhis2-db-sierra-leone.sql.gz` | Database dump |
-| `DHIS2_DB_IMAGE` | `ghcr.io/baosystems/postgis:18-3.6` | Postgres/PostGIS version |
-| `DHIS2_PORT` | `8080` | Host port |
-| `DHIS2_JAVA_OPTS` | `-Xms1g -Xmx4g` | JVM heap |
+| Variable            | Default                                           | What it does             |
+| ------------------- | ------------------------------------------------- | ------------------------ |
+| `DHIS2_IMAGE`       | `dhis2/core-dev:master`                           | DHIS2 version            |
+| `DHIS2_DB_DUMP_URL` | `…/sierra-leone/dev/dhis2-db-sierra-leone.sql.gz` | Database dump            |
+| `DHIS2_DB_IMAGE`    | `ghcr.io/baosystems/postgis:18-3.6`               | Postgres/PostGIS version |
+| `DHIS2_PORT`        | `8080`                                            | Host port                |
+| `DHIS2_JAVA_OPTS`   | `-Xms1g -Xmx4g`                                   | JVM heap                 |
 
 Nothing here is pinned; override freely.
 
@@ -84,7 +84,7 @@ DHIS2_DB_DUMP_URL=https://databases.dhis2.org/sierra-leone/2.42.1/dhis2-db-sierr
 
 ## Switching to a different dump
 
-The dump is cached in a volume and the database is only restored on a *fresh*
+The dump is cached in a volume and the database is only restored on a _fresh_
 data directory, so changing `DHIS2_DB_DUMP_URL` alone has no effect on an
 existing stack. Discard both volumes first:
 
@@ -93,7 +93,7 @@ sudo docker compose down --volumes
 DHIS2_DB_DUMP_URL=… sudo docker compose up -d
 ```
 
-Changing only `DHIS2_IMAGE` does *not* need a reset — recreate `web` and let it
+Changing only `DHIS2_IMAGE` does _not_ need a reset — recreate `web` and let it
 migrate the existing database:
 
 ```bash
