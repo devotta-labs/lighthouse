@@ -20,11 +20,10 @@ sudo docker compose up -d
 until curl -fsS -u admin:district http://localhost:8080/api/system/info > /dev/null 2>&1; do sleep 5; done
 ```
 
-**Start is about 1–2 minutes with the defaults** — the images below are already
-pulled into this sandbox, so the time goes on downloading the dump, restoring it,
-then Flyway migrations and startup. Selecting any other version adds a pull, for
-3–5 minutes total. Give the command a generous Bash timeout (up to 1800000 ms is
-allowed) so it finishes in one call.
+**Start is about 3–5 minutes.** No images are cached, so the time goes on
+pulling them, downloading the dump, restoring it, then Flyway migrations and
+startup. Give the command a generous Bash timeout (up to 1800000 ms is allowed)
+so it finishes in one call.
 
 Poll from the sandbox rather than with `docker compose up --wait`. `--wait` only
 covers `db`, because `dhis2/core-dev` images are distroless — no shell, no curl —
@@ -47,6 +46,10 @@ curl -fsS -u admin:district http://localhost:8080/api/system/info | head -40
 Default credentials are whatever the dump ships with — `admin` / `district` for
 the Sierra Leone database.
 
+The browser reaches the same `http://localhost:8080` from inside the sandbox, so
+`agent-browser open http://localhost:8080` works as soon as the poll above
+returns. Log in through the UI with those credentials.
+
 ## Swapping versions, images and dumps
 
 All three are environment overrides; nothing else needs editing. Put them in a
@@ -55,14 +58,13 @@ command.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `DHIS2_IMAGE` | `dhis2/core-dev:master` (pre-pulled) | DHIS2 version |
+| `DHIS2_IMAGE` | `dhis2/core-dev:master` | DHIS2 version |
 | `DHIS2_DB_DUMP_URL` | `…/sierra-leone/dev/dhis2-db-sierra-leone.sql.gz` | Database dump |
-| `DHIS2_DB_IMAGE` | `ghcr.io/baosystems/postgis:18-3.6` (pre-pulled) | Postgres/PostGIS version |
+| `DHIS2_DB_IMAGE` | `ghcr.io/baosystems/postgis:18-3.6` | Postgres/PostGIS version |
 | `DHIS2_PORT` | `8080` | Host port |
 | `DHIS2_JAVA_OPTS` | `-Xms1g -Xmx4g` | JVM heap |
 
-Only the defaults are pre-pulled — everything else works identically, just with
-a pull first. Nothing here is pinned; override freely.
+Nothing here is pinned; override freely.
 
 Released versions live in `dhis2/core` and development builds in
 `dhis2/core-dev` on Docker Hub — tags include `master`, `2.43`, `2.42`,

@@ -1,8 +1,6 @@
 name: dhis2
 
-# Template. Every image, version and database dump is an override — see README.md.
 services:
-  # Downloads the dump into a named volume once. Re-running is a no-op.
   db-dump:
     image: busybox:1.37
     working_dir: /dump
@@ -34,8 +32,6 @@ services:
       - db:/var/lib/postgresql
       - db-dump:/dump:ro
       - ./initdb:/docker-entrypoint-initdb.d:ro
-    # Deliberately over TCP: during the initdb restore Postgres listens on the
-    # unix socket only, so a socket-based check would report ready too early.
     healthcheck:
       test:
         [
@@ -47,9 +43,6 @@ services:
       timeout: 5s
       retries: 120
 
-  # No healthcheck: dhis2/core-dev images are distroless (jib), with no shell
-  # and no curl, so any healthcheck reports `unhealthy` forever. Poll the server
-  # from the sandbox instead — see README.md.
   web:
     image: ${DHIS2_IMAGE:-dhis2/core-dev:master}
     restart: unless-stopped
@@ -57,8 +50,6 @@ services:
       db:
         condition: service_healthy
     environment:
-      # Not JAVA_OPTS: the distroless entrypoint is a bare `java -cp`, which
-      # ignores it. JAVA_TOOL_OPTIONS is read by the JVM itself.
       JAVA_TOOL_OPTIONS: ${DHIS2_JAVA_OPTS:--Xms1g -Xmx4g}
     volumes:
       - ./dhis.conf:/opt/dhis2/dhis.conf:ro

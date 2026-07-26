@@ -9,10 +9,6 @@ import { createTriageAgent } from "./agent.ts"
 
 type TriageAgent = ReturnType<typeof createTriageAgent>
 
-/**
- * `HarnessAgent` requires a session on every call, but `runAgentTUI` drives a
- * plain `Agent`. This adapter pins one session for the lifetime of the TUI.
- */
 function createTUIAgent({
   agent,
   session,
@@ -35,7 +31,6 @@ function requireEnv(name: string, hint: string): string {
   return value
 }
 
-// `vercel env pull` writes .env.local. Values already in the environment win.
 const envFile = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
