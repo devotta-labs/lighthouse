@@ -16,7 +16,7 @@ type SessionStep = {
 
 type ProjectStep = SessionStep & { workDir: string }
 
-const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-2"
+const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-3"
 
 const TEMPLATE_DIR_NAME = "dhis2"
 
