@@ -2,10 +2,12 @@ import { v } from "convex/values"
 
 import { mutation, query } from "./_generated/server"
 
+const BOARD_LIMIT = 500
+
 export const board = query({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("tickets").collect()
+    return await ctx.db.query("tickets").order("desc").take(BOARD_LIMIT)
   },
 })
 
