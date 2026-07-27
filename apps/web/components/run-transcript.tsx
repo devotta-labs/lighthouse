@@ -48,6 +48,8 @@ import {
 } from "@workspace/ui/components/message-scroller"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { formatDuration } from "@/lib/format-duration"
+
 type Part = TriageUIMessage["parts"][number]
 type TriageToolPart = ToolUIPart<TriageUITools> | DynamicToolUIPart
 type ToolPartType = TriageToolPart["type"]
@@ -555,6 +557,45 @@ function TranscriptMessage({
   )
 }
 
+function findFinalResponse(messages: TriageUIMessage[]) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]
+    if (!message || message.role === "user") continue
+    const segments = segmentParts(message.id, message.parts)
+    for (let j = segments.length - 1; j >= 0; j--) {
+      const segment = segments[j]
+      if (segment?.kind === "text") return segment
+    }
+  }
+  return null
+}
+
+function WorkedForHeader({
+  label,
+  open,
+  onToggle,
+}: {
+  label: string
+  open: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      <CaretRightIcon
+        className={cn(
+          "size-3 shrink-0 transition-transform",
+          open && "rotate-90"
+        )}
+      />
+    </button>
+  )
+}
+
 function currentActivityLabel(messages: TriageUIMessage[]) {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]
@@ -600,14 +641,17 @@ export function RunTranscript({
   workflowRunId,
   runStatus,
   runError,
+  workedForMs,
   onActivity,
 }: {
   workflowRunId: string
   runStatus: "queued" | "running" | "succeeded" | "failed"
   runError?: string
+  workedForMs: number | null
   onActivity: (at: number) => void
 }) {
   const [connection] = useState(createRunStreamConnection)
+  const [workOpen, setWorkOpen] = useState(false)
 
   useEffect(() => connection.connect(), [connection])
 
@@ -624,6 +668,16 @@ export function RunTranscript({
 
   const isStreaming = status === "submitted" || status === "streaming"
   const liveLabel = useMemo(() => currentActivityLabel(messages), [messages])
+  const collapsed =
+    runStatus === "succeeded" && !isStreaming && messages.length > 0
+  const finalResponse = useMemo(
+    () => (collapsed ? findFinalResponse(messages) : null),
+    [collapsed, messages]
+  )
+  const workedLabel =
+    workedForMs === null
+      ? "Worked"
+      : `Worked for ${formatDuration(workedForMs)}`
 
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
@@ -639,14 +693,25 @@ export function RunTranscript({
                   </MarkerContent>
                 </Marker>
               )}
-            {messages.map((message, index) => (
-              <MessageScrollerItem key={message.id} messageId={message.id}>
-                <TranscriptMessage
-                  message={message}
-                  streaming={isStreaming && index === messages.length - 1}
-                />
-              </MessageScrollerItem>
-            ))}
+            {collapsed && (
+              <WorkedForHeader
+                label={workedLabel}
+                open={workOpen}
+                onToggle={() => setWorkOpen((value) => !value)}
+              />
+            )}
+            {(!collapsed || workOpen) &&
+              messages.map((message, index) => (
+                <MessageScrollerItem key={message.id} messageId={message.id}>
+                  <TranscriptMessage
+                    message={message}
+                    streaming={isStreaming && index === messages.length - 1}
+                  />
+                </MessageScrollerItem>
+              ))}
+            {collapsed && !workOpen && finalResponse && (
+              <Response key={finalResponse.key}>{finalResponse.text}</Response>
+            )}
             {isStreaming && (
               <Marker>
                 <MarkerContent className="shimmer">{liveLabel}…</MarkerContent>

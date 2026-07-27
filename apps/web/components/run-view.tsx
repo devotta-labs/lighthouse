@@ -116,6 +116,11 @@ export function RunView({ runId }: { runId: string }) {
             workflowRunId={run.workflowRunId}
             runStatus={run.status}
             runError={run.error}
+            workedForMs={
+              run.startedAt !== undefined && run.finishedAt !== undefined
+                ? run.finishedAt - run.startedAt
+                : null
+            }
             onActivity={onActivity}
           />
         ) : (
