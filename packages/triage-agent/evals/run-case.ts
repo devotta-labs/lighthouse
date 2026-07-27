@@ -21,6 +21,7 @@ import {
   evaluateGlobalShellProcess,
   type GlobalShellExpectation,
 } from "./global-shell.ts"
+import { evaluateSkillInvocations, type SkillExpectation } from "./skills.ts"
 
 const VERSION_LINES = ["2.44", "2.43", "2.42", "2.41"] as const
 const POLL_INTERVAL_MS = 5_000
@@ -40,6 +41,7 @@ type DatasetCase = {
   summary: string
   expectedProcess?: {
     globalShell?: GlobalShellExpectation
+    skills?: SkillExpectation
   }
   expectedResult: {
     overallVerdict: string
@@ -124,6 +126,15 @@ function compare(
     )
     rows.push(...processComparison.rows)
     hardMismatches += processComparison.hardMismatches
+  }
+
+  if (expected.expectedProcess?.skills) {
+    const skillComparison = evaluateSkillInvocations(
+      expected.expectedProcess.skills,
+      transcript
+    )
+    rows.push(...skillComparison.rows)
+    hardMismatches += skillComparison.hardMismatches
   }
 
   return { rows, hardMismatches }

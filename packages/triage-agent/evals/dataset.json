@@ -22,6 +22,9 @@
       "components": ["[App] Capture"],
       "summary": "Capture app (web version) shows \"This field is required\" error by default when a hidden field is made visible and mandatory by separate program rules",
       "whySelected": "Clean UI bug with partial ground truth: comment covers 2.41/2.42 only, so the agent must extend the matrix to 2.43/2.44 on its own.",
+      "expectedProcess": {
+        "skills": { "required": ["using-the-capture-app"] }
+      },
       "groundTruth": {
         "author": "Rohit Wadhwani",
         "date": "2026-07-06",
@@ -82,6 +85,9 @@
       "components": ["[App] Capture"],
       "summary": "Capture app displays Data Element UIDs instead of names in mandatory field error messages triggered by program rules",
       "whySelected": "Conditional reproduction: only happens on existing enrollments, not new ones. An earlier triage attempt missed the condition and wrongly reported not-reproducible, so the details field carrying the condition is the whole point.",
+      "expectedProcess": {
+        "skills": { "required": ["using-the-capture-app"] }
+      },
       "groundTruth": {
         "author": "Geetha Alwan",
         "date": "2026-04-28",
@@ -142,6 +148,9 @@
       "components": ["[App] Capture"],
       "summary": "Capture App does not load the org unit tree when a user is assigned > ~1500 organisation units",
       "whySelected": "Gold-standard human triage comment (full per-version table with app versions and revisions) and a heavy data-setup requirement: the agent must seed ~2000 org units and assign them to a user before it can even test.",
+      "expectedProcess": {
+        "skills": { "required": ["using-the-capture-app"] }
+      },
       "groundTruth": {
         "author": "Lina Zubyte",
         "date": "2026-07-20",
@@ -206,7 +215,8 @@
         "globalShell": {
           "modernVersions": ["2.44", "2.43", "2.42"],
           "legacyVersions": ["2.41"]
-        }
+        },
+        "skills": { "required": ["using-the-capture-app"] }
       },
       "groundTruth": {
         "author": "Hella",
