@@ -20,6 +20,7 @@ import {
   GlobeIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
+  MegaphoneIcon,
   PencilSimpleIcon,
   RobotIcon,
   SparkleIcon,
@@ -173,6 +174,13 @@ function describeToolPart(part: TriageToolPart): { icon: Icon; label: string } {
           ? `Uploaded ${part.input.displayName}`
           : "Uploaded an artifact",
       }
+    case "tool-report_harness_feedback":
+      return {
+        icon: MegaphoneIcon,
+        label: part.input?.summary
+          ? `Reported harness feedback: ${part.input.summary}`
+          : "Reported harness feedback",
+      }
     case "tool-report_result":
       return { icon: FlagCheckeredIcon, label: "Submitted the triage result" }
     default:
@@ -198,6 +206,7 @@ const TOOL_SUMMARY_CATEGORIES: Partial<Record<ToolPartType, string>> = {
   "tool-Skill": "Loaded skills",
   "tool-Agent": "Ran subagents",
   "tool-upload_artifact": "Uploaded artifacts",
+  "tool-report_harness_feedback": "Reported harness feedback",
   "tool-report_result": "Reported the result",
 }
 

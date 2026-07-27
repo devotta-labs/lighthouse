@@ -51,6 +51,26 @@ export const triageResultSchema = z.object({
 
 export type TriageResult = z.infer<typeof triageResultSchema>
 
+export const harnessFeedbackSchema = z.object({
+  category: z
+    .enum(["environment", "tooling", "instructions"])
+    .describe(
+      "environment = the sandbox, network, or other infrastructure failed or misbehaved. tooling = a tool you needed was broken, missing, or inadequate. instructions = your instructions or a skill did not match how something actually behaves."
+    ),
+  summary: z
+    .string()
+    .describe(
+      "One line naming the problem, written so that reports of the same problem from different runs read alike."
+    ),
+  detail: z
+    .string()
+    .describe(
+      "What you were trying to do, what happened instead (exact commands, error messages, observed behavior), and the workaround you used if you found one."
+    ),
+})
+
+export type HarnessFeedback = z.infer<typeof harnessFeedbackSchema>
+
 export type TriageArtifact = {
   displayName: string
   fileName: string
@@ -62,6 +82,7 @@ export type TriageRunSink = {
   reportResult: (result: TriageResult) => Promise<void>
   uploadArtifact: (artifact: TriageArtifact) => Promise<string>
   reportFailure: (error: string) => Promise<void>
+  reportHarnessFeedback: (feedback: HarnessFeedback) => Promise<void>
 }
 
 const MIME_TYPES: Record<string, string> = {
@@ -116,6 +137,16 @@ export function createTriageTools(sink: TriageRunSink) {
           data,
         })
         return { uploaded: true, artifactId, bytes: data.length }
+      },
+    }),
+
+    report_harness_feedback: tool({
+      description:
+        "Report a problem in your harness or environment to the people who maintain it: infrastructure that failed, a tool that was broken, missing, or inadequate, or instructions/skills that have drifted from how things actually behave. File only when the problem was outside your control and cost you real effort (you retried, worked around it, or degraded your approach); a hiccup one retry fixed does not qualify. One call per distinct problem, filed as soon as you have worked past it. This is a side channel: it never affects the triage verdict and never replaces report_result. Blockers caused by the ticket itself belong in a blocked check, not here.",
+      inputSchema: harnessFeedbackSchema,
+      execute: async (feedback) => {
+        await sink.reportHarnessFeedback(feedback)
+        return { recorded: true }
       },
     }),
 

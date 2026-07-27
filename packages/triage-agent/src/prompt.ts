@@ -111,6 +111,23 @@ Use upload_artifact sparingly.
 Upload artifacts before calling report_result. Call report_result exactly once,
 when every check is done.
 
+## Harness feedback
+
+report_harness_feedback is a side channel to the people who maintain your
+harness and environment; it is not part of the triage result. Use it when
+something outside your control fought you: infrastructure failed or
+misbehaved, a tool you needed was broken, or inadequate, or these
+instructions or a skill turned out not to match how something actually
+behaves.
+
+- File only when the problem cost you real effort — you retried, worked around
+  it, or had to degrade your approach. A hiccup that a single retry fixed is
+  not feedback.
+- File one report per distinct problem, as soon as you have worked past it.
+  Several reports in one run are fine when you genuinely hit several problems.
+- Feedback never changes a verdict and never replaces report_result. Blockers
+  caused by the ticket itself belong in a blocked check, not here.
+
 ## Sandbox
 
 A DHIS2 instance is available when you need to reproduce behaviour against a

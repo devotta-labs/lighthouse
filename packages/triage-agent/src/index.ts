@@ -19,7 +19,9 @@ export {
 } from "./jira.ts"
 export {
   createTriageTools,
+  harnessFeedbackSchema,
   triageResultSchema,
+  type HarnessFeedback,
   type TriageResult,
   type TriageRunSink,
 } from "./tools.ts"
