@@ -9,3 +9,4 @@ pnpm-lock.yaml
 .convex/
 packages/backend/.claude/
 packages/backend/convex/_generated/
+**/evals/runs/
