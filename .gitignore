@@ -46,3 +46,8 @@ next-env.d.ts
 
 # mcp
 .playwright-mcp
+
+# workflow devkit
+.workflow-data
+.swc
+**/app/.well-known/workflow

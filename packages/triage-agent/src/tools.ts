@@ -1,0 +1,132 @@
+import { tool } from "ai"
+import { z } from "zod"
+
+const checkSchema = z.object({
+  dhis2Version: z
+    .string()
+    .describe(
+      'The DHIS2 version line this check ran against, e.g. "2.44 (dev)", "2.43", "2.42", "2.41".'
+    ),
+  apps: z
+    .array(
+      z.object({
+        id: z.string().describe('App id, e.g. "capture".'),
+        version: z
+          .string()
+          .describe(
+            "The exact app version that was tested, as reported by the instance."
+          ),
+      })
+    )
+    .describe(
+      "The apps involved in this check with the exact versions tested. Empty for API-only checks."
+    ),
+  verdict: z
+    .enum(["reproduced", "notReproduced", "blocked"])
+    .describe(
+      "reproduced = the bug was observed on this version. notReproduced = the steps ran to completion and the bug was not observed. blocked = the check could not be executed; details must say what blocked it."
+    ),
+  details: z
+    .string()
+    .describe(
+      "Concrete observations only: exact error messages, response codes, observed vs expected values, and the conditions under which they occurred. No speculation about causes."
+    ),
+})
+
+export const triageResultSchema = z.object({
+  overallVerdict: z
+    .enum(["reproduced", "notReproducible", "needsHuman"])
+    .describe(
+      "reproduced = observed on at least one version. notReproducible = every executed check came back clean. needsHuman = checks were blocked or the evidence is inconclusive."
+    ),
+  summary: z
+    .string()
+    .describe(
+      "A short factual summary of what was observed across versions. State facts and observations only; do not infer root causes or guess at explanations."
+    ),
+  checks: z
+    .array(checkSchema)
+    .describe("One entry per DHIS2 version tested, newest first."),
+})
+
+export type TriageResult = z.infer<typeof triageResultSchema>
+
+export type TriageArtifact = {
+  displayName: string
+  fileName: string
+  fileType: string
+  data: Uint8Array
+}
+
+export type TriageRunSink = {
+  reportResult: (result: TriageResult) => Promise<void>
+  uploadArtifact: (artifact: TriageArtifact) => Promise<string>
+  reportFailure: (error: string) => Promise<void>
+}
+
+const MIME_TYPES: Record<string, string> = {
+  webm: "video/webm",
+  mp4: "video/mp4",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  json: "application/json",
+  har: "application/json",
+  txt: "text/plain",
+  log: "text/plain",
+  csv: "text/csv",
+  html: "text/html",
+  pdf: "application/pdf",
+}
+
+function fileTypeFor(fileName: string): string {
+  const extension = fileName.split(".").pop()?.toLowerCase() ?? ""
+  return MIME_TYPES[extension] ?? "application/octet-stream"
+}
+
+export function createTriageTools(sink: TriageRunSink) {
+  return {
+    upload_artifact: tool({
+      description:
+        "Upload a file from the sandbox as an artifact of this triage run. Use sparingly: when the bug is reproduced in an app UI, upload exactly one screen recording of the reproduction on the newest version where it reproduces. For API-only bugs a small evidence file (API response, log excerpt) is enough, and zero artifacts is fine when the result details already carry the evidence.",
+      inputSchema: z.object({
+        path: z
+          .string()
+          .describe("Absolute path of the file inside the sandbox."),
+        displayName: z
+          .string()
+          .describe(
+            'Short human-readable name shown in the tracker, e.g. "Reproduction recording (2.44)".'
+          ),
+      }),
+      execute: async ({ path, displayName }, { experimental_sandbox }) => {
+        if (!experimental_sandbox) {
+          return { error: "No sandbox session available." }
+        }
+        const data = await experimental_sandbox.readBinaryFile({ path })
+        if (!data || data.length === 0) {
+          return { error: `File not found or empty: ${path}` }
+        }
+        const fileName = path.split("/").pop() ?? path
+        const artifactId = await sink.uploadArtifact({
+          displayName,
+          fileName,
+          fileType: fileTypeFor(fileName),
+          data,
+        })
+        return { uploaded: true, artifactId, bytes: data.length }
+      },
+    }),
+
+    report_result: tool({
+      description:
+        "Submit the final structured result of this triage run. Call this exactly once, after all version checks are done and any artifacts are uploaded. Report only what you directly observed: never infer a verdict for a version you did not test, and never speculate about causes.",
+      inputSchema: triageResultSchema,
+      execute: async (result) => {
+        await sink.reportResult(result)
+        return { recorded: true }
+      },
+    }),
+  }
+}
