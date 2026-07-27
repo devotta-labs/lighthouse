@@ -6,6 +6,18 @@ import type { HarnessAgentSession } from "@ai-sdk/harness/agent"
 import { runAgentTUI, type AgentTUIAgent } from "@ai-sdk/tui"
 
 import { createTriageAgent } from "./agent.ts"
+import {
+  createConvexClient,
+  createConvexRunSink,
+  createRun,
+} from "./convex-run.ts"
+import {
+  buildTriagePrompt,
+  fetchIssue,
+  ticketFields,
+  ticketSnapshot,
+} from "./jira.ts"
+import { createTriageTools } from "./tools.ts"
 
 type TriageAgent = ReturnType<typeof createTriageAgent>
 
@@ -31,6 +43,12 @@ function requireEnv(name: string, hint: string): string {
   return value
 }
 
+const jiraKey = process.argv[2]
+if (!jiraKey || !/^DHIS2-\d+$/.test(jiraKey)) {
+  console.error("Usage: tsx src/tui.ts DHIS2-XXXXX")
+  process.exit(1)
+}
+
 const envFile = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -46,15 +64,29 @@ requireEnv(
   "VERCEL_OIDC_TOKEN",
   "Run `vercel env pull .env.local` to refresh it."
 )
+const convexUrl = process.env.CONVEX_URL ?? "http://127.0.0.1:3210"
 
-const agent = createTriageAgent(oauthToken)
+const issue = await fetchIssue(jiraKey)
+const client = createConvexClient(convexUrl)
+const { runId } = await createRun(
+  client,
+  ticketFields(issue),
+  ticketSnapshot(issue)
+)
+console.log(`Loaded ${issue.key}: ${issue.fields.summary} (run ${runId})`)
+
+const agent = createTriageAgent({
+  oauthToken,
+  tools: createTriageTools(createConvexRunSink(client, runId)),
+  additionalInstructions: `## Your assigned ticket\n\n${buildTriagePrompt(issue)}`,
+})
 
 console.log("Starting sandbox and Claude Code bridge…")
 const session = await agent.createSession()
 
 try {
   await runAgentTUI({
-    title: "DHIS2 Triage (Claude Code)",
+    title: `DHIS2 Triage — ${issue.key}`,
     agent: createTUIAgent({ agent, session }),
     tools: "auto-collapsed",
     reasoning: "collapsed",

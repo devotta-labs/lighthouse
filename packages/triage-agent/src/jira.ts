@@ -1,0 +1,88 @@
+import { adfToText } from "./adf.ts"
+
+export const JIRA_BASE_URL = "https://dhis2.atlassian.net"
+
+export type JiraIssue = {
+  key: string
+  fields: {
+    summary: string
+    description?: unknown
+    issuetype?: { name?: string }
+    versions?: Array<{ name?: string }>
+    attachment?: Array<{
+      filename: string
+      mimeType: string
+      size: number
+      content: string
+    }>
+  }
+}
+
+export async function fetchIssue(jiraKey: string): Promise<JiraIssue> {
+  const url = new URL(`${JIRA_BASE_URL}/rest/api/3/issue/${jiraKey}`)
+  url.searchParams.set(
+    "fields",
+    "summary,description,issuetype,versions,attachment"
+  )
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`Jira fetch for ${jiraKey} failed: ${response.status}`)
+  }
+  return (await response.json()) as JiraIssue
+}
+
+export function issueDescription(issue: JiraIssue): string {
+  return adfToText(issue.fields.description)
+}
+
+export function buildTriagePrompt(issue: JiraIssue): string {
+  const description = issueDescription(issue)
+  const attachments = (issue.fields.attachment ?? []).map(
+    (attachment) =>
+      `- ${attachment.filename} (${attachment.mimeType}, ${attachment.size} bytes): ${attachment.content}`
+  )
+  const affectedVersions = (issue.fields.versions ?? [])
+    .map((version) => version.name)
+    .filter(Boolean)
+    .join(", ")
+
+  return [
+    `Triage this DHIS2 bug ticket.`,
+    ``,
+    `Ticket: ${issue.key}`,
+    `Summary: ${issue.fields.summary}`,
+    affectedVersions
+      ? `Affected versions as reported (unverified): ${affectedVersions}`
+      : undefined,
+    ``,
+    `Description:`,
+    description || "(no description)",
+    attachments.length ? `` : undefined,
+    attachments.length ? `Attachments (downloadable):` : undefined,
+    ...attachments,
+    ``,
+    `Work through the full version matrix, then submit your result with the report_result tool.`,
+  ]
+    .filter((line) => line !== undefined)
+    .join("\n")
+}
+
+export function ticketFields(issue: JiraIssue) {
+  return {
+    jiraKey: issue.key,
+    summary: issue.fields.summary,
+    jiraUrl: `${JIRA_BASE_URL}/browse/${issue.key}`,
+    issueType: issue.fields.issuetype?.name,
+  }
+}
+
+export function ticketSnapshot(issue: JiraIssue) {
+  return {
+    summary: issue.fields.summary,
+    description: issueDescription(issue),
+    comments: [],
+    affectedVersions: (issue.fields.versions ?? [])
+      .map((version) => version.name)
+      .filter((name): name is string => Boolean(name)),
+  }
+}

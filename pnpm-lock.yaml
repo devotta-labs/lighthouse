@@ -173,6 +173,18 @@ importers:
       '@ai-sdk/tui':
         specifier: ^1.0.38
         version: 1.0.38(zod@4.4.3)
+      '@workspace/backend':
+        specifier: workspace:*
+        version: link:../backend
+      ai:
+        specifier: ^7.0.37
+        version: 7.0.37(zod@4.4.3)
+      convex:
+        specifier: ^1.42.3
+        version: 1.42.3(react@19.2.4)
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: ^20.19.41
