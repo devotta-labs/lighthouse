@@ -48,6 +48,9 @@ importers:
       '@workspace/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@workspace/triage-agent':
+        specifier: workspace:*
+        version: link:../../packages/triage-agent
       '@workspace/ui':
         specifier: workspace:*
         version: link:../../packages/ui

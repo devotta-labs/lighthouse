@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
-import { join, posix, relative, sep } from "node:path"
-import { fileURLToPath } from "node:url"
+import { dirname, join, posix, relative, sep } from "node:path"
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent"
 
@@ -20,9 +19,25 @@ const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser-4"
 
 const TEMPLATE_DIR_NAME = "dhis2"
 
-const TEMPLATE_SOURCE_DIR = fileURLToPath(
-  new URL(`../${TEMPLATE_DIR_NAME}`, import.meta.url)
-)
+function findPackageDir(): string {
+  let dir = process.cwd()
+  for (;;) {
+    if (existsSync(join(dir, "pnpm-workspace.yaml"))) {
+      return join(dir, "packages", "triage-agent")
+    }
+    const parent = dirname(dir)
+    if (parent === dir) {
+      throw new Error(
+        "Could not locate the workspace root (pnpm-workspace.yaml) to resolve triage-agent sandbox assets."
+      )
+    }
+    dir = parent
+  }
+}
+
+const PACKAGE_DIR = findPackageDir()
+
+const TEMPLATE_SOURCE_DIR = join(PACKAGE_DIR, TEMPLATE_DIR_NAME)
 
 type BootstrapScript =
   | "add-skills"
@@ -33,10 +48,8 @@ type BootstrapScript =
   | "upgrade-agent-browser"
 
 function bootstrapScript(name: BootstrapScript): string {
-  return readFileSync(
-    new URL(`../bootstrap/${name}.sh`, import.meta.url),
-    "utf8"
-  ).replace(/\r\n/g, "\n")
+  return readFileSync(join(PACKAGE_DIR, "bootstrap", `${name}.sh`), "utf8")
+    .replace(/\r\n/g, "\n")
 }
 
 const INSTALL_PACKAGES = bootstrapScript("install-packages")

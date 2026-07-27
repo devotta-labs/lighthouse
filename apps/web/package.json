@@ -16,6 +16,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-query": "^5.101.4",
     "@workspace/backend": "workspace:*",
+    "@workspace/triage-agent": "workspace:*",
     "@workspace/ui": "workspace:*",
     "convex": "^1.42.3",
     "dompurify": "^3.4.12",

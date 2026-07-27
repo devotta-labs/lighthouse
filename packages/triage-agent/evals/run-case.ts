@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url"
 
 import { api } from "@workspace/backend/convex/_generated/api"
 
-import { createTriageAgent } from "../src/agent.ts"
 import {
   createConvexClient,
   createConvexRunSink,
@@ -17,7 +16,7 @@ import {
   ticketFields,
   ticketSnapshot,
 } from "../src/jira.ts"
-import { createTriageTools } from "../src/tools.ts"
+import { runTriageAgent } from "../src/run.ts"
 
 const VERSION_LINES = ["2.44", "2.43", "2.42", "2.41"] as const
 
@@ -151,54 +150,36 @@ const { ticketId, runId } = await createRun(
 console.log(`ticket ${ticketId}, run ${runId} (effort: ${effortLevel})`)
 
 const sink = createConvexRunSink(client, runId)
-const agent = createTriageAgent({
-  oauthToken,
-  tools: createTriageTools(sink),
-  effortLevel,
-})
-
 const transcript: Array<Record<string, unknown>> = []
 const startedAt = Date.now()
 
 console.log("Creating sandbox session…")
-const session = await agent.createSession()
-
 try {
-  const stream = await agent.stream({ prompt, session })
-  for await (const part of stream.fullStream) {
-    if (part.type === "text-delta") {
-      process.stdout.write(part.text)
-    } else if (part.type === "tool-call") {
-      const input = JSON.stringify(part.input)
-      console.log(
-        `\n[tool-call] ${part.toolName} ${input.length > 400 ? input.slice(0, 400) + "…" : input}`
-      )
-      transcript.push({
-        type: "tool-call",
-        tool: part.toolName,
-        input: part.input,
-      })
-    } else if (part.type === "tool-error") {
-      console.log(
-        `\n[tool-error] ${part.toolName}: ${String(part.error).slice(0, 400)}`
-      )
-      transcript.push({
-        type: "tool-error",
-        tool: part.toolName,
-        error: String(part.error),
-      })
-    } else if (part.type === "error") {
-      console.log(`\n[stream-error] ${String(part.error).slice(0, 800)}`)
-      transcript.push({ type: "error", error: String(part.error) })
-    }
-  }
-  const finalText = await stream.text
-  transcript.push({ type: "final-text", text: finalText })
+  await runTriageAgent({
+    oauthToken,
+    sink,
+    prompt,
+    effortLevel,
+    onPart: (part) => {
+      if (part.type === "text-delta") {
+        process.stdout.write(part.text)
+        return
+      }
+      if (part.type === "tool-call") {
+        const input = JSON.stringify(part.input)
+        console.log(
+          `\n[tool-call] ${part.tool} ${input.length > 400 ? input.slice(0, 400) + "…" : input}`
+        )
+      } else if (part.type === "tool-error") {
+        console.log(`\n[tool-error] ${part.tool}: ${part.error.slice(0, 400)}`)
+      } else if (part.type === "error") {
+        console.log(`\n[stream-error] ${part.error.slice(0, 800)}`)
+      }
+      transcript.push(part)
+    },
+  })
 } catch (error) {
   console.error("\nAgent run failed:", error)
-  await sink.reportFailure(String(error))
-} finally {
-  await session.destroy()
 }
 
 const minutes = ((Date.now() - startedAt) / 60_000).toFixed(1)
