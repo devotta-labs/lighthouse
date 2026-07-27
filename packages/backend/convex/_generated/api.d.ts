@@ -9,6 +9,7 @@
  */
 
 import type * as jira from "../jira.js";
+import type * as runs from "../runs.js";
 import type * as seed from "../seed.js";
 import type * as tickets from "../tickets.js";
 
@@ -20,6 +21,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   jira: typeof jira;
+  runs: typeof runs;
   seed: typeof seed;
   tickets: typeof tickets;
 }>;

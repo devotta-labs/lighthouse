@@ -3,17 +3,22 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "tui": "tsx src/tui.ts",
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/harness": "^1.0.42",
-    "@ai-sdk/harness-claude-code": "^1.0.43",
-    "@ai-sdk/sandbox-vercel": "^1.0.42",
-    "@ai-sdk/tui": "^1.0.38"
+    "@ai-sdk/harness": "^1.0.43",
+    "@ai-sdk/harness-claude-code": "^1.0.44",
+    "@ai-sdk/sandbox-vercel": "^1.0.43",
+    "@workspace/backend": "workspace:*",
+    "ai": "^7.0.37",
+    "convex": "^1.42.3",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^20.19.41",

@@ -100,6 +100,17 @@ migrate the existing database:
 DHIS2_IMAGE=dhis2/core-dev:2.43 sudo docker compose up -d web
 ```
 
+## Web app versions: install the latest compatible release
+
+Follow the web-app version procedure in your task instructions. In particular,
+install the newest compatible stable App Hub release after every `web` start
+or image swap, even when the app is bundled.
+
+This repetition is required because the Compose template does not persist
+`/opt/dhis2/files`; replacing the web container removes App Hub overrides from
+the previous core version. The task instructions also cover 2.41's legacy app
+registry behavior and the bundled-app fallback.
+
 ## Stop
 
 ```bash

@@ -79,6 +79,7 @@ export default defineSchema({
     ticketId: v.id("tickets"),
     status: runStatus,
     ticketSnapshot,
+    workflowRunId: v.optional(v.string()),
     startedAt: v.optional(v.number()),
     finishedAt: v.optional(v.number()),
     error: v.optional(v.string()),
