@@ -100,6 +100,7 @@ export const reportResult = mutation({
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
+    if (run.status === "succeeded") return
     if (run.status !== "running") {
       throw new Error(`Run is ${run.status}, expected running`)
     }
