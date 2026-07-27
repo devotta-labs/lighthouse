@@ -4,6 +4,13 @@ import { withWorkflow } from "workflow/next"
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: resolve(process.cwd(), "../.."),
+  outputFileTracingIncludes: {
+    "/*": [
+      "../../pnpm-workspace.yaml",
+      "../../packages/triage-agent/bootstrap/*.sh",
+      "../../packages/triage-agent/dhis2/**/*",
+    ],
+  },
   transpilePackages: ["@workspace/ui", "@workspace/triage-agent"],
   serverExternalPackages: [
     "@ai-sdk/harness",

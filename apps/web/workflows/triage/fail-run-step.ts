@@ -7,11 +7,13 @@ async function terminateStream(error: string): Promise<void> {
     await writer.write({ type: "error", errorText: error })
     await writer.write({ type: "finish" })
     await writer.close()
-  } catch {
+  } catch (cause) {
+    await writer.abort(cause).catch(() => {})
+  } finally {
     try {
       writer.releaseLock()
     } catch {
-      return
+      // The stream implementation already released the writer lock.
     }
   }
 }
@@ -28,4 +30,19 @@ export async function failTriageRun({
   const { triageRunSink } = await import("@/lib/triage/convex")
   await triageRunSink(convexRunId).reportFailure(error)
   await terminateStream(error)
+}
+
+export async function ensureTriageRunReported({
+  convexRunId,
+  jiraKey,
+}: {
+  convexRunId: string
+  jiraKey: string
+}): Promise<void> {
+  "use step"
+
+  const { triageRunSink } = await import("@/lib/triage/convex")
+  await triageRunSink(convexRunId).reportFailure(
+    `Triage agent for ${jiraKey} finished without submitting a result.`
+  )
 }

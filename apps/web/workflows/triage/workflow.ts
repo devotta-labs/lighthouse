@@ -3,12 +3,18 @@ import {
   finalizeHarnessWorkflow,
 } from "@ai-sdk/workflow-harness"
 
-import { failTriageRun } from "@/workflows/triage/fail-run-step"
+import { attachTriageWorkflow } from "@/workflows/triage/attach-run-step"
+import {
+  ensureTriageRunReported,
+  failTriageRun,
+} from "@/workflows/triage/fail-run-step"
 import type { TriageWorkflowInput } from "@/workflows/triage/input"
 import { runTriageSlice } from "@/workflows/triage/run-slice-step"
 
 export async function triageWorkflow(input: TriageWorkflowInput) {
   "use workflow"
+
+  await attachTriageWorkflow(input.convexRunId)
 
   let state = createHarnessWorkflowState({
     prompt: input.prompt,
@@ -27,7 +33,12 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
     throw error
   }
 
-  if (state.status !== "finished") {
+  if (state.status === "finished") {
+    await ensureTriageRunReported({
+      convexRunId: input.convexRunId,
+      jiraKey: input.jiraKey,
+    })
+  } else {
     await failTriageRun({
       convexRunId: input.convexRunId,
       error:

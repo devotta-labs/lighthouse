@@ -1,4 +1,3 @@
-import { api } from "@workspace/backend/convex/_generated/api"
 import {
   buildTriagePrompt,
   createRun,
@@ -57,11 +56,6 @@ export async function startTriageRun(
         sessionId: `triage-${runId}`,
       },
     ])
-
-    await client.mutation(api.runs.attachWorkflow, {
-      runId,
-      workflowRunId: run.runId,
-    })
 
     return {
       ok: true,
