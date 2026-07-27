@@ -29,7 +29,7 @@ export const overallVerdict = v.union(
 export const checkVerdict = v.union(
   v.literal("reproduced"),
   v.literal("notReproduced"),
-  v.literal("blocked")
+  v.literal("skipped")
 )
 
 export const harnessFeedbackCategory = v.union(

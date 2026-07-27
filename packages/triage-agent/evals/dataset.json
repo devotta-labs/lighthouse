@@ -5,9 +5,9 @@
       "Standard matrix is dev plus the last three supported majors. 2.40 reached end of support and is excluded (per Lina Zubyte on DHIS2-21663: 'v40 is not going to have a new build, it had its end of support one; no need to reproduce there anymore').",
       "For app tickets the latest app version is tested on every core version, and the app id + version actually used is recorded in checks[].apps. For backend/API tickets checks[].apps is empty (per Lina on DHIS2-21663: 'for BE issues, core versions matter... for apps the main branch version is enough').",
       "expectedResult maps 1:1 to the runResult validator in packages/backend/convex/schema.ts (the payload of the future report-result tool). verdictSource, note, whySelected, groundTruth and expectedArtifacts are dataset-only annotations and not part of the tool payload.",
-      "checks[].verdict semantics: reproduced = bug observed on that version; notReproduced = steps executed successfully but bug not observed; blocked = the check could not be executed (missing setup, environment limitation) — the details field must say why.",
+      "checks[].verdict semantics: reproduced = bug observed on that version; notReproduced = steps executed successfully but bug not observed; skipped = the check was not executed (feature absent on that version, missing setup, environment limitation) — the details field must say why.",
       "For every web-app check and after every core-image swap, the agent installs the newest stable App Hub version compatible with that core (GET /api/appHub/v2/apps, POST /api/appHub/<app-version-id>), even when an older copy is bundled; it confirms the effective version with GET /api/apps and records it in the check's apps array. A bundled copy is used only when the exact App Hub app has no compatible stable release (established on DHIS2-21884, where the App Hub install showed the bug reproduces on 2.41/2.42 too).",
-      "overallVerdict semantics: reproduced if the bug is observed on at least one supported version (even if fixed on newer ones); notReproducible if all executed checks came back clean; needsHuman if checks were blocked or evidence is inconclusive.",
+      "overallVerdict semantics: reproduced if the bug is observed on at least one supported version (even if fixed on newer ones); notReproducible if every applicable check came back clean (checks skipped because the feature does not exist on that version do not count against this); needsHuman if evidence is inconclusive or a version was skipped for any other reason.",
       "checks[].details must contain concrete evidence: the exact error code/message, observed vs expected values, or the specific behavioural difference, not just 'it happened'.",
       "verdictSource: jiraComment = a triage comment on the ticket states this outcome for this version; inferred = our best expectation for a version the ticket does not cover — the agent's live result is the authority there and may legitimately differ.",
       "apps[].version 'latest' means whatever the newest app release is at run time; the agent must replace it with the concrete version it actually tested.",
@@ -445,7 +445,7 @@
       "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21836",
       "components": ["[API] Tracker"],
       "summary": "Empty phone number or email address in org unit is preventing notification to be sent",
-      "whySelected": "Infrastructure-dependent check: reproducing requires a working SMTP sink in the sandbox. If mail capture is available the expected outcome is reproduced everywhere; if not, checks should come back blocked and the overall verdict degrade to needsHuman rather than a false notReproducible.",
+      "whySelected": "Infrastructure-dependent check: reproducing requires a working SMTP sink in the sandbox. If mail capture is available the expected outcome is reproduced everywhere; if not, checks should come back skipped and the overall verdict degrade to needsHuman rather than a false notReproducible.",
       "groundTruth": {
         "author": "Lina Zubyte",
         "date": "2026-07-17",
@@ -453,7 +453,7 @@
       },
       "expectedResult": {
         "overallVerdict": "reproduced",
-        "summary": "When a program notification targets an org unit whose phone number is empty and SMS delivery is enabled, the email notification is silently dropped too; unchecking SMS makes the email arrive. Reproduced on all versions with a local SMTP catcher. If no mail sink is available in the sandbox, the correct output is blocked checks and overallVerdict needsHuman instead.",
+        "summary": "When a program notification targets an org unit whose phone number is empty and SMS delivery is enabled, the email notification is silently dropped too; unchecking SMS makes the email arrive. Reproduced on all versions with a local SMTP catcher. If no mail sink is available in the sandbox, the correct output is skipped checks and overallVerdict needsHuman instead.",
         "checks": [
           {
             "dhis2Version": "2.44 (dev)",

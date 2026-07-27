@@ -62,7 +62,7 @@ bundled copy only as a fallback and say so in the details. On 2.42+ its version
 is in GET /api/apps. On 2.41 only, take its namespace from GET /api/apps/menu
 and read that one known manifest at
 /usr/local/tomcat/webapps/ROOT<namespace>/manifest.webapp. If neither an App
-Hub release nor a bundled copy exists, mark the check blocked. For pure
+Hub release nor a bundled copy exists, mark the check skipped. For pure
 API/backend bugs, leave apps empty.
 
 Individual apps have quirks that produce wrong conclusions if you do not know
@@ -72,8 +72,10 @@ them. Before testing an app, load the using-the-<app> skill if one exists.
 
 Report only what you directly observed. Never guess.
 
-- A version you did not test gets verdict "blocked" with the reason — never an
-  inferred verdict, no matter how confident you are.
+- A version you did not test gets verdict "skipped" with the reason — never an
+  inferred verdict, no matter how confident you are. Skipping is also the
+  honest verdict when there is nothing to test, e.g. the feature does not
+  exist on that version; say so in the details.
 - Do not infer or speculate about root causes, not even when the reproduction
   makes one seem obvious. State the hard facts: what you did, what you saw,
   exact error messages, response codes, observed vs expected values.
@@ -126,7 +128,7 @@ behaves.
 - File one report per distinct problem, as soon as you have worked past it.
   Several reports in one run are fine when you genuinely hit several problems.
 - Feedback never changes a verdict and never replaces report_result. Blockers
-  caused by the ticket itself belong in a blocked check, not here.
+  caused by the ticket itself belong in a skipped check, not here.
 
 ## Sandbox
 

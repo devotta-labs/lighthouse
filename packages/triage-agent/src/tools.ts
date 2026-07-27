@@ -22,9 +22,9 @@ const checkSchema = z.object({
       "The apps involved in this check with the exact versions tested. Empty for API-only checks."
     ),
   verdict: z
-    .enum(["reproduced", "notReproduced", "blocked"])
+    .enum(["reproduced", "notReproduced", "skipped"])
     .describe(
-      "reproduced = the bug was observed on this version. notReproduced = the steps ran to completion and the bug was not observed. blocked = the check could not be executed; details must say what blocked it."
+      "reproduced = the bug was observed on this version. notReproduced = the steps ran to completion and the bug was not observed. skipped = the check was not executed; details must say why, e.g. the feature does not exist on this version, or something prevented the check from running."
     ),
   details: z
     .string()
@@ -37,7 +37,7 @@ export const triageResultSchema = z.object({
   overallVerdict: z
     .enum(["reproduced", "notReproducible", "needsHuman"])
     .describe(
-      "reproduced = observed on at least one version. notReproducible = every executed check came back clean. needsHuman = checks were blocked or the evidence is inconclusive."
+      "reproduced = observed on at least one version. notReproducible = every applicable check came back clean; checks skipped because the feature does not exist on that version do not count against this. needsHuman = the evidence is inconclusive, or a version was skipped for any reason other than the feature not existing there."
     ),
   summary: z
     .string()
@@ -142,7 +142,7 @@ export function createTriageTools(sink: TriageRunSink) {
 
     report_harness_feedback: tool({
       description:
-        "Report a problem in your harness or environment to the people who maintain it: infrastructure that failed, a tool that was broken, missing, or inadequate, or instructions/skills that have drifted from how things actually behave. File only when the problem was outside your control and cost you real effort (you retried, worked around it, or degraded your approach); a hiccup one retry fixed does not qualify. One call per distinct problem, filed as soon as you have worked past it. This is a side channel: it never affects the triage verdict and never replaces report_result. Blockers caused by the ticket itself belong in a blocked check, not here.",
+        "Report a problem in your harness or environment to the people who maintain it: infrastructure that failed, a tool that was broken, missing, or inadequate, or instructions/skills that have drifted from how things actually behave. File only when the problem was outside your control and cost you real effort (you retried, worked around it, or degraded your approach); a hiccup one retry fixed does not qualify. One call per distinct problem, filed as soon as you have worked past it. This is a side channel: it never affects the triage verdict and never replaces report_result. Blockers caused by the ticket itself belong in a skipped check, not here.",
       inputSchema: harnessFeedbackSchema,
       execute: async (feedback) => {
         await sink.reportHarnessFeedback(feedback)
