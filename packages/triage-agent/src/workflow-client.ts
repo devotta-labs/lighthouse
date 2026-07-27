@@ -1,0 +1,115 @@
+import { WorkflowChatTransport } from "@ai-sdk/workflow"
+import type { InferUIMessageChunk } from "ai"
+
+import type { TriageUIMessage } from "./agent.ts"
+
+export type TriageUIMessageChunk = InferUIMessageChunk<TriageUIMessage>
+
+export const DEFAULT_APP_URL = "http://localhost:3000"
+
+export type StartedWorkflowRun = {
+  convexRunId: string
+  workflowRunId: string
+}
+
+export type TailWorkflowRunOptions = {
+  appUrl: string
+  workflowRunId: string
+  startIndex?: number
+  abortSignal?: AbortSignal
+}
+
+export function resolveAppUrl(): string {
+  return (process.env.TRIAGE_APP_URL ?? DEFAULT_APP_URL).replace(/\/+$/, "")
+}
+
+export function triageRunUrl(appUrl: string, convexRunId: string): string {
+  return `${appUrl}/triage/runs/${convexRunId}`
+}
+
+async function requestApp(
+  ...args: Parameters<typeof fetch>
+): Promise<Response> {
+  try {
+    return await fetch(...args)
+  } catch (cause) {
+    throw new Error(
+      `Could not reach the triage app at ${String(args[0])}. Start it with \`pnpm dev\` or point TRIAGE_APP_URL at a running deployment. (${String(cause)})`
+    )
+  }
+}
+
+function jsonErrorField(body: string): string | undefined {
+  try {
+    const parsed = JSON.parse(body) as { error?: unknown }
+    return typeof parsed.error === "string" ? parsed.error : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function responseError(response: Response): Promise<string> {
+  const body = await response.text().catch(() => "")
+  return jsonErrorField(body) ?? (body || response.statusText)
+}
+
+export async function startWorkflowRun({
+  appUrl,
+  jiraKey,
+}: {
+  appUrl: string
+  jiraKey: string
+}): Promise<StartedWorkflowRun> {
+  const response = await requestApp(`${appUrl}/api/triage/runs`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jiraKey }),
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      `Starting a triage run for ${jiraKey} failed (${response.status}): ${await responseError(response)}`
+    )
+  }
+
+  const body = (await response.json()) as {
+    convexRunId?: unknown
+    workflowRunId?: unknown
+  }
+  const convexRunId =
+    typeof body.convexRunId === "string" ? body.convexRunId : undefined
+  const workflowRunId =
+    typeof body.workflowRunId === "string" ? body.workflowRunId : undefined
+
+  if (!convexRunId || !workflowRunId) {
+    throw new Error(
+      `The triage app did not return run ids for ${jiraKey}: ${JSON.stringify(body)}`
+    )
+  }
+
+  return { convexRunId, workflowRunId }
+}
+
+export async function tailWorkflowRun({
+  appUrl,
+  workflowRunId,
+  startIndex = 0,
+  abortSignal,
+}: TailWorkflowRunOptions): Promise<ReadableStream<TriageUIMessageChunk>> {
+  const transport = new WorkflowChatTransport<TriageUIMessage>({
+    api: `${appUrl}/api/triage/runs`,
+    fetch: requestApp,
+  })
+
+  const stream = await transport.reconnectToStream({
+    chatId: workflowRunId,
+    startIndex,
+    abortSignal,
+  })
+
+  if (!stream) {
+    throw new Error(`No stream available for workflow run ${workflowRunId}.`)
+  }
+
+  return stream
+}
