@@ -1,7 +1,12 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalEnv": ["CONVEX_URL", "CLAUDE_CODE_OAUTH_TOKEN", "VERCEL_OIDC_TOKEN"],
+  "globalEnv": [
+    "CONVEX_URL",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "VERCEL_OIDC_TOKEN",
+    "TRIAGE_APP_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

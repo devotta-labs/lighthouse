@@ -1,14 +1,21 @@
 # @workspace/triage-agent
 
-Runs Claude Code inside a Vercel Sandbox via the AI SDK harness abstraction,
-driven from a terminal UI. Authenticates with a Claude Pro/Max subscription.
+Runs Claude Code inside a Vercel Sandbox via the AI SDK harness abstraction.
+Authenticates with a Claude Pro/Max subscription.
+
+Runs execute in the web app as a durable Workflow DevKit workflow
+(`apps/web/workflows/triage`), which imports the agent, the tools and the Convex
+sink from this package. The eval driver here does not run the agent locally: it
+POSTs to the app, which creates the Convex run and starts the workflow, and then
+tails that run's UI-message stream.
 
 ```
-src/agent.ts          HarnessAgent config (Claude Code + Vercel Sandbox)
-src/dhis2-sandbox.ts  sandbox bootstrap: Docker, agent-browser, the DHIS2 template
-src/tui.ts            entrypoint  (pnpm tui)
-bootstrap/            shell scripts the sandbox hooks run
-dhis2/                the Compose template itself, copied into each session
+src/agent.ts            HarnessAgent config (Claude Code + Vercel Sandbox)
+src/dhis2-sandbox.ts    sandbox bootstrap: Docker, agent-browser, the DHIS2 template
+src/workflow-client.ts  start a run in the app, tail its stream
+evals/run-case.ts       eval driver: one dataset case, compared against Convex
+bootstrap/              shell scripts the sandbox hooks run
+dhis2/                  the Compose template itself, copied into each session
 ```
 
 A throwaway DHIS2 instance is available to the agent but is not started for it;
@@ -23,7 +30,7 @@ Linked to the Vercel project `eirikh/dhis2-software-factory`.
 pnpm install
 vercel env pull .env.local     # writes VERCEL_OIDC_TOKEN
 claude setup-token             # add the sk-ant-oat01-… value to .env.local
-pnpm tui
+tsx evals/run-case.ts DHIS2-XXXXX
 ```
 
 `.env.local` needs `VERCEL_OIDC_TOKEN` (sandbox creation) and
@@ -159,8 +166,9 @@ keep it that way.
 
 ## Notes
 
-- One session per run; `src/tui.ts` calls `session.destroy()` on exit. Swap for
-  `session.detach()` to keep the sandbox warm and resume later.
+- One session per run; the workflow slice step (`apps/web/workflows/triage`)
+  runs the agent with `destroyOnFinish: true`, so the sandbox is released when
+  the turn completes.
 - `resources: { vcpus: 8 }` is the Pro plan ceiling (8 vCPU / 16 GB, 24h). DHIS2
   needs the headroom: Tomcat and Postgres run side by side, and Flyway
   migrations against a full demo database are memory-hungry.
