@@ -1,11 +1,14 @@
 "use client"
 
+import { useState } from "react"
 import { convexQuery } from "@convex-dev/react-query"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@workspace/backend/convex/_generated/api"
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel"
+import type { Doc, Id } from "@workspace/backend/convex/_generated/dataModel"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
+
+import { TicketDialog } from "@/components/ticket-dialog"
 
 type TicketStatus = Doc<"tickets">["status"]
 
@@ -45,13 +48,18 @@ const LANES: Array<{ key: string; columns: Column[] }> = [
   },
 ]
 
-function TicketCard({ ticket }: { ticket: Doc<"tickets"> }) {
+function TicketCard({
+  ticket,
+  onSelect,
+}: {
+  ticket: Doc<"tickets">
+  onSelect: (ticketId: Id<"tickets">) => void
+}) {
   return (
-    <a
-      href={ticket.jiraUrl}
-      target="_blank"
-      rel="noreferrer"
-      className="block rounded-md border bg-card p-3 transition-colors hover:border-muted-foreground/30"
+    <button
+      type="button"
+      onClick={() => onSelect(ticket._id)}
+      className="block w-full rounded-md border bg-card p-3 text-left transition-colors hover:border-muted-foreground/30"
     >
       <div className="font-mono text-xs text-muted-foreground">
         {ticket.jiraKey}
@@ -59,7 +67,7 @@ function TicketCard({ ticket }: { ticket: Doc<"tickets"> }) {
       <div className="mt-1 text-sm leading-snug font-medium">
         {ticket.summary}
       </div>
-    </a>
+    </button>
   )
 }
 
@@ -67,10 +75,12 @@ function BoardColumn({
   column,
   tickets,
   isPending,
+  onSelect,
 }: {
   column: Column
   tickets: Array<Doc<"tickets">>
   isPending: boolean
+  onSelect: (ticketId: Id<"tickets">) => void
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-lg bg-muted/50">
@@ -86,7 +96,7 @@ function BoardColumn({
           <Skeleton className="h-16 rounded-md" />
         ) : (
           tickets.map((ticket) => (
-            <TicketCard key={ticket._id} ticket={ticket} />
+            <TicketCard key={ticket._id} ticket={ticket} onSelect={onSelect} />
           ))
         )}
       </div>
@@ -98,6 +108,10 @@ export function TriageBoard() {
   const { data: tickets, isPending } = useQuery(
     convexQuery(api.tickets.board, {})
   )
+  const [selectedTicketId, setSelectedTicketId] =
+    useState<Id<"tickets"> | null>(null)
+  const selectedTicket =
+    tickets?.find((ticket) => ticket._id === selectedTicketId) ?? null
 
   const byStatus = (status: TicketStatus) =>
     tickets?.filter((ticket) => ticket.status === status) ?? []
@@ -119,11 +133,18 @@ export function TriageBoard() {
                 column={column}
                 tickets={byStatus(column.status)}
                 isPending={isPending}
+                onSelect={setSelectedTicketId}
               />
             ))}
           </div>
         ))}
       </div>
+      <TicketDialog
+        ticket={selectedTicket}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTicketId(null)
+        }}
+      />
     </div>
   )
 }
