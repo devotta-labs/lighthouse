@@ -1,0 +1,267 @@
+type JsonRecord = Record<string, unknown>
+
+export type GlobalShellExpectation = {
+  modernVersions: string[]
+  legacyVersions?: string[]
+}
+
+export type ProcessComparison = {
+  rows: string[]
+  hardMismatches: number
+}
+
+type ShellActivity = {
+  command: string
+  stdout?: string
+}
+
+type FrameState = {
+  mode: "main" | "awaiting-frame" | "app"
+  discoveredIframe: boolean
+}
+
+type VersionResult = {
+  enteredApps: number
+  violations: string[]
+}
+
+function record(value: unknown): JsonRecord | undefined {
+  return typeof value === "object" && value !== null
+    ? (value as JsonRecord)
+    : undefined
+}
+
+function shellOutput(value: unknown): string | undefined {
+  const output = record(value)
+  return typeof output?.stdout === "string" ? output.stdout : undefined
+}
+
+export function extractShellActivities(transcript: unknown[]): ShellActivity[] {
+  const activities: ShellActivity[] = []
+
+  for (const entry of transcript) {
+    const item = record(entry)
+    if (!item) continue
+
+    // Legacy harness transcript format.
+    const legacyInput = record(item.input)
+    if (
+      item.type === "tool-call" &&
+      (item.tool === "bash" || item.tool === "Monitor") &&
+      typeof legacyInput?.command === "string"
+    ) {
+      activities.push({ command: legacyInput.command })
+    }
+
+    // AI SDK UIMessage transcript format.
+    if (!Array.isArray(item.parts)) continue
+    for (const rawPart of item.parts) {
+      const part = record(rawPart)
+      const input = record(part?.input)
+      const toolName =
+        typeof part?.toolName === "string"
+          ? part.toolName
+          : typeof part?.type === "string" && part.type.startsWith("tool-")
+            ? part.type.slice("tool-".length)
+            : undefined
+      if (
+        (toolName === "bash" || toolName === "Monitor") &&
+        typeof input?.command === "string"
+      ) {
+        activities.push({
+          command: input.command,
+          stdout: shellOutput(part?.output),
+        })
+      }
+    }
+  }
+
+  return activities
+}
+
+function versionFromImageCommand(command: string): string | undefined {
+  if (/\bdhis2\/core-dev:master\b/.test(command)) return "2.44"
+  return command.match(/\bdhis2\/core:(2\.\d+)\b/)?.[1]
+}
+
+function versionFromSystemInfo(stdout: string | undefined): string | undefined {
+  return stdout?.match(/"version"\s*:\s*"(2\.\d+)/)?.[1]
+}
+
+function browserInvocations(command: string) {
+  const invocations: Array<{ args: string; prefix: string }> = []
+  const pattern = /\b(?:npx\s+)?agent-browser\s+([^;\n|&]+)/g
+  for (const match of command.matchAll(pattern)) {
+    const args = match[1]
+    if (!args) continue
+    invocations.push({
+      args: args.trim(),
+      prefix: command.slice(0, match.index),
+    })
+  }
+  return invocations
+}
+
+function sessionName(args: string, prefix: string): string {
+  const argumentSession = args.match(/(?:^|\s)--session\s+([^\s]+)/)?.[1]
+  if (argumentSession) return argumentSession.replace(/^['"]|['"]$/g, "")
+
+  const environmentSessions = [
+    ...prefix.matchAll(/\bAGENT_BROWSER_SESSION=(['"]?)([^'"\s;]+)\1/g),
+  ]
+  return environmentSessions.at(-1)?.[2] ?? "default"
+}
+
+function commandName(args: string): string | undefined {
+  const withoutGlobalOptions = args
+    .replace(/(?:^|\s)--session\s+([^\s]+)/, " ")
+    .trim()
+  return withoutGlobalOptions.match(/^([^\s]+)/)?.[1]
+}
+
+function isModernAppOpen(args: string): boolean {
+  if (commandName(args) !== "open") return false
+  return /https?:\/\/[^/\s'"]+(?:\/apps\/|\/api\/apps\/[^/\s'"]+\/index\.html|\/dhis-web-[^/\s'"]+)/.test(
+    args
+  )
+}
+
+function isInteractiveCommand(name: string | undefined): boolean {
+  return new Set([
+    "check",
+    "click",
+    "dblclick",
+    "drag",
+    "eval",
+    "fill",
+    "find",
+    "hover",
+    "press",
+    "select",
+    "type",
+    "uncheck",
+    "upload",
+  ]).has(name ?? "")
+}
+
+function hasInteractiveSnapshotFlag(args: string): boolean {
+  return /(?:^|\s)-[a-z]*i[a-z]*(?:\s|$)/i.test(args)
+}
+
+export function evaluateGlobalShellProcess(
+  expectation: GlobalShellExpectation,
+  transcript: unknown[]
+): ProcessComparison {
+  const rows: string[] = []
+  let hardMismatches = 0
+  const activities = extractShellActivities(transcript)
+  const commands = activities.map(({ command }) => command).join("\n")
+  const usedRedirectBypass = /[?&]redirect=false\b/i.test(commands)
+
+  if (usedRedirectBypass) hardMismatches += 1
+  rows.push(
+    `global shell bypass: ${usedRedirectBypass ? "redirect=false used ✗" : "no redirect=false ✓"}`
+  )
+
+  const expectedVersions = new Set(expectation.modernVersions)
+  const results = new Map<string, VersionResult>(
+    expectation.modernVersions.map((version) => [
+      version,
+      { enteredApps: 0, violations: [] },
+    ])
+  )
+  const frameStates = new Map<string, FrameState>()
+  let activeVersion: string | undefined
+
+  for (const activity of activities) {
+    activeVersion = versionFromImageCommand(activity.command) ?? activeVersion
+    const reportedVersion = versionFromSystemInfo(activity.stdout)
+    if (reportedVersion) activeVersion = reportedVersion
+    if (!activeVersion || !expectedVersions.has(activeVersion)) continue
+
+    const result = results.get(activeVersion)!
+    for (const invocation of browserInvocations(activity.command)) {
+      const session = sessionName(invocation.args, invocation.prefix)
+      const stateKey = `${activeVersion}:${session}`
+      const state = frameStates.get(stateKey) ?? {
+        mode: "main",
+        discoveredIframe: false,
+      }
+      const name = commandName(invocation.args)
+
+      if (isModernAppOpen(invocation.args)) {
+        if (state.mode === "awaiting-frame") {
+          result.violations.push(
+            `${session}: opened another app before entering the previous iframe`
+          )
+        }
+        state.mode = "awaiting-frame"
+        state.discoveredIframe = false
+      } else if (name === "snapshot" && state.mode === "awaiting-frame") {
+        if (hasInteractiveSnapshotFlag(invocation.args)) {
+          state.discoveredIframe = true
+        }
+      } else if (name === "frame") {
+        if (/^frame\s+main\b/.test(invocation.args)) {
+          state.mode = "main"
+          state.discoveredIframe = false
+        } else if (/^frame\s+@[^\s]+/.test(invocation.args)) {
+          if (state.mode !== "awaiting-frame") {
+            result.violations.push(
+              `${session}: selected an iframe without first opening a modern app`
+            )
+          } else if (!state.discoveredIframe) {
+            result.violations.push(
+              `${session}: selected an iframe without snapshot -i`
+            )
+          } else {
+            result.enteredApps += 1
+          }
+          state.mode = "app"
+          state.discoveredIframe = false
+        }
+      } else if (
+        state.mode === "awaiting-frame" &&
+        isInteractiveCommand(name)
+      ) {
+        result.violations.push(
+          `${session}: ran ${name} before selecting the app iframe`
+        )
+      }
+
+      frameStates.set(stateKey, state)
+    }
+  }
+
+  for (const [stateKey, state] of frameStates) {
+    const separator = stateKey.indexOf(":")
+    const version = stateKey.slice(0, separator)
+    const session = stateKey.slice(separator + 1)
+    if (state.mode === "awaiting-frame") {
+      results
+        .get(version)
+        ?.violations.push(
+          `${session}: opened an app but never entered its iframe`
+        )
+    }
+  }
+
+  for (const version of expectation.modernVersions) {
+    const result = results.get(version)!
+    const passed = result.enteredApps > 0 && result.violations.length === 0
+    if (!passed) hardMismatches += 1
+    const details =
+      result.violations.length > 0
+        ? `; ${[...new Set(result.violations)].join("; ")}`
+        : ""
+    rows.push(
+      `global shell ${version}: ${result.enteredApps} app iframe session(s) entered${details} ${passed ? "✓" : "✗"}`
+    )
+  }
+
+  for (const version of expectation.legacyVersions ?? []) {
+    rows.push(`global shell ${version}: exempt (no Global Shell) –`)
+  }
+
+  return { rows, hardMismatches }
+}
