@@ -1,5 +1,6 @@
 import {
   buildTriagePrompt,
+  createConvexRunSink,
   createRun,
   fetchIssue,
   ticketFields,
@@ -48,19 +49,32 @@ export async function startTriageRun(
       ticketSnapshot(issue)
     )
 
-    const run = await start(triageWorkflow, [
-      {
-        jiraKey,
-        prompt: buildTriagePrompt(issue),
-        convexRunId: runId,
-        sessionId: `triage-${runId}`,
-      },
-    ])
+    try {
+      const run = await start(triageWorkflow, [
+        {
+          jiraKey,
+          prompt: buildTriagePrompt(issue),
+          convexRunId: runId,
+          sessionId: `triage-${runId}`,
+        },
+      ])
 
-    return {
-      ok: true,
-      convexRunId: runId,
-      workflowRunId: run.runId,
+      return {
+        ok: true,
+        convexRunId: runId,
+        workflowRunId: run.runId,
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      await createConvexRunSink(client, runId)
+        .reportFailure(`Workflow launch failed: ${message}`)
+        .catch((reportError) => {
+          console.error(
+            `[triage ${jiraKey}] Failed to record workflow launch failure:`,
+            reportError
+          )
+        })
+      return { ok: false, error: message }
     }
   } catch (error) {
     return { ok: false, error: String(error) }
