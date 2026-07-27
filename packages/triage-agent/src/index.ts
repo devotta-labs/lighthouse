@@ -9,9 +9,11 @@ export {
   createConvexRunSink,
   createRun,
 } from "./convex-run.ts"
+export { type TriageAttachment } from "./attachments.ts"
 export {
   buildTriagePrompt,
   fetchIssue,
+  issueAttachments,
   ticketFields,
   ticketSnapshot,
 } from "./jira.ts"

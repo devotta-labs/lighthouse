@@ -3,7 +3,8 @@ import { createClaudeCode } from "@ai-sdk/harness-claude-code"
 import { createVercelSandbox } from "@ai-sdk/sandbox-vercel"
 import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai"
 
-import { dhis2SandboxConfig } from "./dhis2-sandbox.ts"
+import type { TriageAttachment } from "./attachments.ts"
+import { createDhis2SandboxConfig } from "./dhis2-sandbox.ts"
 import { TRIAGE_INSTRUCTIONS } from "./prompt.ts"
 import { TRIAGE_SKILLS } from "./skills/index.ts"
 import type { createTriageTools } from "./tools.ts"
@@ -16,12 +17,14 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>({
   tools,
   effortLevel = "medium",
   additionalInstructions,
+  attachments,
   onLog,
 }: {
   oauthToken: string
   tools?: TOOLS
   effortLevel?: "low" | "medium" | "high"
   additionalInstructions?: string
+  attachments?: readonly TriageAttachment[]
   onLog?: (event: HarnessDiagnostic) => void
 }) {
   return new HarnessAgent({
@@ -40,7 +43,7 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>({
         CLAUDE_CODE_EFFORT_LEVEL: effortLevel,
       },
     }),
-    sandboxConfig: dhis2SandboxConfig,
+    sandboxConfig: createDhis2SandboxConfig({ attachments }),
     tools,
     skills: TRIAGE_SKILLS,
     instructions: additionalInstructions

@@ -3,6 +3,7 @@ import {
   createConvexRunSink,
   createRun,
   fetchIssue,
+  issueAttachments,
   ticketFields,
   ticketSnapshot,
 } from "@workspace/triage-agent"
@@ -56,6 +57,7 @@ export async function startTriageRun(
           prompt: buildTriagePrompt(issue),
           convexRunId: runId,
           sessionId: `triage-${runId}`,
+          attachments: issueAttachments(issue),
         },
       ])
 

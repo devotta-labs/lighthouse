@@ -4,6 +4,8 @@ import { dirname, join, posix, relative, sep } from "node:path"
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent"
 
+import { provisionAttachments, type TriageAttachment } from "./attachments.ts"
+
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
 >[0]["session"]
@@ -143,42 +145,54 @@ async function provisionSkills({
   await session.run({ command: UPGRADE_AGENT_BROWSER, abortSignal })
 }
 
-export const dhis2SandboxConfig: HarnessAgentSandboxConfig = {
-  bootstrapHash: DHIS2_BOOTSTRAP_HASH,
+export function createDhis2SandboxConfig({
+  attachments = [],
+}: {
+  attachments?: readonly TriageAttachment[]
+} = {}): HarnessAgentSandboxConfig {
+  return {
+    bootstrapHash: DHIS2_BOOTSTRAP_HASH,
 
-  onBootstrap: async ({ session, abortSignal }) => {
-    await runOrThrow({
-      session,
-      command: INSTALL_PACKAGES,
-      what: "install the Docker and Chromium system packages in the sandbox",
-      abortSignal,
-    })
-    await Promise.all([
-      runOrThrow({
+    onBootstrap: async ({ session, abortSignal }) => {
+      await runOrThrow({
         session,
-        command: INSTALL_COMPOSE,
-        what: "install the Docker Compose plugin in the sandbox",
+        command: INSTALL_PACKAGES,
+        what: "install the Docker and Chromium system packages in the sandbox",
         abortSignal,
-      }),
-      runOrThrow({
-        session,
-        command: INSTALL_AGENT_BROWSER,
-        what: "install agent-browser and Chrome in the sandbox",
-        abortSignal,
-      }),
-    ])
-  },
+      })
+      await Promise.all([
+        runOrThrow({
+          session,
+          command: INSTALL_COMPOSE,
+          what: "install the Docker Compose plugin in the sandbox",
+          abortSignal,
+        }),
+        runOrThrow({
+          session,
+          command: INSTALL_AGENT_BROWSER,
+          what: "install agent-browser and Chrome in the sandbox",
+          abortSignal,
+        }),
+      ])
+    },
 
-  onSession: async ({ session, sessionWorkDir, abortSignal }) => {
-    await Promise.all([
-      materializeTemplate({ session, workDir: sessionWorkDir, abortSignal }),
-      runOrThrow({
-        session,
-        command: START_DOCKERD,
-        what: "start dockerd in the sandbox",
-        abortSignal,
-      }),
-      provisionSkills({ session, workDir: sessionWorkDir, abortSignal }),
-    ])
-  },
+    onSession: async ({ session, sessionWorkDir, abortSignal }) => {
+      await Promise.all([
+        materializeTemplate({ session, workDir: sessionWorkDir, abortSignal }),
+        runOrThrow({
+          session,
+          command: START_DOCKERD,
+          what: "start dockerd in the sandbox",
+          abortSignal,
+        }),
+        provisionSkills({ session, workDir: sessionWorkDir, abortSignal }),
+        provisionAttachments({
+          session,
+          sessionWorkDir,
+          attachments,
+          abortSignal,
+        }),
+      ])
+    },
+  }
 }
