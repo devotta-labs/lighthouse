@@ -112,12 +112,16 @@ function sessionName(args: string, prefix: string): string {
   return environmentSessions.at(-1)?.[2] ?? "default"
 }
 
-function commandName(args: string): string | undefined {
+function commandTokens(args: string): string[] {
   const withoutGlobalOptions = args
     .replace(/(?:^|\s)--session\s+([^\s]+)/, " ")
     .trim()
-  return withoutGlobalOptions.match(/^([^\s]+)/)?.[1]
+  return (withoutGlobalOptions.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map(
+    (token) => token.replace(/^['"]|['"]$/g, "")
+  )
 }
+
+const commandName = (args: string): string | undefined => commandTokens(args)[0]
 
 function isModernAppOpen(args: string): boolean {
   if (commandName(args) !== "open") return false
@@ -126,7 +130,25 @@ function isModernAppOpen(args: string): boolean {
   )
 }
 
-function isInteractiveCommand(name: string | undefined): boolean {
+const FIND_ACTIONS = new Set(["click", "fill", "check", "hover", "text"])
+
+function findAction(tokens: string[]): string {
+  const actionStart = tokens[1] === "nth" ? 4 : 3
+  for (let index = actionStart; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    if (token === "--name" || token === "--session") {
+      index += 1
+      continue
+    }
+    if (token && FIND_ACTIONS.has(token)) return token
+  }
+  return "click"
+}
+
+function isInteractiveCommand(args: string): boolean {
+  const tokens = commandTokens(args)
+  const name = tokens[0]
+  if (name === "find") return findAction(tokens) !== "text"
   return new Set([
     "check",
     "click",
@@ -134,7 +156,6 @@ function isInteractiveCommand(name: string | undefined): boolean {
     "drag",
     "eval",
     "fill",
-    "find",
     "hover",
     "press",
     "select",
@@ -222,7 +243,7 @@ export function evaluateGlobalShellProcess(
         }
       } else if (
         state.mode === "awaiting-frame" &&
-        isInteractiveCommand(name)
+        isInteractiveCommand(invocation.args)
       ) {
         result.violations.push(
           `${session}: ran ${name} before selecting the app iframe`

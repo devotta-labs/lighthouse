@@ -66,6 +66,21 @@ test("fails when app interaction happens before selecting the iframe", () => {
   assert.match(comparison.rows.join("\n"), /before selecting the app iframe/)
 })
 
+test("allows a read-only find before selecting the iframe", () => {
+  const comparison = evaluateGlobalShellProcess(
+    expectation,
+    transcript(
+      "sed -i 's|DHIS2_IMAGE=.*|DHIS2_IMAGE=dhis2/core:2.42|' .env",
+      'agent-browser open "http://localhost:8080/apps/capture"',
+      "agent-browser snapshot -i",
+      'agent-browser find role heading text --name "Software Factory"',
+      "agent-browser frame @e12"
+    )
+  )
+
+  assert.equal(comparison.hardMismatches, 0)
+})
+
 test("does not require iframe selection for 2.41", () => {
   const comparison = evaluateGlobalShellProcess(
     expectation,
