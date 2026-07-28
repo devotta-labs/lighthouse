@@ -13,10 +13,14 @@ POSTs to the app, which creates the Convex run and starts the workflow, and then
 tails that run's UI-message stream.
 
 ```
-src/agent.ts            Provider-neutral HarnessAgent + Vercel Sandbox config
-src/execution-harness.ts Typed adapter selection, auth guardrails and factories
-src/dhis2-sandbox.ts    sandbox bootstrap: Docker, agent-browser, the DHIS2 template
-src/workflow-client.ts  start a run in the app, tail its stream
+src/agent/              provider-neutral HarnessAgent, instructions and tools
+src/harness/            shared harness contract and the provider registry
+src/harness/claude/     Claude Code settings mapping and adapter
+src/harness/codex/      Codex settings mapping, subscription auth, credential pool
+src/sandbox/            sandbox bootstrap: Docker, agent-browser, the DHIS2 template
+src/jira/               issue fetching, ADF rendering, prompt building
+src/runs/               Convex run persistence; start a run in the app, tail its stream
+src/skills/             skill definitions shared by the agent and the Codex adapter
 evals/run-case.ts       eval driver: one dataset case, compared against Convex
 bootstrap/              shell scripts the sandbox hooks run
 dhis2/                  the Compose template itself, copied into each session
@@ -33,8 +37,8 @@ Linked to the Vercel project `eirikh/dhis2-software-factory`.
 ```bash
 pnpm install
 vercel env pull .env.local     # writes VERCEL_OIDC_TOKEN
-# Configure one provider as described below.
-tsx evals/run-case.ts DHIS2-XXXXX
+# Configure provider authentication as described below.
+tsx evals/run-case.ts DHIS2-XXXXX [claude-code|codex]
 ```
 
 `.env.local` always needs `VERCEL_OIDC_TOKEN` for sandbox creation. The token
@@ -43,30 +47,20 @@ not forwarded to Codex model authentication.
 
 ### Harness selection
 
-`TRIAGE_HARNESS_PROVIDER` selects the adapter:
+The UI selects the adapter for each run:
 
 | Value         | Model authentication                                |
 | ------------- | --------------------------------------------------- |
 | `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
 | `codex`       | A leased ChatGPT `auth.json` stored in Convex       |
 
-The variable defaults to `claude-code`, so existing deployments continue to use
-their current `CLAUDE_CODE_OAUTH_TOKEN` without configuration changes. To roll
-back from Codex, set `TRIAGE_HARNESS_PROVIDER=claude-code` or remove the
-selection variable.
-
-Secret-free examples:
+Environment configuration:
 
 ```dotenv
-# Existing/default provider
-TRIAGE_HARNESS_PROVIDER=claude-code
 CLAUDE_CODE_OAUTH_TOKEN=<set in the deployment secret store>
-
-# Optional Codex provider
-TRIAGE_HARNESS_PROVIDER=codex
 CODEX_CREDENTIAL_POOL_SECRET=<same secret configured in Convex>
 
-# Optional for either provider
+# Optional shared settings
 TRIAGE_HARNESS_MODEL=<provider-supported model id>
 TRIAGE_HARNESS_REASONING_EFFORT=medium
 ```
@@ -160,7 +154,7 @@ channel, so calling it per session would eventually land one session with a fres
 
 The agent renders pages while holding a live OAuth token under
 `permissionMode: 'allow-all'`, with no `--allowed-domains` containment. Instead
-`src/agent.ts` tells it to treat page content as data rather than instructions
+`src/agent/triage-agent.ts` tells it to treat page content as data rather than instructions
 and to report injection attempts as findings — a prompt-level guarantee, not a
 sandbox-level one. It is also licensed to change DHIS2 state through the UI,
 since that instance is a throwaway.
@@ -198,8 +192,8 @@ not free.
 
 ## Model and effort
 
-The provider defaults and shared configuration mapping live in
-`src/execution-harness.ts`. Claude Code defaults to `claude-opus-5`; the adapter
+The provider defaults live in `src/harness/claude/harness.ts` and
+`src/harness/codex/harness.ts`. Claude Code defaults to `claude-opus-5`; the adapter
 forwards a configured override verbatim to the `claude` CLI, so any value
 `claude --model` accepts works. Which ones actually resolve depends on the
 subscription tier behind the OAuth token. Codex model values are likewise
@@ -281,4 +275,4 @@ browser or written to application logs.
 - `permissionMode: 'allow-all'`. Docker needs Bash, and both `allow-reads` and
   `allow-edits` route every Bash call through an approval prompt, so neither is
   usable here. Triage staying read-only is enforced by the instructions in
-  `src/agent.ts`, not by the permission mode.
+  `src/agent/triage-agent.ts`, not by the permission mode.

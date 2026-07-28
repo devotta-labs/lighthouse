@@ -6,18 +6,18 @@ import {
 import { createVercelSandbox } from "@ai-sdk/sandbox-vercel"
 import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai"
 
-import type { TriageAttachment } from "./attachments.ts"
-import { withCodexAuthCheckpoint } from "./codex-auth.ts"
-import { createDhis2SandboxConfig } from "./dhis2-sandbox.ts"
 import {
   createExecutionHarnessAdapter,
+  withCodexAuthCheckpoint,
   type ClaudeCodeHarness,
   type CodexHarness,
   type ExecutionHarnessAdapter,
   type ExecutionHarnessReasoningEffort,
-} from "./execution-harness.ts"
+} from "../harness/index.ts"
+import type { TriageAttachment } from "../sandbox/attachments.ts"
+import { createDhis2SandboxConfig } from "../sandbox/dhis2-sandbox.ts"
+import { TRIAGE_SKILLS } from "../skills/index.ts"
 import { TRIAGE_INSTRUCTIONS } from "./prompt.ts"
-import { TRIAGE_SKILLS } from "./skills/index.ts"
 import type { createTriageTools } from "./tools.ts"
 
 const SANDBOX_VCPUS = 8

@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
-    "test": "tsx --test src/*.test.ts evals/*.test.ts",
+    "test": "tsx --test \"src/**/*.test.ts\" \"evals/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

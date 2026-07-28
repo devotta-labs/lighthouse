@@ -1,7 +1,15 @@
+import {
+  planAttachmentFiles,
+  type TriageAttachment,
+} from "../sandbox/attachments.ts"
 import { adfToText } from "./adf.ts"
-import { planAttachmentFiles, type TriageAttachment } from "./attachments.ts"
 
 export const JIRA_BASE_URL = "https://dhis2.atlassian.net"
+const JIRA_HEADERS = {
+  Accept: "application/json",
+  "Accept-Language": "en",
+  "X-Force-Accept-Language": "true",
+}
 
 export type JiraIssue = {
   key: string
@@ -25,7 +33,7 @@ export async function fetchIssue(jiraKey: string): Promise<JiraIssue> {
     "fields",
     "summary,description,issuetype,versions,attachment"
   )
-  const response = await fetch(url)
+  const response = await fetch(url, { headers: JIRA_HEADERS })
   if (!response.ok) {
     throw new Error(`Jira fetch for ${jiraKey} failed: ${response.status}`)
   }

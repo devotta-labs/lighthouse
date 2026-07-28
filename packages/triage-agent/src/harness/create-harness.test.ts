@@ -11,13 +11,14 @@ import {
   createExecutionHarnessAdapter,
   ExecutionHarnessConfigurationError,
   type ExecutionHarnessAdapter,
+  type ExecutionHarnessProvider,
   resolveExecutionHarnessConfig,
   toClaudeCodeHarnessSettings,
   toCodexHarnessSettings,
-} from "./execution-harness.ts"
+} from "./index.ts"
 
-test("defaults to the backward-compatible Claude Code configuration", () => {
-  const config = resolveExecutionHarnessConfig({
+test("resolves the Claude Code configuration", () => {
+  const config = resolveExecutionHarnessConfig("claude-code", {
     CLAUDE_CODE_OAUTH_TOKEN: "claude-test-token",
   })
 
@@ -38,8 +39,7 @@ test("defaults to the backward-compatible Claude Code configuration", () => {
 })
 
 test("selects Codex and translates model, effort, auth, and skills", () => {
-  const config = resolveExecutionHarnessConfig({
-    TRIAGE_HARNESS_PROVIDER: "codex",
+  const config = resolveExecutionHarnessConfig("codex", {
     TRIAGE_HARNESS_MODEL: "codex-test-model",
     TRIAGE_HARNESS_REASONING_EFFORT: "high",
     VERCEL_OIDC_TOKEN: "sandbox-test-token",
@@ -153,12 +153,10 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
 test("rejects unknown providers", () => {
   assert.throws(
     () =>
-      resolveExecutionHarnessConfig({
-        TRIAGE_HARNESS_PROVIDER: "unknown",
-      }),
+      resolveExecutionHarnessConfig("unknown" as ExecutionHarnessProvider, {}),
     (error: unknown) =>
       error instanceof ExecutionHarnessConfigurationError &&
-      /Unsupported TRIAGE_HARNESS_PROVIDER/.test(error.message)
+      /Unsupported execution harness/.test(error.message)
   )
 })
 
@@ -170,8 +168,7 @@ for (const apiKeyName of [
   test(`rejects ${apiKeyName} instead of falling back to API billing`, () => {
     assert.throws(
       () =>
-        resolveExecutionHarnessConfig({
-          TRIAGE_HARNESS_PROVIDER: "codex",
+        resolveExecutionHarnessConfig("codex", {
           [apiKeyName]: "must-not-be-used",
         }),
       (error: unknown) =>

@@ -4,8 +4,8 @@ import { dirname, join, posix, relative, sep } from "node:path"
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent"
 
+import { provisionCodexAuth } from "../harness/codex/auth.ts"
 import { provisionAttachments, type TriageAttachment } from "./attachments.ts"
-import { provisionCodexAuth } from "./codex-auth.ts"
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>

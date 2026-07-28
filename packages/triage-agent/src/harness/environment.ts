@@ -1,0 +1,35 @@
+import { z } from "zod"
+
+import {
+  ExecutionHarnessConfigurationError,
+  type Environment,
+} from "./types.ts"
+
+export const environmentSetting = z
+  .string()
+  .trim()
+  .min(1)
+  .optional()
+  .catch(undefined)
+
+export const reasoningEffortSetting = environmentSetting.pipe(
+  z
+    .enum(["low", "medium", "high"], {
+      error: (issue) =>
+        `TRIAGE_HARNESS_REASONING_EFFORT must be one of low, medium, or high; received ${JSON.stringify(issue.input)}.`,
+    })
+    .default("medium")
+)
+
+export function parseHarnessEnvironment<Schema extends z.ZodType>(
+  schema: Schema,
+  environment: Environment
+): z.output<Schema> {
+  const result = schema.safeParse(environment)
+  if (!result.success) {
+    throw new ExecutionHarnessConfigurationError(
+      result.error.issues.map((issue) => issue.message).join(" ")
+    )
+  }
+  return result.data
+}

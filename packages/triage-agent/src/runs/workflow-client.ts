@@ -1,7 +1,8 @@
 import { WorkflowChatTransport } from "@ai-sdk/workflow"
 import type { InferUIMessageChunk } from "ai"
 
-import type { TriageUIMessage } from "./agent.ts"
+import type { TriageUIMessage } from "../agent/triage-agent.ts"
+import type { ExecutionHarnessProvider } from "../harness/index.ts"
 
 export type TriageUIMessageChunk = InferUIMessageChunk<TriageUIMessage>
 
@@ -56,14 +57,16 @@ async function responseError(response: Response): Promise<string> {
 export async function startWorkflowRun({
   appUrl,
   jiraKey,
+  harness,
 }: {
   appUrl: string
   jiraKey: string
+  harness: ExecutionHarnessProvider
 }): Promise<StartedWorkflowRun> {
   const response = await requestApp(`${appUrl}/api/triage/runs`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jiraKey }),
+    body: JSON.stringify({ jiraKey, harness }),
   })
 
   if (!response.ok) {
