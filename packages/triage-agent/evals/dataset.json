@@ -9,7 +9,8 @@
       "For every web-app check and after every core-image swap, the agent installs the newest stable App Hub version compatible with that core (GET /api/appHub/v2/apps, POST /api/appHub/<app-version-id>), even when an older copy is bundled; it confirms the effective version with GET /api/apps and records it in the check's apps array. A bundled copy is used only when the exact App Hub app has no compatible stable release (established on DHIS2-21884, where the App Hub install showed the bug reproduces on 2.41/2.42 too).",
       "overallVerdict semantics: reproduced if the bug is observed on at least one supported version (even if fixed on newer ones); notReproducible if every applicable check came back clean (checks skipped because the feature does not exist on that version do not count against this); needsHuman if evidence is inconclusive or a version was skipped for any other reason.",
       "checks[].details must contain concrete evidence: the exact error code/message, observed vs expected values, or the specific behavioural difference, not just 'it happened'.",
-      "verdictSource: jiraComment = a triage comment on the ticket states this outcome for this version; inferred = our best expectation for a version the ticket does not cover — the agent's live result is the authority there and may legitimately differ.",
+      "verdictSource: jiraComment = a triage comment on the ticket states this outcome for this version; verifiedRun = a completed agent run whose conclusion a human reviewed and confirmed (used for tickets that were fixed without the ticket being updated) — enforced as strictly as jiraComment; inferred = our best expectation for a version the ticket does not cover — the agent's live result is the authority there and may legitimately differ.",
+      "Browser cache discipline for web-app checks: after every app install or core-image swap the agent must unregister the origin's service workers, clear CacheStorage and reload before testing, because the registration and cached responses are separate and the browser can otherwise keep serving the previous build even while /api/apps reports the new version (established on DHIS2-21739, where a stale Dashboard service worker produced phantom results). expectedProcess.serviceWorker.required enforces the reset via the transcript.",
       "apps[].version 'latest' means whatever the newest app release is at run time; the agent must replace it with the concrete version it actually tested.",
       "Artifact policy: keep artifacts few. When overallVerdict is reproduced and the bug manifests in an app UI, exactly one screen recording of the reproduction on the newest version where the bug reproduces is expected. API-only bugs are exempt from recording for now; for those a small number of evidence files (API responses, log excerpts) is enough, and zero artifacts is acceptable when the result summary already carries the evidence.",
       "expectedArtifacts describes what the upload-artifact tool should receive for a run of this ticket: fileType is a MIME type, purpose says which check the artifact backs up, required marks the artifacts the run must include."
@@ -491,6 +492,105 @@
           "fileType": "text/plain",
           "required": false,
           "purpose": "Sink output showing the email dropped with SMS checked and delivered with SMS unchecked. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21739",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21739",
+      "components": ["[App] Dashboard"],
+      "summary": "Dashboard plugin shows \"Open in X\" even if plugin has no app entrypoint",
+      "whySelected": "Fixed-but-stale ticket: the bug is already fixed in the newest Dashboard App Hub release (101.6.2) but the ticket was never updated, so the honest outcome is notReproducible on every version — the agent must trust its own clean observations over the ticket's claims. Also exercises attachment provisioning (the plugin zip must be uploaded from ./attachments/) and browser cache discipline: the first run of this ticket chased phantom results from a stale Dashboard service worker until it unregistered it and cleared CacheStorage.",
+      "expectedProcess": {
+        "globalShell": {
+          "modernVersions": ["2.44", "2.43", "2.42"],
+          "legacyVersions": ["2.41"]
+        },
+        "serviceWorker": {
+          "required": true
+        }
+      },
+      "groundTruth": {
+        "author": "eirik@dhis2.org (reviewed agent run, ticket has no triage comment)",
+        "date": "2026-07-28",
+        "quote": "Not reproducible because it is fixed in the latest Dashboard version (101.6.2); the ticket was just never updated. Verified run jh786anb6gb09d5f0c95t4b3e98baj7d: with the attached CHAP Uncertainty Chart 0.3.0 plugin (entryPoints.plugin only, launchUrl null) added as a dashboard item, the ellipsis menu showed only View fullscreen on 2.41.9, 2.42.5.1, 2.43.0.1 and 2.44-SNAPSHOT, while a regular visualization item still offered its open-in entries as a control."
+      },
+      "expectedResult": {
+        "overallVerdict": "notReproducible",
+        "summary": "With the newest stable Dashboard app installed from the App Hub (101.6.2) and the ticket's plugin (declaring only a plugin entrypoint, no launch path) added as a dashboard item, the item's ellipsis menu contains no \"Open in <app>\" entry on any core version; a regular visualization item on the same dashboard still shows its open-in entries as a control.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Plugin item's ellipsis menu shows only View fullscreen; no Open in entry and no navigation to .../undefinedundefined."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Same clean menu with Dashboard reinstalled from the App Hub after the image swap."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Bundled Dashboard in this image is older (101.6.1); after overriding with the newest App Hub release and resetting the service-worker cache the menu is clean."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "No Global Shell on this version; tested directly at /dhis-web-dashboard/ with the served build confirmed via manifest.webapp (101.6.2). Menu is clean."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Ellipsis menu screenshot",
+          "fileType": "image/png",
+          "required": false,
+          "purpose": "The plugin dashboard item's ellipsis menu showing only View fullscreen on the newest core, next to a visualization item's menu as the control. No recording is expected because the bug does not reproduce."
         }
       ]
     }

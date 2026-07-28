@@ -25,6 +25,10 @@ import {
   evaluateGlobalShellProcess,
   type GlobalShellExpectation,
 } from "./global-shell.ts"
+import {
+  evaluateServiceWorkerReset,
+  type ServiceWorkerExpectation,
+} from "./service-worker.ts"
 import { evaluateSkillInvocations, type SkillExpectation } from "./skills.ts"
 
 const VERSION_LINES = ["2.44", "2.43", "2.42", "2.41"] as const
@@ -45,6 +49,7 @@ type DatasetCase = {
   summary: string
   expectedProcess?: {
     globalShell?: GlobalShellExpectation
+    serviceWorker?: ServiceWorkerExpectation
     skills?: SkillExpectation
   }
   expectedResult: {
@@ -97,7 +102,9 @@ function compare(
     const actual = result.checks.find(
       (check) => versionLine(check.dhis2Version) === line
     )
-    const strict = expectedCheck.verdictSource === "jiraComment"
+    const strict =
+      expectedCheck.verdictSource === "jiraComment" ||
+      expectedCheck.verdictSource === "verifiedRun"
     if (!actual) {
       if (strict) hardMismatches += 1
       rows.push(
@@ -130,6 +137,15 @@ function compare(
     )
     rows.push(...processComparison.rows)
     hardMismatches += processComparison.hardMismatches
+  }
+
+  if (expected.expectedProcess?.serviceWorker) {
+    const serviceWorkerComparison = evaluateServiceWorkerReset(
+      expected.expectedProcess.serviceWorker,
+      transcript
+    )
+    rows.push(...serviceWorkerComparison.rows)
+    hardMismatches += serviceWorkerComparison.hardMismatches
   }
 
   if (expected.expectedProcess?.skills) {
