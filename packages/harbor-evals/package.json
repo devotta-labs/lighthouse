@@ -7,7 +7,7 @@
     "build": "tsx src/generate-tasks.ts --check",
     "dataset:generate": "tsx src/generate-tasks.ts",
     "dataset:check": "tsx src/generate-tasks.ts --check",
-    "eval": "uv run harbor run -p tasks -a harbor_adapter.agent:TriageWorkflowAgent -m anthropic/claude-opus-5 --verifier harbor_adapter.verifier:TriageVerifier --n-concurrent 1 --jobs-dir jobs --yes",
+    "eval": "tsx src/run-harbor.ts",
     "eval:case": "tsx src/run-harbor.ts",
     "parity": "tsx src/parity.ts",
     "test": "tsx --test src/*.test.ts",

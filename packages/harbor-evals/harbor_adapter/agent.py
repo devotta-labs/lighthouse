@@ -104,6 +104,10 @@ class TriageWorkflowAgent(BaseAgent):
 
         context.metadata = {
             "jira_key": jira_key,
+            "execution_harness_provider": os.getenv(
+                "TRIAGE_HARNESS_PROVIDER", "claude-code"
+            ),
+            "execution_harness_model": os.getenv("TRIAGE_HARNESS_MODEL"),
             "legacy_workflow_run_id": run_record.get("workflowRunId"),
             "legacy_run_status": run_record.get("runStatus"),
             "source_runner": "packages/triage-agent/evals/run-case.ts",

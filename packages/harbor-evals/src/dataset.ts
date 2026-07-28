@@ -16,9 +16,9 @@ export type HarborDatasetCase = DatasetCase & {
 }
 
 export type HarborDataset = {
-  meta: {
-    purpose: string
-    conventions: string[]
+  conventions: {
+    versionsUnderTest: string[]
+    notes: string[]
   }
   cases: HarborDatasetCase[]
 }

@@ -9,8 +9,8 @@ Ticket: DHIS2-21870
 Summary: Tracker import rejects valid IMAGE file resources with E1007 "invalid image format" (2.41/2.42)
 Source: https://dhis2.atlassian.net/browse/DHIS2-21870
 
-The custom Harbor agent deliberately invokes the same workflow-backed Claude
-Code agent as the legacy evaluator. That workflow fetches the live Jira
-summary, description, affected versions, and attachments. Jira comments are
-grader provenance only and are not included in the model prompt, matching the
-legacy evaluator.
+The custom Harbor agent deliberately invokes the same configured
+workflow-backed coding-agent harness as the legacy evaluator. That workflow
+fetches the live Jira summary, description, affected versions, and attachments.
+Jira comments are grader provenance only and are not included in the model
+prompt, matching the legacy evaluator.

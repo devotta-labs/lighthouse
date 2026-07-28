@@ -16,9 +16,10 @@ Harbor preserves that behavior:
 1. Each directory under `tasks/` is an official Harbor schema 1.3 task generated
    from `dataset.json`.
 2. `TriageWorkflowAgent`, an official Harbor `BaseAgent`, invokes the unchanged
-   legacy workflow driver for the task's Jira key. The model, system prompt,
-   user prompt, DHIS2 sandbox, ticket attachments, tools, and result schema are
-   therefore the production implementations rather than a reimplementation.
+   legacy workflow driver for the task's Jira key. The configured Claude Code
+   or Codex harness, system prompt, user prompt, DHIS2 sandbox, ticket
+   attachments, tools, and result schema are therefore the production
+   implementations rather than a reimplementation.
 3. The resulting run record is uploaded to the Harbor task container as
    `/app/run.json`.
 4. `TriageVerifier`, an official Harbor `BaseVerifier`, downloads that record
@@ -75,6 +76,20 @@ pnpm dataset:check
 tasks`, because the committed tasks are local source tasks rather than
 registry-published task digests.
 
+The initial nine-case migration and parity evidence were committed separately
+before these five public Jira cases were appended:
+
+| Case        | Coverage                                                        | Ground truth               |
+| ----------- | --------------------------------------------------------------- | -------------------------- |
+| DHIS2-21823 | data-value import attribute-option-combination regression       | Lina Zubyte, 2026-07-16    |
+| DHIS2-21851 | analytics null/boolean program-indicator semantics              | Lina Zubyte, 2026-07-17    |
+| DHIS2-21821 | version-scoped data-value export regression and later fix       | Lina Zubyte, 2026-07-16/17 |
+| DHIS2-21869 | Aggregate Data Entry pivoted-category UI and feature absence    | Lina Zubyte, 2026-07-27    |
+| DHIS2-21854 | user-role authority-update performance and session invalidation | Lina Zubyte, 2026-07-21    |
+
+The Jira keys and comment authors/dates are preserved in `dataset.json`.
+Comments remain grader provenance and are not sent to the evaluated model.
+
 ## Run
 
 One task:
@@ -89,13 +104,38 @@ The full dataset, deliberately serial to avoid sharing DHIS2/model resources:
 pnpm eval
 ```
 
+The workflow uses the same harness-selection variables as the triage agent. A
+subscription-backed Codex run requires the official hosted access token in the
+web server's environment before `pnpm dev` or the deployment starts:
+
+```dotenv
+TRIAGE_HARNESS_PROVIDER=codex
+CODEX_ACCESS_TOKEN=<deployment-secret>
+TRIAGE_HARNESS_REASONING_EFFORT=medium
+```
+
+Label the Harbor job with the same provider when launching it:
+
+```bash
+TRIAGE_HARNESS_PROVIDER=codex pnpm eval:case DHIS2-21870
+```
+
+The wrapper uses that value only to label Harbor statistics; the production web
+server remains authoritative for provider credentials and model selection.
+
+Do not use `OPENAI_API_KEY`, `CODEX_API_KEY`, or `AI_GATEWAY_API_KEY`; Codex
+mode rejects them. Do not copy a local `auth.json` into this public repository
+or its ephemeral Vercel sandboxes. If `CODEX_ACCESS_TOKEN` is unavailable, use
+the default Claude Code provider until an official subscription-backed
+credential or persistent trusted runner is available.
+
 Equivalent direct Harbor command:
 
 ```bash
 uv run harbor run \
   -p tasks \
   -a harbor_adapter.agent:TriageWorkflowAgent \
-  -m anthropic/claude-opus-5 \
+  -m openai/codex-cli-subscription \
   --verifier harbor_adapter.verifier:TriageVerifier \
   --n-concurrent 1 \
   --jobs-dir jobs \
@@ -112,7 +152,7 @@ pnpm exec tsx evals/run-case.ts DHIS2-21870
 ## Parity method
 
 A paired comparison uses fresh legacy and Harbor workflow runs on the same git
-SHA and dataset revision. Exact prose is not compared because Claude output,
+SHA and dataset revision. Exact prose is not compared because model output,
 Jira content, App Hub releases, the `core-dev:master` image, and public database
 dumps can change. A pair is equivalent when:
 

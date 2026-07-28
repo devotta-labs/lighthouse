@@ -37,11 +37,11 @@ Ticket: ${entry.jiraKey}
 Summary: ${entry.summary}
 Source: ${entry.jiraUrl}
 
-The custom Harbor agent deliberately invokes the same workflow-backed Claude
-Code agent as the legacy evaluator. That workflow fetches the live Jira
-summary, description, affected versions, and attachments. Jira comments are
-grader provenance only and are not included in the model prompt, matching the
-legacy evaluator.
+The custom Harbor agent deliberately invokes the same configured
+workflow-backed coding-agent harness as the legacy evaluator. That workflow
+fetches the live Jira summary, description, affected versions, and attachments.
+Jira comments are grader provenance only and are not included in the model
+prompt, matching the legacy evaluator.
 `
   const taskToml = `schema_version = "1.3"
 artifacts = ["/app/run.json"]
