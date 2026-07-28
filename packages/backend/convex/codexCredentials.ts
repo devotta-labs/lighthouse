@@ -65,9 +65,25 @@ export const acquire = mutation({
     }
 
     const credentials = await ctx.db.query("codexCredentials").collect()
-    const available = credentials.find(
+    let available = credentials.find(
       (credential) => credential.leasedByRunId === undefined
     )
+
+    if (!available) {
+      for (const credential of credentials) {
+        if (credential.leasedByRunId === undefined) continue
+        const leaseholder = await ctx.db.get(credential.leasedByRunId)
+        if (
+          !leaseholder ||
+          leaseholder.status === "failed" ||
+          leaseholder.status === "cancelled"
+        ) {
+          available = credential
+          break
+        }
+      }
+    }
+
     if (!available) return null
 
     await ctx.db.patch(available._id, { leasedByRunId: args.runId })

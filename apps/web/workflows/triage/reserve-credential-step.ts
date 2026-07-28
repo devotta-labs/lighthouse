@@ -14,23 +14,30 @@ export async function reserveExecutionCredential(
 ): Promise<boolean> {
   "use step"
 
-  try {
-    const runId = triageRunId(convexRunId)
+  const runId = triageRunId(convexRunId)
 
-    if (harness === "codex") {
-      const credentialPool = triageCodexCredentialPool()
-      const credential = await credentialPool.acquire(runId)
-      if (!credential) return false
-
-      const claimed = await triageConvexClient().mutation(api.runs.claim, {
-        runId,
-      })
-      if (!claimed) await credentialPool.release(runId, credential)
-      return claimed
-    }
-
+  if (harness !== "codex") {
     return await triageConvexClient().mutation(api.runs.claim, { runId })
+  }
+
+  let credentialPool: ReturnType<typeof triageCodexCredentialPool>
+  try {
+    credentialPool = triageCodexCredentialPool()
   } catch (error) {
     throw new FatalError(error instanceof Error ? error.message : String(error))
+  }
+
+  const credential = await credentialPool.acquire(runId)
+  if (!credential) return false
+
+  try {
+    const claimed = await triageConvexClient().mutation(api.runs.claim, {
+      runId,
+    })
+    if (!claimed) await credentialPool.release(runId, credential)
+    return claimed
+  } catch (error) {
+    await credentialPool.release(runId, credential).catch(() => {})
+    throw error
   }
 }

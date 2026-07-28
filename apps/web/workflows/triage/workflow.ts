@@ -16,20 +16,20 @@ import { runTriageSlice } from "@/workflows/triage/run-slice-step"
 export async function triageWorkflow(input: TriageWorkflowInput) {
   "use workflow"
 
-  await attachTriageWorkflow(input.convexRunId)
-
-  while (
-    !(await reserveExecutionCredential(input.convexRunId, input.harness))
-  ) {
-    await sleep("10s")
-  }
-
   let state = createHarnessWorkflowState({
     prompt: input.prompt,
     sessionId: input.sessionId,
   })
 
   try {
+    await attachTriageWorkflow(input.convexRunId)
+
+    while (
+      !(await reserveExecutionCredential(input.convexRunId, input.harness))
+    ) {
+      await sleep("10s")
+    }
+
     while (state.status === "running" || state.status === "timed_out") {
       state = await runTriageSlice({ state, input })
     }
