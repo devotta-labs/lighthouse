@@ -80,6 +80,80 @@ test("selects Codex and translates model, effort, auth, and skills", () => {
   )
 })
 
+test("the pinned Codex resolver cannot forward host API or Gateway auth", async () => {
+  const environmentNames = [
+    "OPENAI_API_KEY",
+    "CODEX_API_KEY",
+    "OPENAI_BASE_URL",
+    "OPENAI_ORGANIZATION",
+    "OPENAI_PROJECT",
+    "AI_GATEWAY_API_KEY",
+    "VERCEL_OIDC_TOKEN",
+  ] as const
+  const previousEnvironment = Object.fromEntries(
+    environmentNames.map((name) => [name, process.env[name]])
+  )
+  for (const name of environmentNames) {
+    process.env[name] = `must-not-reach-codex-${name}`
+  }
+
+  let bridgeEnvironment: Record<string, string> | undefined
+  const stopBeforeBridgeStart = new Error("captured bridge environment")
+  const fakeSandbox = {
+    id: "codex-auth-resolver-test",
+    defaultWorkingDirectory: "/tmp/codex-auth-resolver-test",
+    ports: [4000],
+    restricted() {
+      return this
+    },
+    async run() {
+      return { exitCode: 0, stdout: "", stderr: "" }
+    },
+    async writeTextFile() {},
+    async spawn({ env }: { env?: Record<string, string> }) {
+      bridgeEnvironment = env
+      throw stopBeforeBridgeStart
+    },
+  }
+
+  try {
+    const adapter = createExecutionHarnessAdapter({
+      provider: "codex",
+      accessToken: "codex-test-token",
+      reasoningEffort: "medium",
+    })
+
+    await assert.rejects(
+      Promise.resolve(
+        adapter.harness.doStart({
+          sessionId: "codex-auth-resolver-test",
+          sandboxSession: fakeSandbox,
+          sessionWorkDir: "/tmp/codex-auth-resolver-test/work",
+        } as never)
+      ),
+      (error: unknown) => error === stopBeforeBridgeStart
+    )
+
+    assert.ok(bridgeEnvironment)
+    for (const name of environmentNames) {
+      assert.equal(
+        bridgeEnvironment[name],
+        undefined,
+        `${name} reached the Codex bridge`
+      )
+    }
+  } finally {
+    for (const name of environmentNames) {
+      const previous = previousEnvironment[name]
+      if (previous == null) {
+        delete process.env[name]
+      } else {
+        process.env[name] = previous
+      }
+    }
+  }
+})
+
 test("rejects unknown providers and provider-specific missing credentials", () => {
   assert.throws(
     () =>
