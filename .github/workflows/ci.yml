@@ -2,11 +2,10 @@ name: ci
 
 on:
   push:
-  pull_request:
 
 jobs:
-  ci:
-    name: ci
+  install:
+    name: install
     runs-on: ubuntu-latest
 
     steps:
@@ -22,17 +21,101 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: install dependencies
+      - name: install
+        run: pnpm install --frozen-lockfile
+
+  format:
+    name: format
+    needs: install
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: install
         run: pnpm install --frozen-lockfile
 
       - name: format
         run: pnpm exec prettier --check .
 
+  lint:
+    name: lint
+    needs: install
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
       - name: lint
         run: pnpm lint
 
+  typecheck:
+    name: typecheck
+    needs: install
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
       - name: typecheck
         run: pnpm typecheck
+
+  build:
+    name: build
+    needs: install
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
 
       - name: build
         run: pnpm build
