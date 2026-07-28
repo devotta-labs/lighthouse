@@ -3,9 +3,23 @@ import { spawn } from "node:child_process"
 import { packageDir } from "./dataset.ts"
 
 const jiraKey = process.argv[2]
-if (!jiraKey || !/^DHIS2-\d+$/.test(jiraKey)) {
+if (jiraKey && !/^DHIS2-\d+$/.test(jiraKey)) {
   throw new Error("Usage: pnpm eval:case DHIS2-XXXXX")
 }
+
+const provider = process.env.TRIAGE_HARNESS_PROVIDER?.trim() || "claude-code"
+if (provider !== "claude-code" && provider !== "codex") {
+  throw new Error(
+    `Unsupported TRIAGE_HARNESS_PROVIDER ${JSON.stringify(provider)}`
+  )
+}
+const configuredModel = process.env.TRIAGE_HARNESS_MODEL?.trim()
+const harborModelLabel =
+  configuredModel ||
+  (provider === "codex"
+    ? "openai/codex-cli-subscription"
+    : "anthropic/claude-opus-5")
+const taskFilter = jiraKey ? ["--include-task-name", jiraKey.toLowerCase()] : []
 
 const child = spawn(
   "uv",
@@ -18,11 +32,10 @@ const child = spawn(
     "-a",
     "harbor_adapter.agent:TriageWorkflowAgent",
     "-m",
-    "anthropic/claude-opus-5",
+    harborModelLabel,
     "--verifier",
     "harbor_adapter.verifier:TriageVerifier",
-    "--include-task-name",
-    jiraKey.toLowerCase(),
+    ...taskFilter,
     "--n-concurrent",
     "1",
     "--jobs-dir",

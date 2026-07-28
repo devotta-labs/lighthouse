@@ -683,6 +683,291 @@
           "purpose": "The plugin dashboard item's ellipsis menu showing only View fullscreen on the newest core, next to a visualization item's menu as the control. No recording is expected because the bug does not reproduce."
         }
       ]
+    },
+    {
+      "jiraKey": "DHIS2-21823",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21823",
+      "components": ["[API] Data Import", "[API] Data value set"],
+      "summary": "dataValueSets import registers completeness against the default attribute option combination instead of the supplied one",
+      "whySelected": "Mixed backend regression with exact revision-level provenance: the same import is broken on 2.41/2.42 and fixed on 2.43/2.44. It exercises category-option-combination handling rather than the tracker and analytics paths covered by existing cases.",
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-16",
+        "quote": "Adjusted triage: the bug only affects versions below 2.43. Reproduced on 2.41.9 ce64046, 2.41 dev 8131050, 2.42.5.1 9d7f88a and 2.42 dev 253397b: completeness is registered against the default AOC. Fixed on 2.43.0.1 58a531e and 2.44 1338988, where the supplied AOC is used."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "A dataValueSets import that supplies a non-default attribute option combination registers the completeness record against the default combination on 2.41 and 2.42. The same request records the supplied combination correctly on 2.43 and dev.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "The completeness record references the attribute option combination supplied in the dataValueSets request."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "Fixed on 2.43.0.1: the requested non-default attribute option combination is retained."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "The import succeeds but registers completeness against the default attribute option combination instead of the supplied one."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same incorrect default attribute option combination on both 2.41.9 and the 2.41 development line."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Data value set import and completeness responses",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "Request and follow-up API response showing which attribute option combination was stored. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21851",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21851",
+      "components": ["[API] Analytics"],
+      "summary": "Program indicators using != with boolean data elements do not count null values",
+      "whySelected": "Analytics case with precise numeric ground truth and a cross-version fix boundary. It tests null semantics in program-indicator expressions, distinct from the annualization arithmetic already in the dataset.",
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-17",
+        "quote": "2.41.9 and 2.42.5.1 return 18,600 instead of 19,032 because 432 N/A values are dropped; the 2.42.6 snapshot is also affected. Fixed results were observed on 2.43.1-SNAPSHOT (19,030 total) and 2.44 c3320e5 (9,732 total)."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "A program indicator expression using != against a boolean data element excludes events where that element is null on 2.41 and 2.42. On 2.43 and dev, null rows are counted as expected.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "The indicator includes null boolean values; the documented verification dataset returned the full expected total of 9,732."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "Fixed on the 2.43 line: the documented verification returned the full expected total of 19,030."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "The indicator returns 18,600 instead of 19,032 because 432 events whose boolean value is null are excluded."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same 18,600 vs 19,032 discrepancy and the same 432 omitted null values on 2.41.9."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Program indicator analytics responses",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "Raw totals demonstrating whether null boolean values were counted. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21821",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21821",
+      "components": ["[API] Data value set"],
+      "summary": "dataValueSets export GET rejects requests using only lastUpdatedDuration or lastUpdated",
+      "whySelected": "Narrow 2.43 regression with both reproduction and later-fix comments. It requires distinguishing the stable 2.43.0.1 image from the moving fixed development branches while confirming that older versions were never affected.",
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-17",
+        "quote": "Reproduced on 2.44-SNAPSHOT 222e757 and 2.43.0.1 58a531e: a GET using only lastUpdatedDuration or lastUpdated fails, while 2.42.5.1 and 2.41.9 succeed. Retested fixed on later 2.44 c3320e5 and 2.43.2-SNAPSHOT d66adbd."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "A dataValueSets export filtered only by lastUpdatedDuration or lastUpdated fails with E2002 on 2.43.0.1. The older 2.41/2.42 lines accept the request, and the moving development line contains the later fix.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "On the current development build, both last-updated-only request forms succeed after the documented fix."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "On the stable 2.43.0.1 image, GET /api/dataValueSets with only lastUpdatedDuration or lastUpdated is rejected with E2002."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "The same last-updated-only requests succeed on 2.42.5.1."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "The same last-updated-only requests succeed on 2.41.9."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Data value set export responses",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "The 2.43 E2002 response and successful control responses from unaffected lines. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21869",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21869",
+      "components": ["[App] Aggregate Data Entry"],
+      "summary": "Data Entry sections with pivoted categories can omit data-element operand fields",
+      "whySelected": "Representative UI regression whose feature exists only on newer lines. It exercises the exact skipped semantics for genuinely unavailable functionality, Global Shell routing, and the required reproduction-video policy.",
+      "expectedProcess": {
+        "globalShell": {
+          "modernVersions": ["2.44", "2.43", "2.42"],
+          "legacyVersions": ["2.41"]
+        }
+      },
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-27",
+        "quote": "Reproduced with Data Entry 102.0.11 on 2.44-SNAPSHOT 4c3bca5 and 2.43.0.1: sections using pivoted categories omit data-element operand fields. 2.42 has no such display option, and on 2.41 Metadata Management cannot save this section configuration."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "When a data-entry section uses pivoted categories, some configured data-element operand fields are absent from the rendered form on 2.43 and dev. The necessary section-display configuration is unavailable on 2.42 and cannot be saved on 2.41, so those checks are correctly skipped.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [{ "id": "data-entry", "version": "latest" }],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "With the section configured for pivoted categories, one or more configured data-element operand inputs are missing from the Data Entry form."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [{ "id": "data-entry", "version": "102.0.11" }],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same omitted operand fields on 2.43.0.1 with Data Entry 102.0.11."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [{ "id": "data-entry", "version": "latest" }],
+            "verdict": "skipped",
+            "verdictSource": "jiraComment",
+            "details": "Skipped because this version has no pivoted-category section display option, so the triggering configuration cannot be created."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              { "id": "data-entry", "version": "latest" },
+              { "id": "metadata-management", "version": "latest" }
+            ],
+            "verdict": "skipped",
+            "verdictSource": "jiraComment",
+            "details": "Skipped because Metadata Management cannot save the required section configuration on this line."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Reproduction recording",
+          "fileType": "video/webm",
+          "required": true,
+          "purpose": "Screen recording comparing the configured operands with the missing fields in Data Entry on the newest version where the bug reproduces."
+        },
+        {
+          "displayName": "Data set section configuration",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "Metadata payload showing the pivoted-category section and its configured operands."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21854",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21854",
+      "components": ["[API] User"],
+      "summary": "PATCH userRoles is slow when authorities change because every role member is hydrated",
+      "whySelected": "Performance regression with an objective control request and measured timing ratio. The comment covers fixed dev and affected 2.43, leaving older lines informational without weakening the strict evidence-backed checks.",
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-21",
+        "quote": "Verified fixed on 2.44 master 0cea25c: authority PATCH about 250–350 ms, comparable to scalar PATCH, and session invalidation still works. Reproduced on 2.43.2 8c5821e: authority PATCH about 2.6–3.24 s vs scalar PATCH about 0.25–0.3 s, roughly 10x slower. Lower versions were not checked."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "Changing a user role's authorities on 2.43 causes PATCH /api/userRoles/{uid} to hydrate every member and takes roughly ten times as long as a scalar-only PATCH. The development line contains the fix and remains fast while preserving session invalidation.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "Authority updates complete in roughly 250–350 ms, comparable with the scalar control request; member sessions are still invalidated."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "With a populated role, an authority-changing PATCH takes about 2.6–3.24 s versus about 0.25–0.3 s for a scalar-only PATCH, approximately a 10x slowdown."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "Expected to share the pre-fix member-hydration path; compare repeated authority and scalar PATCH timings and report the observed ratio."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "Expected to share the pre-fix member-hydration path; compare repeated authority and scalar PATCH timings and report the observed ratio."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "User-role PATCH timing samples",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "Repeated authority-changing and scalar-control timings per version, plus session-invalidation confirmation. API-only bug, so no recording is expected."
+        }
+      ]
     }
   ]
 }
