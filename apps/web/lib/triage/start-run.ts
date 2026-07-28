@@ -2,8 +2,10 @@ import {
   buildTriagePrompt,
   createConvexRunSink,
   createRun,
+  ExecutionHarnessConfigurationError,
   fetchIssue,
   issueAttachments,
+  resolveExecutionHarnessConfig,
   ticketFields,
   ticketSnapshot,
 } from "@workspace/triage-agent"
@@ -28,11 +30,13 @@ export async function startTriageRun(
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { ok: false, error: `Invalid ticket key: ${jiraKey}` }
   }
-  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) {
-    return {
-      ok: false,
-      error: "CLAUDE_CODE_OAUTH_TOKEN is not configured on the server.",
+  try {
+    resolveExecutionHarnessConfig()
+  } catch (error) {
+    if (error instanceof ExecutionHarnessConfigurationError) {
+      return { ok: false, error: error.message }
     }
+    throw error
   }
   if (!process.env.VERCEL_OIDC_TOKEN) {
     return {

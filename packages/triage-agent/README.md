@@ -1,7 +1,10 @@
 # @workspace/triage-agent
 
-Runs Claude Code inside a Vercel Sandbox via the AI SDK harness abstraction.
-Authenticates with a Claude Pro/Max subscription.
+Runs a configuration-selected coding-agent harness inside a Vercel Sandbox.
+Claude Code remains the default and authenticates with a Claude Pro/Max
+subscription. The optional Codex adapter uses the official AI SDK harness
+adapter and ChatGPT-managed Codex access; it never uses an OpenAI API key or AI
+Gateway model billing.
 
 Runs execute in the web app as a durable Workflow DevKit workflow
 (`apps/web/workflows/triage`), which imports the agent, the tools and the Convex
@@ -10,7 +13,8 @@ POSTs to the app, which creates the Convex run and starts the workflow, and then
 tails that run's UI-message stream.
 
 ```
-src/agent.ts            HarnessAgent config (Claude Code + Vercel Sandbox)
+src/agent.ts            Provider-neutral HarnessAgent + Vercel Sandbox config
+src/execution-harness.ts Typed adapter selection, auth guardrails and factories
 src/dhis2-sandbox.ts    sandbox bootstrap: Docker, agent-browser, the DHIS2 template
 src/workflow-client.ts  start a run in the app, tail its stream
 evals/run-case.ts       eval driver: one dataset case, compared against Convex
@@ -29,13 +33,73 @@ Linked to the Vercel project `eirikh/dhis2-software-factory`.
 ```bash
 pnpm install
 vercel env pull .env.local     # writes VERCEL_OIDC_TOKEN
-claude setup-token             # add the sk-ant-oat01-… value to .env.local
+# Configure one provider as described below.
 tsx evals/run-case.ts DHIS2-XXXXX
 ```
 
-`.env.local` needs `VERCEL_OIDC_TOKEN` (sandbox creation) and
-`CLAUDE_CODE_OAUTH_TOKEN` (model auth). The OIDC token expires — re-run
-`vercel env pull` when sandbox creation starts failing.
+`.env.local` always needs `VERCEL_OIDC_TOKEN` for sandbox creation. The token
+expires, so re-run `vercel env pull` when sandbox creation starts failing. It is
+not forwarded to Codex model authentication.
+
+### Harness selection
+
+`TRIAGE_HARNESS_PROVIDER` selects the adapter:
+
+| Value         | Model authentication                                              |
+| ------------- | ----------------------------------------------------------------- |
+| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`               |
+| `codex`       | `CODEX_ACCESS_TOKEN` from a ChatGPT Business/Enterprise workspace |
+
+The variable defaults to `claude-code`, so existing deployments continue to use
+their current `CLAUDE_CODE_OAUTH_TOKEN` without configuration changes. To roll
+back from Codex, set `TRIAGE_HARNESS_PROVIDER=claude-code` or remove the
+selection variable.
+
+Secret-free examples:
+
+```dotenv
+# Existing/default provider
+TRIAGE_HARNESS_PROVIDER=claude-code
+CLAUDE_CODE_OAUTH_TOKEN=<set in the deployment secret store>
+
+# Optional Codex provider
+TRIAGE_HARNESS_PROVIDER=codex
+CODEX_ACCESS_TOKEN=<set in the deployment secret store>
+
+# Optional for either provider
+TRIAGE_HARNESS_MODEL=<provider-supported model id>
+TRIAGE_HARNESS_REASONING_EFFORT=medium
+```
+
+Reasoning effort accepts `low`, `medium`, or `high` and defaults to `medium`.
+`TRIAGE_HARNESS_MODEL` is optional: Claude Code otherwise keeps
+`claude-opus-5`, while Codex uses the model pinned by the installed
+`@ai-sdk/harness-codex` release.
+
+Codex mode rejects `OPENAI_API_KEY`, `CODEX_API_KEY`, and
+`AI_GATEWAY_API_KEY` when any is configured. The upstream adapter is also
+created with explicit empty OpenAI auth fields, preventing its normal
+environment auto-detection from falling back to API or Gateway billing.
+`CODEX_ACCESS_TOKEN` is the officially supported ChatGPT-managed credential for
+trusted noninteractive Codex CLI and app-server workflows, so usage is attached
+to the ChatGPT workspace rather than an OpenAI Platform API organization.
+
+As of this implementation, Codex access tokens are available only to ChatGPT
+Business and Enterprise workspaces. OpenAI also documents copying a local
+ChatGPT login cache (`auth.json`) to trusted private automation, but that flow
+requires persisting the refreshed file between runs and must not be used for
+public or open-source repositories. These Vercel sandboxes are ephemeral and
+the app has no secure auth-cache write-back facility, so the adapter deliberately
+does not accept or copy `auth.json`. Plus/Pro subscription auth therefore
+remains unsupported in the hosted workflow until there is a persistent trusted
+runner or another official noninteractive subscription credential.
+
+References:
+
+- [OpenAI Codex authentication](https://learn.chatgpt.com/docs/auth)
+- [OpenAI Codex access tokens](https://learn.chatgpt.com/docs/enterprise/access-tokens)
+- [Maintaining account auth in private automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
+- [AI SDK Codex harness](https://www.npmjs.com/package/@ai-sdk/harness-codex)
 
 ## The browser
 
@@ -52,6 +116,11 @@ same layout as the repo — the file in `.agents/skills/`, `.claude/skills/`
 symlinked to it. It is a discovery stub: it points the agent at `agent-browser
 skills get core`, which the CLI serves itself, so the guidance always matches
 the installed binary.
+
+Claude Code discovers that project skill. The AI SDK Codex harness does not
+discover project skills, so the Codex execution adapter injects the equivalent
+discovery stub through `HarnessAgent({ skills })`. Provider-neutral triage
+skills are passed through the same typed contract for both adapters.
 
 The sandbox install is project-scoped, so it has to run in `onSession` against
 `sessionWorkDir`: `onBootstrap` sees the sandbox's default working directory,
@@ -123,23 +192,27 @@ not free.
 
 ## Model and effort
 
-`model: 'claude-opus-5'` is set in `src/agent.ts`. The adapter forwards it
-verbatim to the `claude` CLI, so any value `claude --model` accepts works — an
-alias (`opus`, `sonnet`, `haiku`, `fable`) or a full id. Which ones actually
-resolve depends on the subscription tier behind the OAuth token.
+The provider defaults and shared configuration mapping live in
+`src/execution-harness.ts`. Claude Code defaults to `claude-opus-5`; the adapter
+forwards a configured override verbatim to the `claude` CLI, so any value
+`claude --model` accepts works. Which ones actually resolve depends on the
+subscription tier behind the OAuth token. Codex model values are likewise
+forwarded to the Codex SDK/CLI, while no override uses the model pinned by the
+installed harness adapter.
 
 Reasoning effort is not a harness setting — the adapter's Claude Agent SDK
 query options have no effort field (`createCodex` has `reasoningEffort`; the
-Claude Code adapter has no equivalent). It goes through
-`CLAUDE_CODE_EFFORT_LEVEL` (`low | medium | high | xhigh | max`), currently
-`low`. Opus 5 defaults to `high`.
+Claude Code adapter has no equivalent). For Claude Code the shared
+`TRIAGE_HARNESS_REASONING_EFFORT` value goes through
+`CLAUDE_CODE_EFFORT_LEVEL`; for Codex it goes directly to the typed adapter
+setting.
 
 Effort and `thinking` are complementary, not alternatives: `thinking` turns
 extended thinking on and picks summarized/omitted, effort sets its depth. The
 adapter already defaults to `{ type: 'adaptive', display: 'summarized' }`, so
 `thinking` is deliberately left unset.
 
-## How subscription auth works
+## How Claude Code subscription auth works
 
 `@ai-sdk/harness-claude-code` has no first-class support for this. Its auth
 resolver only emits `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
@@ -163,6 +236,28 @@ an `env` block from a `sandboxConfig.onSession` hook, or write
 Sandbox runs draw on the same rate limits as your interactive Claude Code
 usage. `.env.local` holds a live credential for your account and is gitignored;
 keep it that way.
+
+## How Codex subscription auth works
+
+`@ai-sdk/harness-codex` runs the official `@openai/codex-sdk` and its pinned
+Codex CLI inside the Vercel Sandbox. The adapter normally auto-detects OpenAI
+API keys, Vercel AI Gateway credentials, or direct-provider settings. This
+package disables every one of those paths:
+
+1. Configuration resolution fails if an OpenAI, Codex API, or AI Gateway API
+   key is present.
+2. `createCodex` receives an explicit `auth.openai` object whose API key, base
+   URL, organization, and project values are empty. This prevents environment
+   fallback inside the upstream resolver.
+3. The Vercel Sandbox receives only `CODEX_ACCESS_TOKEN` as model
+   authentication. The Codex CLI documents that variable as ChatGPT
+   Business/Enterprise workspace authentication for trusted local automation.
+
+This path does not call the OpenAI Platform API with an API key and does not
+create API-billed usage. It still consumes the selected ChatGPT workspace's
+Codex allowance and must run only in trusted automation. The access token stays
+in the deployment secret store and sandbox process environment; it is never
+written to repository files or application logs.
 
 ## Notes
 
