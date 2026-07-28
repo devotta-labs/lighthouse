@@ -7,7 +7,18 @@ const BOARD_LIMIT = 500
 export const board = query({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("tickets").order("desc").take(BOARD_LIMIT)
+    const tickets = await ctx.db
+      .query("tickets")
+      .order("desc")
+      .take(BOARD_LIMIT)
+
+    return await Promise.all(
+      tickets.map(async (ticket) => {
+        if (!ticket.latestRunId) return { ...ticket, harness: null }
+        const run = await ctx.db.get(ticket.latestRunId)
+        return { ...ticket, harness: run?.harness ?? null }
+      })
+    )
   },
 })
 

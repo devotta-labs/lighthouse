@@ -1,7 +1,10 @@
 # @workspace/triage-agent
 
-Runs Claude Code inside a Vercel Sandbox via the AI SDK harness abstraction.
-Authenticates with a Claude Pro/Max subscription.
+Runs a configuration-selected coding-agent harness inside a Vercel Sandbox.
+Claude Code remains the default and authenticates with a Claude Pro/Max
+subscription. The optional Codex adapter uses the official AI SDK harness
+adapter and ChatGPT-managed Codex access; it never uses an OpenAI API key or AI
+Gateway model billing.
 
 Runs execute in the web app as a durable Workflow DevKit workflow
 (`apps/web/workflows/triage`), which imports the agent, the tools and the Convex
@@ -10,9 +13,14 @@ POSTs to the app, which creates the Convex run and starts the workflow, and then
 tails that run's UI-message stream.
 
 ```
-src/agent.ts            HarnessAgent config (Claude Code + Vercel Sandbox)
-src/dhis2-sandbox.ts    sandbox bootstrap: Docker, agent-browser, the DHIS2 template
-src/workflow-client.ts  start a run in the app, tail its stream
+src/agent/              provider-neutral HarnessAgent, instructions and tools
+src/harness/            shared harness contract and the provider registry
+src/harness/claude/     Claude Code settings mapping and adapter
+src/harness/codex/      Codex settings mapping, subscription auth, credential pool
+src/sandbox/            sandbox bootstrap: Docker, agent-browser, the DHIS2 template
+src/jira/               issue fetching, ADF rendering, prompt building
+src/runs/               Convex run persistence; start a run in the app, tail its stream
+src/skills/             skill definitions shared by the agent and the Codex adapter
 evals/run-case.ts       eval driver: one dataset case, compared against Convex
 bootstrap/              shell scripts the sandbox hooks run
 dhis2/                  the Compose template itself, copied into each session
@@ -29,13 +37,69 @@ Linked to the Vercel project `eirikh/dhis2-software-factory`.
 ```bash
 pnpm install
 vercel env pull .env.local     # writes VERCEL_OIDC_TOKEN
-claude setup-token             # add the sk-ant-oat01-… value to .env.local
-tsx evals/run-case.ts DHIS2-XXXXX
+# Configure provider authentication as described below.
+tsx evals/run-case.ts DHIS2-XXXXX [claude-code|codex]
 ```
 
-`.env.local` needs `VERCEL_OIDC_TOKEN` (sandbox creation) and
-`CLAUDE_CODE_OAUTH_TOKEN` (model auth). The OIDC token expires — re-run
-`vercel env pull` when sandbox creation starts failing.
+`.env.local` always needs `VERCEL_OIDC_TOKEN` for sandbox creation. The token
+expires, so re-run `vercel env pull` when sandbox creation starts failing. It is
+not forwarded to Codex model authentication.
+
+### Harness selection
+
+The UI selects the adapter for each run:
+
+| Value         | Model authentication                                |
+| ------------- | --------------------------------------------------- |
+| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
+| `codex`       | A leased ChatGPT `auth.json` stored in Convex       |
+
+Environment configuration:
+
+```dotenv
+CLAUDE_CODE_OAUTH_TOKEN=<set in the deployment secret store>
+CODEX_CREDENTIAL_POOL_SECRET=<same secret configured in Convex>
+
+# Optional shared settings
+TRIAGE_HARNESS_MODEL=<provider-supported model id>
+TRIAGE_HARNESS_REASONING_EFFORT=medium
+```
+
+Reasoning effort accepts `low`, `medium`, or `high` and defaults to `medium`.
+`TRIAGE_HARNESS_MODEL` is optional: Claude Code otherwise keeps
+`claude-opus-5`, while Codex uses the model pinned by the installed
+`@ai-sdk/harness-codex` release.
+
+Codex mode rejects `OPENAI_API_KEY`, `CODEX_API_KEY`, and
+`AI_GATEWAY_API_KEY` when any is configured. The upstream adapter is also
+created with explicit empty OpenAI auth fields, preventing its normal
+environment auto-detection from falling back to API or Gateway billing.
+
+Codex credentials are stored in Convex and leased exclusively to one triage run.
+Each pool entry must come from a separate ChatGPT login; copying one
+`auth.json` into several entries would copy the same refresh token and would not
+make concurrent use safe. If every entry is leased, the workflow waits until
+one is released.
+
+Configure the same `CODEX_CREDENTIAL_POOL_SECRET` in the Convex deployment and
+the web app. Create each credential once in its own `CODEX_HOME`, then add it to
+the pool:
+
+```bash
+CODEX_HOME=/private/path/codex-slot-1 codex login --device-auth
+pnpm --filter @workspace/backend codex:credential \
+  slot-1 /private/path/codex-slot-1/auth.json
+```
+
+`CONVEX_URL` and `CODEX_CREDENTIAL_POOL_SECRET` must be available to the upload
+command. Repeat with a different `CODEX_HOME` for each concurrent slot.
+
+References:
+
+- [OpenAI Codex authentication](https://learn.chatgpt.com/docs/auth)
+- [OpenAI Codex access tokens](https://learn.chatgpt.com/docs/enterprise/access-tokens)
+- [Maintaining account auth in private automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
+- [AI SDK Codex harness](https://www.npmjs.com/package/@ai-sdk/harness-codex)
 
 ## The browser
 
@@ -52,6 +116,11 @@ same layout as the repo — the file in `.agents/skills/`, `.claude/skills/`
 symlinked to it. It is a discovery stub: it points the agent at `agent-browser
 skills get core`, which the CLI serves itself, so the guidance always matches
 the installed binary.
+
+Claude Code discovers that project skill. The AI SDK Codex harness does not
+discover project skills, so the Codex execution adapter injects the equivalent
+discovery stub through `HarnessAgent({ skills })`. Provider-neutral triage
+skills are passed through the same typed contract for both adapters.
 
 The sandbox install is project-scoped, so it has to run in `onSession` against
 `sessionWorkDir`: `onBootstrap` sees the sandbox's default working directory,
@@ -85,7 +154,7 @@ channel, so calling it per session would eventually land one session with a fres
 
 The agent renders pages while holding a live OAuth token under
 `permissionMode: 'allow-all'`, with no `--allowed-domains` containment. Instead
-`src/agent.ts` tells it to treat page content as data rather than instructions
+`src/agent/triage-agent.ts` tells it to treat page content as data rather than instructions
 and to report injection attempts as findings — a prompt-level guarantee, not a
 sandbox-level one. It is also licensed to change DHIS2 state through the UI,
 since that instance is a throwaway.
@@ -123,23 +192,27 @@ not free.
 
 ## Model and effort
 
-`model: 'claude-opus-5'` is set in `src/agent.ts`. The adapter forwards it
-verbatim to the `claude` CLI, so any value `claude --model` accepts works — an
-alias (`opus`, `sonnet`, `haiku`, `fable`) or a full id. Which ones actually
-resolve depends on the subscription tier behind the OAuth token.
+The provider defaults live in `src/harness/claude/harness.ts` and
+`src/harness/codex/harness.ts`. Claude Code defaults to `claude-opus-5`; the adapter
+forwards a configured override verbatim to the `claude` CLI, so any value
+`claude --model` accepts works. Which ones actually resolve depends on the
+subscription tier behind the OAuth token. Codex model values are likewise
+forwarded to the Codex SDK/CLI, while no override uses the model pinned by the
+installed harness adapter.
 
 Reasoning effort is not a harness setting — the adapter's Claude Agent SDK
 query options have no effort field (`createCodex` has `reasoningEffort`; the
-Claude Code adapter has no equivalent). It goes through
-`CLAUDE_CODE_EFFORT_LEVEL` (`low | medium | high | xhigh | max`), currently
-`low`. Opus 5 defaults to `high`.
+Claude Code adapter has no equivalent). For Claude Code the shared
+`TRIAGE_HARNESS_REASONING_EFFORT` value goes through
+`CLAUDE_CODE_EFFORT_LEVEL`; for Codex it goes directly to the typed adapter
+setting.
 
 Effort and `thinking` are complementary, not alternatives: `thinking` turns
 extended thinking on and picks summarized/omitted, effort sets its depth. The
 adapter already defaults to `{ type: 'adaptive', display: 'summarized' }`, so
 `thinking` is deliberately left unset.
 
-## How subscription auth works
+## How Claude Code subscription auth works
 
 `@ai-sdk/harness-claude-code` has no first-class support for this. Its auth
 resolver only emits `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
@@ -164,6 +237,30 @@ Sandbox runs draw on the same rate limits as your interactive Claude Code
 usage. `.env.local` holds a live credential for your account and is gitignored;
 keep it that way.
 
+## How Codex subscription auth works
+
+`@ai-sdk/harness-codex` runs the official `@openai/codex-sdk` and its pinned
+Codex CLI inside the Vercel Sandbox. The adapter normally auto-detects OpenAI
+API keys, Vercel AI Gateway credentials, or direct-provider settings. This
+package disables every one of those paths:
+
+1. Configuration resolution fails if an OpenAI, Codex API, or AI Gateway API
+   key is present.
+2. `createCodex` receives an explicit `auth.openai` object whose API key, base
+   URL, organization, and project values are empty. This prevents environment
+   fallback inside the upstream resolver.
+3. Before Codex starts, the leased `auth.json` is written to
+   `$CODEX_HOME/auth.json`. Resumed workflow slices keep the sandbox copy so a
+   refreshed file is never overwritten with the original lease.
+4. The sandbox provider checkpoints the current file back to Convex before the
+   AI SDK delegates to Vercel's `destroy()`. The checkpoint also releases the
+   lease. If it fails, the sandbox is stopped rather than deleted.
+
+This path does not call the OpenAI Platform API with an API key and does not
+create API-billed usage. It consumes the ChatGPT account's Codex allowance and
+must run only in trusted private automation. `auth.json` is never exposed to the
+browser or written to application logs.
+
 ## Notes
 
 - One session per run; the workflow slice step (`apps/web/workflows/triage`)
@@ -178,4 +275,4 @@ keep it that way.
 - `permissionMode: 'allow-all'`. Docker needs Bash, and both `allow-reads` and
   `allow-edits` route every Bash call through an approval prompt, so neither is
   usable here. Triage staying read-only is enforced by the instructions in
-  `src/agent.ts`, not by the permission mode.
+  `src/agent/triage-agent.ts`, not by the permission mode.

@@ -9,11 +9,13 @@
   "scripts": {
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
+    "test": "tsx --test \"src/**/*.test.ts\" \"evals/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ai-sdk/harness": "^1.0.43",
     "@ai-sdk/harness-claude-code": "^1.0.44",
+    "@ai-sdk/harness-codex": "^1.0.45",
     "@ai-sdk/sandbox-vercel": "^1.0.43",
     "@ai-sdk/workflow": "^1.0.37",
     "@workspace/backend": "workspace:*",

@@ -1,7 +1,17 @@
 import { v } from "convex/values"
 
 import { mutation, query } from "./_generated/server"
-import { harnessFeedbackCategory, runResult, ticketSnapshot } from "./schema"
+import {
+  executionHarnessProvider,
+  harnessFeedbackCategory,
+  runResult,
+  ticketSnapshot,
+} from "./schema"
+
+const MAX_CONCURRENT_RUNS = {
+  "claude-code": 1,
+  codex: 1,
+} as const
 
 const ticketStatusForVerdict = {
   reproduced: "reproduced",
@@ -56,14 +66,15 @@ export const artifactsForRun = query({
 export const start = mutation({
   args: {
     ticketId: v.id("tickets"),
+    harness: executionHarnessProvider,
     ticketSnapshot,
   },
   handler: async (ctx, args) => {
     const runId = await ctx.db.insert("triageRuns", {
       ticketId: args.ticketId,
-      status: "running",
+      harness: args.harness,
+      status: "queued",
       ticketSnapshot: args.ticketSnapshot,
-      startedAt: Date.now(),
     })
     const ticket = await ctx.db.get(args.ticketId)
     await ctx.db.patch(
@@ -71,7 +82,7 @@ export const start = mutation({
       ticket?.statusSource === "human"
         ? { latestRunId: runId }
         : {
-            status: "triaging",
+            status: "queued",
             statusSource: "agent",
             latestRunId: runId,
           }
@@ -89,6 +100,67 @@ export const attachWorkflow = mutation({
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
     await ctx.db.patch(args.runId, { workflowRunId: args.workflowRunId })
+  },
+})
+
+export const cancelQueued = mutation({
+  args: { runId: v.id("triageRuns") },
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId)
+    if (!run || run.status !== "queued") return null
+
+    await ctx.db.patch(args.runId, {
+      status: "cancelled",
+      finishedAt: Date.now(),
+    })
+
+    const ticket = await ctx.db.get(run.ticketId)
+    if (
+      ticket?.latestRunId === args.runId &&
+      ticket.status === "queued" &&
+      ticket.statusSource !== "human"
+    ) {
+      await ctx.db.patch(run.ticketId, {
+        status: "open",
+        statusSource: "agent",
+      })
+    }
+
+    return { workflowRunId: run.workflowRunId ?? null }
+  },
+})
+
+export const claim = mutation({
+  args: { runId: v.id("triageRuns") },
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId)
+    if (!run) throw new Error("Run not found")
+    if (run.status === "running") return "claimed"
+    if (run.status !== "queued") return "not_queued"
+    if (!run.harness) throw new Error("Run harness is missing")
+
+    const activeRuns = await ctx.db
+      .query("triageRuns")
+      .withIndex("by_harness_and_status", (q) =>
+        q.eq("harness", run.harness).eq("status", "running")
+      )
+      .take(MAX_CONCURRENT_RUNS[run.harness])
+    if (activeRuns.length >= MAX_CONCURRENT_RUNS[run.harness]) {
+      return "at_capacity"
+    }
+
+    await ctx.db.patch(args.runId, {
+      status: "running",
+      startedAt: Date.now(),
+    })
+    const ticket = await ctx.db.get(run.ticketId)
+    if (ticket && ticket.statusSource !== "human") {
+      await ctx.db.patch(run.ticketId, {
+        status: "triaging",
+        statusSource: "agent",
+      })
+    }
+    return "claimed"
   },
 })
 
@@ -126,7 +198,9 @@ export const reportFailure = mutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId)
-    if (!run || run.status !== "running") return
+    if (!run || (run.status !== "queued" && run.status !== "running")) {
+      return
+    }
     await ctx.db.patch(args.runId, {
       status: "failed",
       finishedAt: Date.now(),

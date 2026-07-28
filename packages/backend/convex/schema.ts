@@ -3,6 +3,7 @@ import { v } from "convex/values"
 
 export const ticketStatus = v.union(
   v.literal("open"),
+  v.literal("queued"),
   v.literal("triaging"),
   v.literal("reproduced"),
   v.literal("notReproducible"),
@@ -17,7 +18,13 @@ export const runStatus = v.union(
   v.literal("queued"),
   v.literal("running"),
   v.literal("succeeded"),
-  v.literal("failed")
+  v.literal("failed"),
+  v.literal("cancelled")
+)
+
+export const executionHarnessProvider = v.union(
+  v.literal("claude-code"),
+  v.literal("codex")
 )
 
 export const overallVerdict = v.union(
@@ -83,6 +90,7 @@ export default defineSchema({
 
   triageRuns: defineTable({
     ticketId: v.id("tickets"),
+    harness: v.optional(executionHarnessProvider),
     status: runStatus,
     ticketSnapshot,
     workflowRunId: v.optional(v.string()),
@@ -92,7 +100,8 @@ export default defineSchema({
     result: v.optional(runResult),
   })
     .index("by_ticketId", ["ticketId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_harness_and_status", ["harness", "status"]),
 
   artifacts: defineTable({
     runId: v.id("triageRuns"),
@@ -111,4 +120,13 @@ export default defineSchema({
   })
     .index("by_runId", ["runId"])
     .index("by_category", ["category"]),
+
+  codexCredentials: defineTable({
+    name: v.string(),
+    authJson: v.string(),
+    leasedByRunId: v.optional(v.id("triageRuns")),
+    updatedAt: v.number(),
+  })
+    .index("by_name", ["name"])
+    .index("by_leasedByRunId", ["leasedByRunId"]),
 })

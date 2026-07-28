@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "codex:credential": "node scripts/put-codex-credential.mjs",
     "dev": "convex dev",
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
