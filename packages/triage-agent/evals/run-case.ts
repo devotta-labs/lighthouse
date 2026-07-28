@@ -7,17 +7,22 @@ import { api } from "@workspace/backend/convex/_generated/api"
 import type { Id } from "@workspace/backend/convex/_generated/dataModel"
 import { readUIMessageStream } from "ai"
 
-import type { TriageUIMessage } from "../src/agent.ts"
-import { createConvexClient } from "../src/convex-run.ts"
-import { buildTriagePrompt, fetchIssue } from "../src/jira.ts"
+import type { TriageUIMessage } from "../src/agent/triage-agent.ts"
+import {
+  EXECUTION_HARNESS_PROVIDERS,
+  type ExecutionHarnessProvider,
+} from "../src/harness/index.ts"
+import { buildTriagePrompt, fetchIssue } from "../src/jira/client.ts"
+import { createConvexClient } from "../src/runs/convex-run.ts"
 import {
   resolveAppUrl,
   startWorkflowRun,
   tailWorkflowRun,
   triageRunUrl,
   type TriageUIMessageChunk,
-} from "../src/workflow-client.ts"
+} from "../src/runs/workflow-client.ts"
 import { compareEvaluation, type DatasetCase } from "./comparison.ts"
+
 const POLL_INTERVAL_MS = 5_000
 const POLL_TIMEOUT_MS = 15 * 60_000
 
@@ -36,8 +41,13 @@ async function loadDatasetCase(jiraKey: string): Promise<DatasetCase | null> {
 }
 
 const jiraKey = process.argv[2]
-if (!jiraKey || !/^DHIS2-\d+$/.test(jiraKey)) {
-  console.error("Usage: tsx evals/run-case.ts DHIS2-XXXXX")
+const harness = process.argv[3] ?? "claude-code"
+if (
+  !jiraKey ||
+  !/^DHIS2-\d+$/.test(jiraKey) ||
+  !EXECUTION_HARNESS_PROVIDERS.includes(harness as ExecutionHarnessProvider)
+) {
+  console.error("Usage: tsx evals/run-case.ts DHIS2-XXXXX [claude-code|codex]")
   process.exit(1)
 }
 
@@ -54,7 +64,11 @@ const startedAt = Date.now()
 
 let started
 try {
-  started = await startWorkflowRun({ appUrl, jiraKey })
+  started = await startWorkflowRun({
+    appUrl,
+    jiraKey,
+    harness: harness as ExecutionHarnessProvider,
+  })
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(1)

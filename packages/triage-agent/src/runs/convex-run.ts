@@ -2,7 +2,8 @@ import { ConvexHttpClient } from "convex/browser"
 import { api } from "@workspace/backend/convex/_generated/api"
 import type { Id } from "@workspace/backend/convex/_generated/dataModel"
 
-import type { TriageRunSink } from "./tools.ts"
+import type { TriageRunSink } from "../agent/tools.ts"
+import type { ExecutionHarnessProvider } from "../harness/index.ts"
 
 export type TicketSnapshot = {
   summary: string
@@ -23,11 +24,13 @@ export async function createRun(
     jiraUrl: string
     issueType?: string
   },
-  snapshot: TicketSnapshot
+  snapshot: TicketSnapshot,
+  harness: ExecutionHarnessProvider
 ): Promise<{ ticketId: Id<"tickets">; runId: Id<"triageRuns"> }> {
   const ticketId = await client.mutation(api.tickets.importFromJira, ticket)
   const runId = await client.mutation(api.runs.start, {
     ticketId,
+    harness,
     ticketSnapshot: snapshot,
   })
   return { ticketId, runId }

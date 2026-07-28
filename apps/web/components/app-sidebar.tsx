@@ -1,8 +1,9 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { FactoryIcon, KanbanIcon } from "@phosphor-icons/react"
+import { KanbanIcon } from "@phosphor-icons/react"
 
 import {
   Sidebar,
@@ -23,10 +24,14 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-2 px-1 py-1.5">
-          <div className="flex size-7 items-center justify-center rounded-md bg-foreground text-background">
-            <FactoryIcon className="size-4" />
-          </div>
-          <span className="text-sm font-semibold">Software Factory</span>
+          <Image
+            src="/dhis2-logo.svg"
+            alt="DHIS2"
+            width={200}
+            height={182}
+            className="h-auto w-7"
+          />
+          <span className="text-sm font-semibold">Factory</span>
         </div>
       </SidebarHeader>
       <SidebarContent>

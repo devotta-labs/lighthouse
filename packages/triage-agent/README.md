@@ -13,10 +13,14 @@ POSTs to the app, which creates the Convex run and starts the workflow, and then
 tails that run's UI-message stream.
 
 ```
-src/agent.ts            Provider-neutral HarnessAgent + Vercel Sandbox config
-src/execution-harness.ts Typed adapter selection, auth guardrails and factories
-src/dhis2-sandbox.ts    sandbox bootstrap: Docker, agent-browser, the DHIS2 template
-src/workflow-client.ts  start a run in the app, tail its stream
+src/agent/              provider-neutral HarnessAgent, instructions and tools
+src/harness/            shared harness contract and the provider registry
+src/harness/claude/     Claude Code settings mapping and adapter
+src/harness/codex/      Codex settings mapping, subscription auth, credential pool
+src/sandbox/            sandbox bootstrap: Docker, agent-browser, the DHIS2 template
+src/jira/               issue fetching, ADF rendering, prompt building
+src/runs/               Convex run persistence; start a run in the app, tail its stream
+src/skills/             skill definitions shared by the agent and the Codex adapter
 evals/run-case.ts       eval driver: one dataset case, compared against Convex
 bootstrap/              shell scripts the sandbox hooks run
 dhis2/                  the Compose template itself, copied into each session
@@ -33,8 +37,8 @@ Linked to the Vercel project `eirikh/dhis2-software-factory`.
 ```bash
 pnpm install
 vercel env pull .env.local     # writes VERCEL_OIDC_TOKEN
-# Configure one provider as described below.
-tsx evals/run-case.ts DHIS2-XXXXX
+# Configure provider authentication as described below.
+tsx evals/run-case.ts DHIS2-XXXXX [claude-code|codex]
 ```
 
 `.env.local` always needs `VERCEL_OIDC_TOKEN` for sandbox creation. The token
@@ -43,30 +47,20 @@ not forwarded to Codex model authentication.
 
 ### Harness selection
 
-`TRIAGE_HARNESS_PROVIDER` selects the adapter:
+The UI selects the adapter for each run:
 
-| Value         | Model authentication                                              |
-| ------------- | ----------------------------------------------------------------- |
-| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`               |
-| `codex`       | `CODEX_ACCESS_TOKEN` from a ChatGPT Business/Enterprise workspace |
+| Value         | Model authentication                                |
+| ------------- | --------------------------------------------------- |
+| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
+| `codex`       | A leased ChatGPT `auth.json` stored in Convex       |
 
-The variable defaults to `claude-code`, so existing deployments continue to use
-their current `CLAUDE_CODE_OAUTH_TOKEN` without configuration changes. To roll
-back from Codex, set `TRIAGE_HARNESS_PROVIDER=claude-code` or remove the
-selection variable.
-
-Secret-free examples:
+Environment configuration:
 
 ```dotenv
-# Existing/default provider
-TRIAGE_HARNESS_PROVIDER=claude-code
 CLAUDE_CODE_OAUTH_TOKEN=<set in the deployment secret store>
+CODEX_CREDENTIAL_POOL_SECRET=<same secret configured in Convex>
 
-# Optional Codex provider
-TRIAGE_HARNESS_PROVIDER=codex
-CODEX_ACCESS_TOKEN=<set in the deployment secret store>
-
-# Optional for either provider
+# Optional shared settings
 TRIAGE_HARNESS_MODEL=<provider-supported model id>
 TRIAGE_HARNESS_REASONING_EFFORT=medium
 ```
@@ -80,19 +74,25 @@ Codex mode rejects `OPENAI_API_KEY`, `CODEX_API_KEY`, and
 `AI_GATEWAY_API_KEY` when any is configured. The upstream adapter is also
 created with explicit empty OpenAI auth fields, preventing its normal
 environment auto-detection from falling back to API or Gateway billing.
-`CODEX_ACCESS_TOKEN` is the officially supported ChatGPT-managed credential for
-trusted noninteractive Codex CLI and app-server workflows, so usage is attached
-to the ChatGPT workspace rather than an OpenAI Platform API organization.
 
-As of this implementation, Codex access tokens are available only to ChatGPT
-Business and Enterprise workspaces. OpenAI also documents copying a local
-ChatGPT login cache (`auth.json`) to trusted private automation, but that flow
-requires persisting the refreshed file between runs and must not be used for
-public or open-source repositories. These Vercel sandboxes are ephemeral and
-the app has no secure auth-cache write-back facility, so the adapter deliberately
-does not accept or copy `auth.json`. Plus/Pro subscription auth therefore
-remains unsupported in the hosted workflow until there is a persistent trusted
-runner or another official noninteractive subscription credential.
+Codex credentials are stored in Convex and leased exclusively to one triage run.
+Each pool entry must come from a separate ChatGPT login; copying one
+`auth.json` into several entries would copy the same refresh token and would not
+make concurrent use safe. If every entry is leased, the workflow waits until
+one is released.
+
+Configure the same `CODEX_CREDENTIAL_POOL_SECRET` in the Convex deployment and
+the web app. Create each credential once in its own `CODEX_HOME`, then add it to
+the pool:
+
+```bash
+CODEX_HOME=/private/path/codex-slot-1 codex login --device-auth
+pnpm --filter @workspace/backend codex:credential \
+  slot-1 /private/path/codex-slot-1/auth.json
+```
+
+`CONVEX_URL` and `CODEX_CREDENTIAL_POOL_SECRET` must be available to the upload
+command. Repeat with a different `CODEX_HOME` for each concurrent slot.
 
 References:
 
@@ -154,7 +154,7 @@ channel, so calling it per session would eventually land one session with a fres
 
 The agent renders pages while holding a live OAuth token under
 `permissionMode: 'allow-all'`, with no `--allowed-domains` containment. Instead
-`src/agent.ts` tells it to treat page content as data rather than instructions
+`src/agent/triage-agent.ts` tells it to treat page content as data rather than instructions
 and to report injection attempts as findings — a prompt-level guarantee, not a
 sandbox-level one. It is also licensed to change DHIS2 state through the UI,
 since that instance is a throwaway.
@@ -192,8 +192,8 @@ not free.
 
 ## Model and effort
 
-The provider defaults and shared configuration mapping live in
-`src/execution-harness.ts`. Claude Code defaults to `claude-opus-5`; the adapter
+The provider defaults live in `src/harness/claude/harness.ts` and
+`src/harness/codex/harness.ts`. Claude Code defaults to `claude-opus-5`; the adapter
 forwards a configured override verbatim to the `claude` CLI, so any value
 `claude --model` accepts works. Which ones actually resolve depends on the
 subscription tier behind the OAuth token. Codex model values are likewise
@@ -249,15 +249,17 @@ package disables every one of those paths:
 2. `createCodex` receives an explicit `auth.openai` object whose API key, base
    URL, organization, and project values are empty. This prevents environment
    fallback inside the upstream resolver.
-3. The Vercel Sandbox receives only `CODEX_ACCESS_TOKEN` as model
-   authentication. The Codex CLI documents that variable as ChatGPT
-   Business/Enterprise workspace authentication for trusted local automation.
+3. Before Codex starts, the leased `auth.json` is written to
+   `$CODEX_HOME/auth.json`. Resumed workflow slices keep the sandbox copy so a
+   refreshed file is never overwritten with the original lease.
+4. The sandbox provider checkpoints the current file back to Convex before the
+   AI SDK delegates to Vercel's `destroy()`. The checkpoint also releases the
+   lease. If it fails, the sandbox is stopped rather than deleted.
 
 This path does not call the OpenAI Platform API with an API key and does not
-create API-billed usage. It still consumes the selected ChatGPT workspace's
-Codex allowance and must run only in trusted automation. The access token stays
-in the deployment secret store and sandbox process environment; it is never
-written to repository files or application logs.
+create API-billed usage. It consumes the ChatGPT account's Codex allowance and
+must run only in trusted private automation. `auth.json` is never exposed to the
+browser or written to application logs.
 
 ## Notes
 
@@ -273,4 +275,4 @@ written to repository files or application logs.
 - `permissionMode: 'allow-all'`. Docker needs Bash, and both `allow-reads` and
   `allow-edits` route every Bash call through an approval prompt, so neither is
   usable here. Triage staying read-only is enforced by the instructions in
-  `src/agent.ts`, not by the permission mode.
+  `src/agent/triage-agent.ts`, not by the permission mode.

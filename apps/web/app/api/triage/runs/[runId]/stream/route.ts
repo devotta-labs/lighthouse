@@ -1,16 +1,18 @@
 import { createUIMessageStreamResponse, type InferUIMessageChunk } from "ai"
 import type { TriageUIMessage } from "@workspace/triage-agent"
 import { getRun } from "workflow/api"
+import { z } from "zod"
+
+const startIndexSchema = z.coerce.number().int().nonnegative().catch(0)
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
   const { runId } = await params
-  const startIndexParam = new URL(request.url).searchParams.get("startIndex")
-  const parsedStartIndex =
-    startIndexParam === null ? Number.NaN : Number.parseInt(startIndexParam, 10)
-  const startIndex = Number.isNaN(parsedStartIndex) ? 0 : parsedStartIndex
+  const startIndex = startIndexSchema.parse(
+    new URL(request.url).searchParams.get("startIndex")
+  )
 
   const run = getRun(runId)
   if (!(await run.exists)) {

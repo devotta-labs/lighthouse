@@ -5,6 +5,11 @@ import { action } from "./_generated/server"
 const JIRA_BASE_URL = "https://dhis2.atlassian.net"
 const JIRA_PROJECT = "DHIS2"
 const PAGE_SIZE = 50
+const JIRA_HEADERS = {
+  Accept: "application/json",
+  "Accept-Language": "en",
+  "X-Force-Accept-Language": "true",
+}
 
 type JiraSearchResponse = {
   issues: Array<{
@@ -36,8 +41,12 @@ export const filterOptions = action({
   args: {},
   handler: async () => {
     const [statusesResponse, componentsResponse] = await Promise.all([
-      fetch(`${JIRA_BASE_URL}/rest/api/3/project/${JIRA_PROJECT}/statuses`),
-      fetch(`${JIRA_BASE_URL}/rest/api/3/project/${JIRA_PROJECT}/components`),
+      fetch(`${JIRA_BASE_URL}/rest/api/3/project/${JIRA_PROJECT}/statuses`, {
+        headers: JIRA_HEADERS,
+      }),
+      fetch(`${JIRA_BASE_URL}/rest/api/3/project/${JIRA_PROJECT}/components`, {
+        headers: JIRA_HEADERS,
+      }),
     ])
     if (!statusesResponse.ok || !componentsResponse.ok) {
       throw new Error(
@@ -102,7 +111,7 @@ export const issueDetails = action({
     )
     url.searchParams.set("expand", "renderedFields")
 
-    const response = await fetch(url)
+    const response = await fetch(url, { headers: JIRA_HEADERS })
     if (!response.ok) {
       throw new Error(`Jira issue fetch failed with status ${response.status}`)
     }
@@ -175,7 +184,7 @@ export const searchIssues = action({
       url.searchParams.set("nextPageToken", args.nextPageToken)
     }
 
-    const response = await fetch(url)
+    const response = await fetch(url, { headers: JIRA_HEADERS })
     if (!response.ok) {
       throw new Error(`Jira search failed with status ${response.status}`)
     }

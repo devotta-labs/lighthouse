@@ -11,6 +11,7 @@ import {
   type ToolUIPart,
 } from "ai"
 import type { TriageUIMessage, TriageUITools } from "@workspace/triage-agent"
+import { z } from "zod"
 import {
   BrainIcon,
   CaretRightIcon,
@@ -294,18 +295,16 @@ const formatJson = (value: unknown) => {
   }
 }
 
-type ShellOutput = { exitCode?: number; stdout?: string; stderr?: string }
+const shellOutputSchema = z
+  .object({
+    exitCode: z.number().optional().catch(undefined),
+    stdout: z.string().optional().catch(undefined),
+    stderr: z.string().optional().catch(undefined),
+  })
+  .catch({})
 
-function parseShellOutput(value: unknown): ShellOutput {
-  if (typeof value !== "object" || value === null) return {}
-  const { exitCode, stdout, stderr } = value as Partial<
-    Record<keyof ShellOutput, unknown>
-  >
-  return {
-    exitCode: typeof exitCode === "number" ? exitCode : undefined,
-    stdout: typeof stdout === "string" ? stdout : undefined,
-    stderr: typeof stderr === "string" ? stderr : undefined,
-  }
+function parseShellOutput(value: unknown) {
+  return shellOutputSchema.parse(value)
 }
 
 function Snippet({
@@ -643,12 +642,14 @@ export function RunTranscript({
   runError,
   workedForMs,
   onActivity,
+  footer,
 }: {
   workflowRunId: string
-  runStatus: "queued" | "running" | "succeeded" | "failed"
+  runStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled"
   runError?: string
   workedForMs: number | null
   onActivity: (at: number) => void
+  footer?: React.ReactNode
 }) {
   const [connection] = useState(createRunStreamConnection)
   const [workOpen, setWorkOpen] = useState(false)
@@ -735,14 +736,16 @@ export function RunTranscript({
                 </MarkerContent>
               </Marker>
             )}
-            {runStatus === "succeeded" && !isStreaming && (
-              <Marker variant="separator">
-                <MarkerIcon>
-                  <CheckCircleIcon className="text-emerald-600" />
-                </MarkerIcon>
-                <MarkerContent>Run finished</MarkerContent>
-              </Marker>
-            )}
+            {runStatus === "succeeded" &&
+              !isStreaming &&
+              (footer ?? (
+                <Marker variant="separator">
+                  <MarkerIcon>
+                    <CheckCircleIcon className="text-emerald-600" />
+                  </MarkerIcon>
+                  <MarkerContent>Run finished</MarkerContent>
+                </Marker>
+              ))}
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton />

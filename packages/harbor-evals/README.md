@@ -104,30 +104,31 @@ The full dataset, deliberately serial to avoid sharing DHIS2/model resources:
 pnpm eval
 ```
 
-The workflow uses the same harness-selection variables as the triage agent. A
-subscription-backed Codex run requires the official hosted access token in the
-web server's environment before `pnpm dev` or the deployment starts:
+The Harbor wrapper passes its harness selection to the production workflow
+driver. A subscription-backed Codex run requires a configured Convex credential
+pool and the same pool secret in Convex and the web server before `pnpm dev` or
+the deployment starts:
 
 ```dotenv
 TRIAGE_HARNESS_PROVIDER=codex
-CODEX_ACCESS_TOKEN=<deployment-secret>
+CODEX_CREDENTIAL_POOL_SECRET=<shared-pool-secret>
 TRIAGE_HARNESS_REASONING_EFFORT=medium
 ```
 
-Label the Harbor job with the same provider when launching it:
+Create and upload each pool credential as described in
+`packages/triage-agent/README.md`, then launch Harbor with the provider:
 
 ```bash
 TRIAGE_HARNESS_PROVIDER=codex pnpm eval:case DHIS2-21870
 ```
 
-The wrapper uses that value only to label Harbor statistics; the production web
-server remains authoritative for provider credentials and model selection.
+The production web server remains authoritative for provider credentials and
+model selection.
 
 Do not use `OPENAI_API_KEY`, `CODEX_API_KEY`, or `AI_GATEWAY_API_KEY`; Codex
-mode rejects them. Do not copy a local `auth.json` into this public repository
-or its ephemeral Vercel sandboxes. If `CODEX_ACCESS_TOKEN` is unavailable, use
-the default Claude Code provider until an official subscription-backed
-credential or persistent trusted runner is available.
+mode rejects them. Do not copy a local `auth.json` into this public repository.
+Credentials belong in the private Convex pool and are leased exclusively to one
+run at a time.
 
 Equivalent direct Harbor command:
 
@@ -147,6 +148,8 @@ The legacy baseline remains available:
 ```bash
 cd ../triage-agent
 pnpm exec tsx evals/run-case.ts DHIS2-21870
+# Or select Codex for this run:
+pnpm exec tsx evals/run-case.ts DHIS2-21870 codex
 ```
 
 ## Parity method

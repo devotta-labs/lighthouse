@@ -1,16 +1,21 @@
 "use client"
 
 import { useState } from "react"
-import { convexQuery } from "@convex-dev/react-query"
-import { useQuery } from "@tanstack/react-query"
+import { convexAction, convexQuery } from "@convex-dev/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@workspace/backend/convex/_generated/api"
 import type { Doc, Id } from "@workspace/backend/convex/_generated/dataModel"
+import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon"
 import { TicketDialog } from "@/components/ticket-dialog"
 
 type TicketStatus = Doc<"tickets">["status"]
+type BoardTicket = Doc<"tickets"> & {
+  harness: ExecutionHarnessProvider | null
+}
 
 type Column = {
   status: TicketStatus
@@ -22,6 +27,10 @@ const LANES: Array<{ key: string; columns: Column[] }> = [
   {
     key: "open",
     columns: [{ status: "open", label: "Open", dot: "bg-muted-foreground/40" }],
+  },
+  {
+    key: "queued",
+    columns: [{ status: "queued", label: "Queued", dot: "bg-violet-500" }],
   },
   {
     key: "triaging",
@@ -52,19 +61,44 @@ function TicketCard({
   ticket,
   onSelect,
 }: {
-  ticket: Doc<"tickets">
+  ticket: BoardTicket
   onSelect: (ticketId: Id<"tickets">) => void
 }) {
+  const queryClient = useQueryClient()
+
+  const prefetchDetails = () => {
+    void queryClient.prefetchQuery({
+      ...convexAction(api.jira.issueDetails, { jiraKey: ticket.jiraKey }),
+      staleTime: 30_000,
+    })
+  }
+
   return (
     <button
       type="button"
       onClick={() => onSelect(ticket._id)}
+      onPointerEnter={prefetchDetails}
+      onFocus={prefetchDetails}
       className="block w-full rounded-md border bg-card p-3 text-left transition-colors hover:border-muted-foreground/30"
     >
-      <div className="font-mono text-xs text-muted-foreground">
-        {ticket.jiraKey}
+      <div className="flex items-center justify-between gap-2">
+        <div className="font-mono text-xs text-muted-foreground">
+          {ticket.jiraKey}
+        </div>
+        {ticket.harness && (
+          <span
+            aria-label={HARNESS_LABELS[ticket.harness]}
+            role="img"
+            title={HARNESS_LABELS[ticket.harness]}
+          >
+            <HarnessIcon
+              className="size-3.5 text-muted-foreground"
+              provider={ticket.harness}
+            />
+          </span>
+        )}
       </div>
-      <div className="mt-1 text-sm leading-snug font-medium">
+      <div className="mt-1 line-clamp-3 min-w-0 text-sm leading-snug font-medium break-words">
         {ticket.summary}
       </div>
     </button>
@@ -78,7 +112,7 @@ function BoardColumn({
   onSelect,
 }: {
   column: Column
-  tickets: Array<Doc<"tickets">>
+  tickets: BoardTicket[]
   isPending: boolean
   onSelect: (ticketId: Id<"tickets">) => void
 }) {
@@ -91,7 +125,7 @@ function BoardColumn({
           {tickets.length}
         </span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      <div className="flex flex-1 scroll-fade-b flex-col gap-2 overflow-y-auto px-2 pb-2">
         {isPending ? (
           <Skeleton className="h-16 rounded-md" />
         ) : (

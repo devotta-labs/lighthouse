@@ -114,8 +114,9 @@ registry behavior and the bundled-app fallback.
 After every install or core swap, also reset the browser before testing: DHIS2
 web apps register a service worker, and a browser that already loaded the old
 build keeps serving it from cache even though `/api/apps` reports the new
-version. The task instructions give the exact unregister-and-clear-caches
-step.
+version. Clearing CacheStorage alone can leave the old worker controlling the
+page, and unregistering alone can leave cached responses, so the task
+instructions require both operations followed by a reload.
 
 ## Stop
 

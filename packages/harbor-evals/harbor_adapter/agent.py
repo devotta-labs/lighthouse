@@ -58,12 +58,16 @@ class TriageWorkflowAgent(BaseAgent):
 
         env = os.environ.copy()
         env.update(self.extra_env)
+        provider = env.get("TRIAGE_HARNESS_PROVIDER", "claude-code").strip()
+        if not provider:
+            provider = "claude-code"
         process = await asyncio.create_subprocess_exec(
             "pnpm",
             "exec",
             "tsx",
             "evals/run-case.ts",
             jira_key,
+            provider,
             cwd=legacy_package_dir,
             env=env,
             stdout=asyncio.subprocess.PIPE,
@@ -104,10 +108,8 @@ class TriageWorkflowAgent(BaseAgent):
 
         context.metadata = {
             "jira_key": jira_key,
-            "execution_harness_provider": os.getenv(
-                "TRIAGE_HARNESS_PROVIDER", "claude-code"
-            ),
-            "execution_harness_model": os.getenv("TRIAGE_HARNESS_MODEL"),
+            "execution_harness_provider": provider,
+            "execution_harness_model": env.get("TRIAGE_HARNESS_MODEL"),
             "legacy_workflow_run_id": run_record.get("workflowRunId"),
             "legacy_run_status": run_record.get("runStatus"),
             "source_runner": "packages/triage-agent/evals/run-case.ts",

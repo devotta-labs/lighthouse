@@ -8,30 +8,16 @@ import {
   FileIcon,
   PlayIcon,
   PulseIcon,
+  ToolboxIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { api } from "@workspace/backend/convex/_generated/api"
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon"
 import { formatDuration } from "@/lib/format-duration"
 import { RUN_STATUS_LABELS, RUN_STATUS_STYLES } from "@/lib/triage/status"
-
-const VERDICT_LABELS: Record<string, string> = {
-  reproduced: "Reproduced",
-  notReproducible: "Not reproducible",
-  notReproduced: "Not reproduced",
-  needsHuman: "Needs human",
-  skipped: "Skipped",
-}
-
-const VERDICT_STYLES: Record<string, string> = {
-  reproduced: "bg-red-500/10 text-red-600",
-  notReproducible: "bg-emerald-500/10 text-emerald-600",
-  notReproduced: "bg-emerald-500/10 text-emerald-600",
-  needsHuman: "bg-amber-500/10 text-amber-600",
-  skipped: "bg-muted text-muted-foreground",
-}
 
 const formatTime = (value: number) =>
   new Date(value).toLocaleTimeString("en-GB", {
@@ -148,6 +134,14 @@ export function RunStatusWidget({
       </div>
 
       <div className="space-y-1.5 border-t px-3 py-2.5">
+        {run.harness && (
+          <WidgetRow icon={<ToolboxIcon />} label="Harness">
+            <span className="inline-flex items-center gap-1.5">
+              <HarnessIcon className="size-3.5" provider={run.harness} />
+              {HARNESS_LABELS[run.harness]}
+            </span>
+          </WidgetRow>
+        )}
         <WidgetRow
           icon={<ClockIcon />}
           label={run.finishedAt === undefined ? "Elapsed" : "Duration"}
@@ -169,44 +163,7 @@ export function RunStatusWidget({
         </div>
       )}
 
-      {run.result && (
-        <div className="space-y-2 border-t px-3 py-2.5">
-          <div className="flex items-center text-xs text-muted-foreground">
-            Result
-            <span
-              className={cn(
-                "ml-auto rounded-full px-2 py-0.5 font-medium",
-                VERDICT_STYLES[run.result.overallVerdict]
-              )}
-            >
-              {VERDICT_LABELS[run.result.overallVerdict]}
-            </span>
-          </div>
-          <p className="line-clamp-4 text-xs leading-relaxed text-muted-foreground">
-            {run.result.summary}
-          </p>
-          <div className="space-y-1">
-            {run.result.checks.map((check) => (
-              <div
-                key={check.dhis2Version}
-                className="flex items-center gap-2 text-xs"
-              >
-                <span className="font-mono">{check.dhis2Version}</span>
-                <span
-                  className={cn(
-                    "ml-auto rounded-full px-2 py-0.5 font-medium",
-                    VERDICT_STYLES[check.verdict]
-                  )}
-                >
-                  {VERDICT_LABELS[check.verdict]}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <ArtifactSection run={run} />
+      {run.result === undefined && <ArtifactSection run={run} />}
     </div>
   )
 }

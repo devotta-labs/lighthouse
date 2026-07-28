@@ -15,6 +15,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { RunResultCard } from "@/components/run-result-card"
 import { RunStatusWidget } from "@/components/run-status-widget"
 import { RunTranscript } from "@/components/run-transcript"
 import {
@@ -122,6 +123,11 @@ export function RunView({ runId }: { runId: string }) {
                 : null
             }
             onActivity={onActivity}
+            footer={
+              run.result ? (
+                <RunResultCard runId={run._id} result={run.result} />
+              ) : undefined
+            }
           />
         ) : (
           <div className="flex h-full items-center justify-center">
