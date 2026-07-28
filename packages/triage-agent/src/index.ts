@@ -5,6 +5,16 @@ export {
   type TriageUITools,
 } from "./agent.ts"
 export {
+  createExecutionHarnessAdapter,
+  createExecutionHarnessFromEnvironment,
+  ExecutionHarnessConfigurationError,
+  EXECUTION_HARNESS_PROVIDERS,
+  resolveExecutionHarnessConfig,
+  type ExecutionHarnessAdapter,
+  type ExecutionHarnessConfig,
+  type ExecutionHarnessProvider,
+} from "./execution-harness.ts"
+export {
   createConvexClient,
   createConvexRunSink,
   createRun,
