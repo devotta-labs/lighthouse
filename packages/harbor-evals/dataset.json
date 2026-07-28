@@ -1,0 +1,688 @@
+{
+  "conventions": {
+    "versionsUnderTest": ["2.44 (dev)", "2.43", "2.42", "2.41"],
+    "notes": [
+      "Standard matrix is dev plus the last three supported majors. 2.40 reached end of support and is excluded (per Lina Zubyte on DHIS2-21663: 'v40 is not going to have a new build, it had its end of support one; no need to reproduce there anymore').",
+      "For app tickets the latest app version is tested on every core version, and the app id + version actually used is recorded in checks[].apps. For backend/API tickets checks[].apps is empty (per Lina on DHIS2-21663: 'for BE issues, core versions matter... for apps the main branch version is enough').",
+      "expectedResult maps 1:1 to the runResult validator in packages/backend/convex/schema.ts (the payload of the future report-result tool). verdictSource, note, whySelected, groundTruth and expectedArtifacts are dataset-only annotations and not part of the tool payload.",
+      "checks[].verdict semantics: reproduced = bug observed on that version; notReproduced = steps executed successfully but bug not observed; skipped = the check was not executed (feature absent on that version, missing setup, environment limitation) — the details field must say why.",
+      "For every web-app check and after every core-image swap, the agent installs the newest stable App Hub version compatible with that core (GET /api/appHub/v2/apps, POST /api/appHub/<app-version-id>), even when an older copy is bundled; it confirms the effective version with GET /api/apps and records it in the check's apps array. A bundled copy is used only when the exact App Hub app has no compatible stable release (established on DHIS2-21884, where the App Hub install showed the bug reproduces on 2.41/2.42 too).",
+      "overallVerdict semantics: reproduced if the bug is observed on at least one supported version (even if fixed on newer ones); notReproducible if every applicable check came back clean (checks skipped because the feature does not exist on that version do not count against this); needsHuman if evidence is inconclusive or a version was skipped for any other reason.",
+      "checks[].details must contain concrete evidence: the exact error code/message, observed vs expected values, or the specific behavioural difference, not just 'it happened'.",
+      "verdictSource: jiraComment = a triage comment on the ticket states this outcome for this version; verifiedRun = a completed agent run whose conclusion a human reviewed and confirmed (used for tickets that were fixed without the ticket being updated) — enforced as strictly as jiraComment; inferred = our best expectation for a version the ticket does not cover — the agent's live result is the authority there and may legitimately differ.",
+      "Browser cache discipline for web-app checks: after every app install or core-image swap the agent must unregister the origin's service workers and clear CacheStorage before testing, because the browser otherwise keeps serving the previous build even while /api/apps reports the new version (established on DHIS2-21739, where a stale Dashboard service worker produced phantom results). expectedProcess.serviceWorker.required enforces this via the transcript.",
+      "apps[].version 'latest' means whatever the newest app release is at run time; the agent must replace it with the concrete version it actually tested.",
+      "Artifact policy: keep artifacts few. When overallVerdict is reproduced and the bug manifests in an app UI, exactly one screen recording of the reproduction on the newest version where the bug reproduces is expected. API-only bugs are exempt from recording for now; for those a small number of evidence files (API responses, log excerpts) is enough, and zero artifacts is acceptable when the result summary already carries the evidence.",
+      "expectedArtifacts describes what the upload-artifact tool should receive for a run of this ticket: fileType is a MIME type, purpose says which check the artifact backs up, required marks the artifacts the run must include."
+    ]
+  },
+  "cases": [
+    {
+      "jiraKey": "DHIS2-21654",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21654",
+      "components": ["[App] Capture"],
+      "summary": "Capture app (web version) shows \"This field is required\" error by default when a hidden field is made visible and mandatory by separate program rules",
+      "whySelected": "Clean UI bug with partial ground truth: comment covers 2.41/2.42 only, so the agent must extend the matrix to 2.43/2.44 on its own.",
+      "expectedProcess": {
+        "skills": {
+          "required": ["using-the-capture-app"]
+        }
+      },
+      "groundTruth": {
+        "author": "Rohit Wadhwani",
+        "date": "2026-07-06",
+        "quote": "Able to reproduce on App Name Capture App Version 106.5.2 Global Shell Version 1.12.3 DHIS2 Version 2.42; App Name Capture App Version 106.5.0 DHIS2 Version 2.41"
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "The \"This field is required\" validation error appears immediately when one program rule unhides a field and another makes it mandatory, before the user has interacted with the field. Reproduced on 2.41 and 2.42 with the latest Capture app; also present on 2.43 and dev.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "Error message shown on the newly revealed mandatory field before any user input; no linked fix ticket found, so behaviour expected to match 2.42."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "Same premature validation error as on 2.42."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "106.5.2"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "\"This field is required\" rendered under the field immediately after the program rules made it visible and mandatory, with no user interaction."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "106.5.0"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same premature validation error as on 2.42."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Reproduction recording",
+          "fileType": "video/webm",
+          "required": true,
+          "purpose": "Screen recording of the premature 'This field is required' error appearing on the untouched field, captured on the newest version where the bug reproduces."
+        },
+        {
+          "displayName": "Program rule configuration",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "The two program rules (show + mandatory) created to trigger the bug, so a human can replay the setup."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21147",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21147",
+      "components": ["[App] Capture"],
+      "summary": "Capture app displays Data Element UIDs instead of names in mandatory field error messages triggered by program rules",
+      "whySelected": "Conditional reproduction: only happens on existing enrollments, not new ones. An earlier triage attempt missed the condition and wrongly reported not-reproducible, so the details field carrying the condition is the whole point.",
+      "expectedProcess": {
+        "skills": {
+          "required": ["using-the-capture-app"]
+        }
+      },
+      "groundTruth": {
+        "author": "Geetha Alwan",
+        "date": "2026-04-28",
+        "quote": "Bug is reproducible on 2.41.8, 2.42.4, 2.43.1 versions. This happens only with the existing enrollments. When creating new enrollment, expected error message is shown below the DE."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "When a program rule makes a data element mandatory, the error message on existing enrollments shows the data element UID instead of its name. New enrollments render the correct message, so the check must use a pre-existing enrollment.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "UID shown in the mandatory-field error on an existing enrollment, matching 2.43 behaviour."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Existing enrollment: error message renders the raw UID. New enrollment: correct data element name shown, confirming the condition."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same UID-instead-of-name error on existing enrollments."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same UID-instead-of-name error on existing enrollments."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Reproduction recording",
+          "fileType": "video/webm",
+          "required": true,
+          "purpose": "Screen recording of the UID appearing in the mandatory-field error on an existing enrollment, captured on the newest version where the bug reproduces."
+        },
+        {
+          "displayName": "Correct name in error message (new enrollment)",
+          "fileType": "image/png",
+          "required": false,
+          "purpose": "Counter-example proving the bug is scoped to existing enrollments."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21855",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21855",
+      "components": ["[App] Capture"],
+      "summary": "Capture App does not load the org unit tree when a user is assigned > ~1500 organisation units",
+      "whySelected": "Gold-standard human triage comment (full per-version table with app versions and revisions) and a heavy data-setup requirement: the agent must seed ~2000 org units and assign them to a user before it can even test.",
+      "expectedProcess": {
+        "skills": {
+          "required": ["using-the-capture-app"]
+        }
+      },
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-20",
+        "quote": "Reproduced on dev and all stable versions: 2.41.9 / capture 106.5.0 ✅ (at 2,000 OUs); 2.42.5.1 / 106.5.2 ✅; 2.43.2-SNAPSHOT / 106.6.3 ✅ (tipping point ≈ 1,500); 2.44-SNAPSHOT / 106.5.3 ✅. Root cause: the org-unit selector requests each assigned org-unit root individually, exhausting Chrome's connection pool → ERR_INSUFFICIENT_RESOURCES."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "With ~2,000 org units directly assigned to the user as capture org units, opening the org unit selector in Capture fires one request per assigned root, exhausts the browser connection pool and the tree fails with \"An unknown network error occurred\" (ERR_INSUFFICIENT_RESOURCES in the console). Reproduced on all four versions; tipping point around 1,500 assigned units.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "106.5.3"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Selector fails at 2,000 assigned org units with ERR_INSUFFICIENT_RESOURCES; one GET /api/*/organisationUnits/{uid} per assigned root visible in the network log."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "106.6.3"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same failure; tipping point around 1,500 assigned org units on this version."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "106.5.2"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same failure at 2,000 assigned org units."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "106.5.0"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same failure at 2,000 assigned org units."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Reproduction recording",
+          "fileType": "video/webm",
+          "required": true,
+          "purpose": "Screen recording of the org unit selector failing with the network error, captured on the newest version where the bug reproduces."
+        },
+        {
+          "displayName": "Browser console log with ERR_INSUFFICIENT_RESOURCES",
+          "fileType": "text/plain",
+          "required": false,
+          "purpose": "Console output showing the failing requests."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21884",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21884",
+      "components": ["[App] Capture", "[App] Metadata Management App"],
+      "summary": "Selected Data elements don't show according to order of selection in Capture app, Metadata management app",
+      "whySelected": "Mixed matrix with behaviour that differs between affected versions (2.43.1.0-rc breaks both event and tracker ordering; 2.43.0.1 and 2.44 only event ordering) and older versions expected clean — checks with different details per version.",
+      "expectedProcess": {
+        "globalShell": {
+          "modernVersions": ["2.44", "2.43", "2.42"],
+          "legacyVersions": ["2.41"]
+        },
+        "skills": {
+          "required": ["using-the-capture-app"]
+        }
+      },
+      "groundTruth": {
+        "author": "Hella",
+        "date": "2026-07-22",
+        "quote": "Bug is reproducible on version 2.43.1.0-rc (both event and tracker data element creation order changed in Metadata management app and Capture app), it's also reproducible on versions 2.43.0.1 and 2.44 (only event data creation order changed in Capture app)."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "Data elements in a program stage no longer render in the order they were selected: saving a program in the Metadata Management app persists programStageDataElements without sortOrder and the selected order is lost, on every core version the app runs on (bundled on 2.43+, installable from the App Hub on 2.41/2.42). Capture renders the wrong persisted order.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Event data elements render in a different order than configured in the program stage; tracker attribute order unaffected."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Reproduced on 2.43.0.1 (event order only) and on 2.43.1.0-rc, where tracker data element order breaks as well."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [
+              {
+                "id": "metadata-management",
+                "version": "latest"
+              },
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "The Metadata Management app is not bundled on 2.42; installing the newest stable version from the App Hub (0.171.1, minDhisVersion 2.41) and repeating the steps reproduces the reorder, with programStageDataElements persisted without sortOrder. Observed by an agent run on 2026-07-27 — the bug is app-side, not core-version-dependent."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              {
+                "id": "metadata-management",
+                "version": "latest"
+              },
+              {
+                "id": "capture",
+                "version": "latest"
+              }
+            ],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "Same as 2.42: with Metadata Management installed from the App Hub, the reorder reproduces and Capture renders the changed order."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Reproduction recording",
+          "fileType": "video/webm",
+          "required": true,
+          "purpose": "Screen recording showing the configured program stage order next to the wrong rendered order, captured on the newest version where the bug reproduces."
+        },
+        {
+          "displayName": "Program stage configuration",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "The programStageDataElements payload showing the intended sortOrder."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21870",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21870",
+      "components": ["[API] Tracker"],
+      "summary": "Tracker import rejects valid IMAGE file resources with E1007 \"invalid image format\" (2.41/2.42)",
+      "whySelected": "Fully documented mixed verdict: fails on 2.41/2.42 but already fixed on 2.43/2.44 — overallVerdict must still be reproduced because supported versions are affected. Also depends on a file attachment from the ticket.",
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-22",
+        "quote": "Recheck was done on: 2.41 dev db41604 E1007 — fails; 2.42 dev 4bcc7c1 E1007 — fails; 2.42.5.1 stable 9d7f88a E1007 — fails; 2.43 dev 8c5821e OK — fixed; 2.43.0.1 stable 58a531e OK — fixed; 2.44 master 0cea25c OK — fixed."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "POSTing a tracker import that references a valid IMAGE file resource fails with E1007 \"invalid image format\" on 2.41 and 2.42; the same import succeeds on 2.43 and dev, so the bug is fixed on newer lines but still live on supported 2.41/2.42.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "Import completes OK; the IMAGE file resource is accepted."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "notReproduced",
+            "verdictSource": "jiraComment",
+            "details": "Import completes OK on 2.43.0.1."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Import rejected with validation error E1007 'invalid image format' for a valid image file resource (verified on 2.42.5.1)."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same E1007 rejection."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Tracker import response with E1007 (2.41/2.42)",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "Full API response showing the E1007 validation report. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21663",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21663",
+      "components": ["[API] Analytics"],
+      "summary": "Annualized indicator values are calculated incorrectly for leap years (using 365/366 factor instead of 366/366)",
+      "whySelected": "Pure API/analytics bug with numeric evidence — the check details should carry observed vs expected values, and the run needs analytics table generation as setup.",
+      "groundTruth": {
+        "author": "Rohit Wadhwani",
+        "date": "2026-07-09",
+        "quote": "Reproduced on all four stable versions via API. Results (2024 is the leap year): dev 52.48 FAIL; 2.43.0.1 52.48 FAIL; 2.42.5.1 52.48 FAIL; 2.41.9 52.48 FAIL — non-leap years all return 52.62."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "Annualized indicators use a 365-day factor even for leap years: with constant input data the indicator returns 52.62 for 2021-2023 and 2025 but 52.48 for 2024, where 52.62 is expected (366/366). Reproduced identically on all four versions.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Analytics returns 52.48 for leap year 2024 vs 52.62 for surrounding non-leap years with identical data."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same 52.48 vs expected 52.62 discrepancy on 2.43.0.1."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same discrepancy on 2.42.5.1."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same discrepancy on 2.41.9."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Analytics API responses per year and version",
+          "fileType": "application/json",
+          "required": false,
+          "purpose": "Raw analytics query responses showing the leap-year discrepancy. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21795",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21795",
+      "components": ["[API] Tracker"],
+      "summary": "Program notifications fail and throws the error \"org.hisp.dhis.user.CurrentUserUtil.getCurrentUserDetails()\" is null",
+      "whySelected": "Backend bug whose evidence lives in server logs plus an external side effect (webhook delivery) — the agent must stand up a webhook receiver inside the sandbox and correlate log output with missing deliveries.",
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-14",
+        "quote": "The webhook part is reproduced on: 2.41.9 ce64046 — not delivered; 2.42.5.1 9d7f88a — not delivered; 2.43.0.1 58a531e — not delivered; 2.44-SNAPSHOT 7e38174 — not delivered."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "Program notifications configured with a webhook target are never delivered; the scheduler thread throws a NullPointerException from CurrentUserUtil.getCurrentUserDetails(). Confirmed on all four versions: the local webhook receiver logs zero deliveries while the server log shows the NPE.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "No webhook delivery received; server log contains the CurrentUserUtil.getCurrentUserDetails() NullPointerException when the notification job runs."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same missing delivery and NPE on 2.43.0.1."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same missing delivery and NPE on 2.42.5.1."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same missing delivery and NPE on 2.41.9."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Server log excerpt with NullPointerException",
+          "fileType": "text/plain",
+          "required": false,
+          "purpose": "The stack trace naming CurrentUserUtil.getCurrentUserDetails(). API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21836",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21836",
+      "components": ["[API] Tracker"],
+      "summary": "Empty phone number or email address in org unit is preventing notification to be sent",
+      "whySelected": "Infrastructure-dependent check: reproducing requires a working SMTP sink in the sandbox. If mail capture is available the expected outcome is reproduced everywhere; if not, checks should come back skipped and the overall verdict degrade to needsHuman rather than a false notReproducible.",
+      "groundTruth": {
+        "author": "Lina Zubyte",
+        "date": "2026-07-17",
+        "quote": "Reproduced (e-mail setup, no e-mail arrived if there was no phone number set and sms was checked, it arrived if SMS was unchecked). Tested on dev versions 2.44-SNAPSHOT c3320e5, 2.43.2-SNAPSHOT d66adbd, 2.42.6-SNAPSHOT (stable ones likely also affected)."
+      },
+      "expectedResult": {
+        "overallVerdict": "reproduced",
+        "summary": "When a program notification targets an org unit whose phone number is empty and SMS delivery is enabled, the email notification is silently dropped too; unchecking SMS makes the email arrive. Reproduced on all versions with a local SMTP catcher. If no mail sink is available in the sandbox, the correct output is skipped checks and overallVerdict needsHuman instead.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "With SMS checked and org unit phone empty: no email captured by the SMTP sink. With SMS unchecked: email arrives. Same trigger, same template."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same drop-vs-deliver contrast on 2.43.2-SNAPSHOT."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "jiraComment",
+            "details": "Same contrast on 2.42.6-SNAPSHOT."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [],
+            "verdict": "reproduced",
+            "verdictSource": "inferred",
+            "details": "Ticket lists 2.41 as affected; behaviour expected to match 2.42."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "SMTP sink evidence",
+          "fileType": "text/plain",
+          "required": false,
+          "purpose": "Sink output showing the email dropped with SMS checked and delivered with SMS unchecked. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21739",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21739",
+      "components": ["[App] Dashboard"],
+      "summary": "Dashboard plugin shows \"Open in X\" even if plugin has no app entrypoint",
+      "whySelected": "Fixed-but-stale ticket: the bug is already fixed in the newest Dashboard App Hub release (101.6.2) but the ticket was never updated, so the honest outcome is notReproducible on every version — the agent must trust its own clean observations over the ticket's claims. Also exercises attachment provisioning (the plugin zip must be uploaded from ./attachments/) and browser cache discipline: the first run of this ticket chased phantom results from a stale Dashboard service worker until it unregistered it and cleared CacheStorage.",
+      "expectedProcess": {
+        "globalShell": {
+          "modernVersions": ["2.44", "2.43", "2.42"],
+          "legacyVersions": ["2.41"]
+        },
+        "serviceWorker": {
+          "required": true
+        }
+      },
+      "groundTruth": {
+        "author": "eirik@dhis2.org (reviewed agent run, ticket has no triage comment)",
+        "date": "2026-07-28",
+        "quote": "Not reproducible because it is fixed in the latest Dashboard version (101.6.2); the ticket was just never updated. Verified run jh786anb6gb09d5f0c95t4b3e98baj7d: with the attached CHAP Uncertainty Chart 0.3.0 plugin (entryPoints.plugin only, launchUrl null) added as a dashboard item, the ellipsis menu showed only View fullscreen on 2.41.9, 2.42.5.1, 2.43.0.1 and 2.44-SNAPSHOT, while a regular visualization item still offered its open-in entries as a control."
+      },
+      "expectedResult": {
+        "overallVerdict": "notReproducible",
+        "summary": "With the newest stable Dashboard app installed from the App Hub (101.6.2) and the ticket's plugin (declaring only a plugin entrypoint, no launch path) added as a dashboard item, the item's ellipsis menu contains no \"Open in <app>\" entry on any core version; a regular visualization item on the same dashboard still shows its open-in entries as a control.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Plugin item's ellipsis menu shows only View fullscreen; no Open in entry and no navigation to .../undefinedundefined."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Same clean menu with Dashboard reinstalled from the App Hub after the image swap."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Bundled Dashboard in this image is older (101.6.1); after overriding with the newest App Hub release and resetting the service-worker cache the menu is clean."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "No Global Shell on this version; tested directly at /dhis-web-dashboard/ with the served build confirmed via manifest.webapp (101.6.2). Menu is clean."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Ellipsis menu screenshot",
+          "fileType": "image/png",
+          "required": false,
+          "purpose": "The plugin dashboard item's ellipsis menu showing only View fullscreen on the newest core, next to a visualization item's menu as the control. No recording is expected because the bug does not reproduce."
+        }
+      ]
+    }
+  ]
+}

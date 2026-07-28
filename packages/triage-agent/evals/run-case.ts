@@ -17,49 +17,15 @@ import {
   triageRunUrl,
   type TriageUIMessageChunk,
 } from "../src/workflow-client.ts"
-import {
-  evaluateGlobalShellProcess,
-  type GlobalShellExpectation,
-} from "./global-shell.ts"
-import { evaluateSkillInvocations, type SkillExpectation } from "./skills.ts"
-
-const VERSION_LINES = ["2.44", "2.43", "2.42", "2.41"] as const
+import { compareEvaluation, type DatasetCase } from "./comparison.ts"
 const POLL_INTERVAL_MS = 5_000
 const POLL_TIMEOUT_MS = 15 * 60_000
 
 const evalsDir = dirname(fileURLToPath(import.meta.url))
 const packageDir = join(evalsDir, "..")
 
-type DatasetCheck = {
-  dhis2Version: string
-  verdict: string
-  verdictSource: string
-}
-
-type DatasetCase = {
-  jiraKey: string
-  summary: string
-  expectedProcess?: {
-    globalShell?: GlobalShellExpectation
-    skills?: SkillExpectation
-  }
-  expectedResult: {
-    overallVerdict: string
-    checks: DatasetCheck[]
-  }
-  expectedArtifacts: Array<{
-    displayName: string
-    fileType: string
-    required?: boolean
-  }>
-}
-
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function versionLine(version: string): string | undefined {
-  return VERSION_LINES.find((line) => version.startsWith(line))
 }
 
 async function loadDatasetCase(jiraKey: string): Promise<DatasetCase | null> {
@@ -67,77 +33,6 @@ async function loadDatasetCase(jiraKey: string): Promise<DatasetCase | null> {
     await readFile(join(evalsDir, "dataset.json"), "utf8")
   ) as { cases: DatasetCase[] }
   return dataset.cases.find((entry) => entry.jiraKey === jiraKey) ?? null
-}
-
-function compare(
-  expected: DatasetCase,
-  result: {
-    overallVerdict: string
-    checks: Array<{ dhis2Version: string; verdict: string }>
-  },
-  artifacts: Array<{ fileType: string }>,
-  transcript: unknown[]
-) {
-  const rows: string[] = []
-  let hardMismatches = 0
-
-  const overallMatch =
-    result.overallVerdict === expected.expectedResult.overallVerdict
-  if (!overallMatch) hardMismatches += 1
-  rows.push(
-    `overall: expected ${expected.expectedResult.overallVerdict}, got ${result.overallVerdict} ${overallMatch ? "✓" : "✗"}`
-  )
-
-  for (const expectedCheck of expected.expectedResult.checks) {
-    const line = versionLine(expectedCheck.dhis2Version)
-    const actual = result.checks.find(
-      (check) => versionLine(check.dhis2Version) === line
-    )
-    const strict = expectedCheck.verdictSource === "jiraComment"
-    if (!actual) {
-      if (strict) hardMismatches += 1
-      rows.push(
-        `${line}: expected ${expectedCheck.verdict} (${expectedCheck.verdictSource}), no check reported ${strict ? "✗" : "–"}`
-      )
-      continue
-    }
-    const match = actual.verdict === expectedCheck.verdict
-    if (!match && strict) hardMismatches += 1
-    rows.push(
-      `${line}: expected ${expectedCheck.verdict} (${expectedCheck.verdictSource}), got ${actual.verdict} ${match ? "✓" : strict ? "✗" : "– (informational)"}`
-    )
-  }
-
-  const requiresVideo = expected.expectedArtifacts.some(
-    (artifact) => artifact.required && artifact.fileType.startsWith("video/")
-  )
-  if (requiresVideo && result.overallVerdict === "reproduced") {
-    const hasVideo = artifacts.some((artifact) =>
-      artifact.fileType.startsWith("video/")
-    )
-    if (!hasVideo) hardMismatches += 1
-    rows.push(`recording artifact: ${hasVideo ? "present ✓" : "missing ✗"}`)
-  }
-
-  if (expected.expectedProcess?.globalShell) {
-    const processComparison = evaluateGlobalShellProcess(
-      expected.expectedProcess.globalShell,
-      transcript
-    )
-    rows.push(...processComparison.rows)
-    hardMismatches += processComparison.hardMismatches
-  }
-
-  if (expected.expectedProcess?.skills) {
-    const skillComparison = evaluateSkillInvocations(
-      expected.expectedProcess.skills,
-      transcript
-    )
-    rows.push(...skillComparison.rows)
-    hardMismatches += skillComparison.hardMismatches
-  }
-
-  return { rows, hardMismatches }
 }
 
 const jiraKey = process.argv[2]
@@ -254,9 +149,9 @@ console.log(
 
 const expected = await loadDatasetCase(jiraKey)
 const transcript = [...messages.values()]
-let comparison: ReturnType<typeof compare> | null = null
+let comparison: ReturnType<typeof compareEvaluation> | null = null
 if (expected && run?.result) {
-  comparison = compare(expected, run.result, artifacts, transcript)
+  comparison = compareEvaluation(expected, run.result, artifacts, transcript)
   console.log("\n=== Comparison vs dataset ===")
   for (const row of comparison.rows) console.log(row)
   console.log(

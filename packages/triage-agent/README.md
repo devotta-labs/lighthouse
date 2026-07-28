@@ -132,7 +132,7 @@ Reasoning effort is not a harness setting — the adapter's Claude Agent SDK
 query options have no effort field (`createCodex` has `reasoningEffort`; the
 Claude Code adapter has no equivalent). It goes through
 `CLAUDE_CODE_EFFORT_LEVEL` (`low | medium | high | xhigh | max`), currently
-`low`. Opus 5 defaults to `high`.
+`medium`. Opus 5 defaults to `high`.
 
 Effort and `thinking` are complementary, not alternatives: `thinking` turns
 extended thinking on and picks summarized/omitted, effort sets its depth. The

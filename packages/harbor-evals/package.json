@@ -1,0 +1,29 @@
+{
+  "name": "@workspace/harbor-evals",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsx src/generate-tasks.ts --check",
+    "dataset:generate": "tsx src/generate-tasks.ts",
+    "dataset:check": "tsx src/generate-tasks.ts --check",
+    "eval": "uv run harbor run -p tasks -a harbor_adapter.agent:TriageWorkflowAgent -m anthropic/claude-opus-5 --verifier harbor_adapter.verifier:TriageVerifier --n-concurrent 1 --jobs-dir jobs --yes",
+    "eval:case": "tsx src/run-harbor.ts",
+    "parity": "tsx src/parity.ts",
+    "test": "tsx --test src/*.test.ts",
+    "lint": "eslint",
+    "format": "prettier --write \"**/*.{json,md,ts}\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@workspace/triage-agent": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.41",
+    "@workspace/eslint-config": "workspace:*",
+    "@workspace/typescript-config": "workspace:*",
+    "eslint": "^9.39.4",
+    "tsx": "^4.23.1",
+    "typescript": "^5.9.3"
+  }
+}

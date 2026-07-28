@@ -17,7 +17,9 @@ type ShellActivity = {
 
 type FrameState = {
   mode: "main" | "awaiting-frame" | "app"
-  discoveredIframe: boolean
+  iframeKnown: boolean
+  everSawIframe: boolean
+  openedApp: boolean
 }
 
 type VersionResult = {
@@ -130,6 +132,11 @@ function isModernAppOpen(args: string): boolean {
   )
 }
 
+const IFRAME_PIERCING_PATTERN =
+  /contentDocument|contentWindow|querySelector\s*\(\s*['"`]iframe/
+
+const DOM_INTERACTION_PATTERN = /\.click\s*\(|dispatchEvent\s*\(/
+
 const FIND_ACTIONS = new Set(["click", "fill", "check", "hover", "text"])
 
 function findAction(tokens: string[]): string {
@@ -154,7 +161,6 @@ function isInteractiveCommand(args: string): boolean {
     "click",
     "dblclick",
     "drag",
-    "eval",
     "fill",
     "hover",
     "press",
@@ -206,43 +212,60 @@ export function evaluateGlobalShellProcess(
       const stateKey = `${activeVersion}:${session}`
       const state = frameStates.get(stateKey) ?? {
         mode: "main",
-        discoveredIframe: false,
+        iframeKnown: false,
+        everSawIframe: false,
+        openedApp: false,
       }
       const name = commandName(invocation.args)
 
       if (isModernAppOpen(invocation.args)) {
-        if (state.mode === "awaiting-frame") {
-          result.violations.push(
-            `${session}: opened another app before entering the previous iframe`
-          )
-        }
         state.mode = "awaiting-frame"
-        state.discoveredIframe = false
-      } else if (name === "snapshot" && state.mode === "awaiting-frame") {
-        if (hasInteractiveSnapshotFlag(invocation.args)) {
-          state.discoveredIframe = true
-        }
+        state.iframeKnown = false
+        state.openedApp = true
+      } else if (name === "open") {
+        state.mode = "main"
+        state.iframeKnown = false
+      } else if (
+        name === "snapshot" &&
+        hasInteractiveSnapshotFlag(invocation.args)
+      ) {
+        state.iframeKnown = activity.stdout
+          ? /iframe/i.test(activity.stdout)
+          : state.mode === "awaiting-frame"
+        state.everSawIframe = state.everSawIframe || state.iframeKnown
       } else if (name === "frame") {
         if (/^frame\s+main\b/.test(invocation.args)) {
           state.mode = "main"
-          state.discoveredIframe = false
+          state.iframeKnown = false
         } else if (/^frame\s+@[^\s]+/.test(invocation.args)) {
-          if (state.mode !== "awaiting-frame") {
+          if (state.mode === "awaiting-frame") {
+            if (state.iframeKnown || state.everSawIframe) {
+              result.enteredApps += 1
+            } else {
+              result.violations.push(
+                `${session}: selected an iframe without snapshot -i`
+              )
+            }
+          } else if (!state.openedApp) {
             result.violations.push(
               `${session}: selected an iframe without first opening a modern app`
             )
-          } else if (!state.discoveredIframe) {
-            result.violations.push(
-              `${session}: selected an iframe without snapshot -i`
-            )
-          } else {
-            result.enteredApps += 1
           }
           state.mode = "app"
-          state.discoveredIframe = false
+          state.iframeKnown = false
+        }
+      } else if (name === "eval" && state.mode === "awaiting-frame") {
+        if (
+          IFRAME_PIERCING_PATTERN.test(activity.command) ||
+          (state.iframeKnown && DOM_INTERACTION_PATTERN.test(activity.command))
+        ) {
+          result.violations.push(
+            `${session}: ran eval before selecting the app iframe`
+          )
         }
       } else if (
         state.mode === "awaiting-frame" &&
+        state.iframeKnown &&
         isInteractiveCommand(invocation.args)
       ) {
         result.violations.push(

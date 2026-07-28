@@ -111,6 +111,12 @@ This repetition is required because the Compose template does not persist
 the previous core version. The task instructions also cover 2.41's legacy app
 registry behavior and the bundled-app fallback.
 
+After every install or core swap, also reset the browser before testing: DHIS2
+web apps register a service worker, and a browser that already loaded the old
+build keeps serving it from cache even though `/api/apps` reports the new
+version. The task instructions give the exact unregister-and-clear-caches
+step.
+
 ## Stop
 
 ```bash
