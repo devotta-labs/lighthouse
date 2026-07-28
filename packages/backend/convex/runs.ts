@@ -1,7 +1,7 @@
 import { v } from "convex/values"
 
 import { mutation, query } from "./_generated/server"
-import { runResult, ticketSnapshot } from "./schema"
+import { harnessFeedbackCategory, runResult, ticketSnapshot } from "./schema"
 
 const ticketStatusForVerdict = {
   reproduced: "reproduced",
@@ -139,6 +139,26 @@ export const reportFailure = mutation({
         statusSource: "agent",
       })
     }
+  },
+})
+
+export const reportHarnessFeedback = mutation({
+  args: {
+    runId: v.id("triageRuns"),
+    category: harnessFeedbackCategory,
+    summary: v.string(),
+    detail: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId)
+    if (!run) throw new Error("Run not found")
+    return await ctx.db.insert("harnessFeedback", {
+      runId: args.runId,
+      ticketId: run.ticketId,
+      category: args.category,
+      summary: args.summary,
+      detail: args.detail,
+    })
   },
 })
 

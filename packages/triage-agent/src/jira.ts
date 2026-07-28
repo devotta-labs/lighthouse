@@ -1,4 +1,5 @@
 import { adfToText } from "./adf.ts"
+import { planAttachmentFiles, type TriageAttachment } from "./attachments.ts"
 
 export const JIRA_BASE_URL = "https://dhis2.atlassian.net"
 
@@ -35,11 +36,20 @@ export function issueDescription(issue: JiraIssue): string {
   return adfToText(issue.fields.description)
 }
 
+export function issueAttachments(issue: JiraIssue): TriageAttachment[] {
+  return (issue.fields.attachment ?? []).map((attachment) => ({
+    filename: attachment.filename,
+    mimeType: attachment.mimeType,
+    size: attachment.size,
+    url: attachment.content,
+  }))
+}
+
 export function buildTriagePrompt(issue: JiraIssue): string {
   const description = issueDescription(issue)
-  const attachments = (issue.fields.attachment ?? []).map(
+  const attachments = planAttachmentFiles(issueAttachments(issue)).map(
     (attachment) =>
-      `- ${attachment.filename} (${attachment.mimeType}, ${attachment.size} bytes): ${attachment.content}`
+      `- ./${attachment.path} (${attachment.mimeType}, ${attachment.size} bytes)`
   )
   const affectedVersions = (issue.fields.versions ?? [])
     .map((version) => version.name)
@@ -58,7 +68,9 @@ export function buildTriagePrompt(issue: JiraIssue): string {
     `Description:`,
     description || "(no description)",
     attachments.length ? `` : undefined,
-    attachments.length ? `Attachments (downloadable):` : undefined,
+    attachments.length
+      ? `Attachments (already downloaded into ./attachments/ in your working directory):`
+      : undefined,
     ...attachments,
     ``,
     `Work through the full version matrix, then submit your result with the report_result tool.`,

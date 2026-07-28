@@ -29,7 +29,13 @@ export const overallVerdict = v.union(
 export const checkVerdict = v.union(
   v.literal("reproduced"),
   v.literal("notReproduced"),
-  v.literal("blocked")
+  v.literal("skipped")
+)
+
+export const harnessFeedbackCategory = v.union(
+  v.literal("environment"),
+  v.literal("tooling"),
+  v.literal("instructions")
 )
 
 export const ticketSnapshot = v.object({
@@ -95,4 +101,14 @@ export default defineSchema({
     fileType: v.string(),
     storageId: v.id("_storage"),
   }).index("by_runId", ["runId"]),
+
+  harnessFeedback: defineTable({
+    runId: v.id("triageRuns"),
+    ticketId: v.id("tickets"),
+    category: harnessFeedbackCategory,
+    summary: v.string(),
+    detail: v.string(),
+  })
+    .index("by_runId", ["runId"])
+    .index("by_category", ["category"]),
 })

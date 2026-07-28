@@ -1,6 +1,8 @@
 import type { HarnessWorkflowChunk } from "@ai-sdk/workflow-harness"
 import { getWritable } from "workflow"
 
+import { triageRunSink } from "@/lib/triage/convex"
+
 async function terminateStream(error: string): Promise<void> {
   const writer = getWritable<HarnessWorkflowChunk>().getWriter()
   try {
@@ -27,7 +29,6 @@ export async function failTriageRun({
 }): Promise<void> {
   "use step"
 
-  const { triageRunSink } = await import("@/lib/triage/convex")
   await triageRunSink(convexRunId).reportFailure(error)
   await terminateStream(error)
 }
@@ -41,7 +42,6 @@ export async function ensureTriageRunReported({
 }): Promise<void> {
   "use step"
 
-  const { triageRunSink } = await import("@/lib/triage/convex")
   await triageRunSink(convexRunId).reportFailure(
     `Triage agent for ${jiraKey} finished without submitting a result.`
   )

@@ -66,5 +66,11 @@ export function createConvexRunSink(
     reportFailure: async (error) => {
       await client.mutation(api.runs.reportFailure, { runId, error })
     },
+    reportHarnessFeedback: async (feedback) => {
+      await client.mutation(api.runs.reportHarnessFeedback, {
+        runId,
+        ...feedback,
+      })
+    },
   }
 }

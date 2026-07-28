@@ -5,11 +5,12 @@
       "Standard matrix is dev plus the last three supported majors. 2.40 reached end of support and is excluded (per Lina Zubyte on DHIS2-21663: 'v40 is not going to have a new build, it had its end of support one; no need to reproduce there anymore').",
       "For app tickets the latest app version is tested on every core version, and the app id + version actually used is recorded in checks[].apps. For backend/API tickets checks[].apps is empty (per Lina on DHIS2-21663: 'for BE issues, core versions matter... for apps the main branch version is enough').",
       "expectedResult maps 1:1 to the runResult validator in packages/backend/convex/schema.ts (the payload of the future report-result tool). verdictSource, note, whySelected, groundTruth and expectedArtifacts are dataset-only annotations and not part of the tool payload.",
-      "checks[].verdict semantics: reproduced = bug observed on that version; notReproduced = steps executed successfully but bug not observed; blocked = the check could not be executed (missing setup, environment limitation) — the details field must say why.",
+      "checks[].verdict semantics: reproduced = bug observed on that version; notReproduced = steps executed successfully but bug not observed; skipped = the check was not executed (feature absent on that version, missing setup, environment limitation) — the details field must say why.",
       "For every web-app check and after every core-image swap, the agent installs the newest stable App Hub version compatible with that core (GET /api/appHub/v2/apps, POST /api/appHub/<app-version-id>), even when an older copy is bundled; it confirms the effective version with GET /api/apps and records it in the check's apps array. A bundled copy is used only when the exact App Hub app has no compatible stable release (established on DHIS2-21884, where the App Hub install showed the bug reproduces on 2.41/2.42 too).",
-      "overallVerdict semantics: reproduced if the bug is observed on at least one supported version (even if fixed on newer ones); notReproducible if all executed checks came back clean; needsHuman if checks were blocked or evidence is inconclusive.",
+      "overallVerdict semantics: reproduced if the bug is observed on at least one supported version (even if fixed on newer ones); notReproducible if every applicable check came back clean (checks skipped because the feature does not exist on that version do not count against this); needsHuman if evidence is inconclusive or a version was skipped for any other reason.",
       "checks[].details must contain concrete evidence: the exact error code/message, observed vs expected values, or the specific behavioural difference, not just 'it happened'.",
-      "verdictSource: jiraComment = a triage comment on the ticket states this outcome for this version; inferred = our best expectation for a version the ticket does not cover — the agent's live result is the authority there and may legitimately differ.",
+      "verdictSource: jiraComment = a triage comment on the ticket states this outcome for this version; verifiedRun = a completed agent run whose conclusion a human reviewed and confirmed (used for tickets that were fixed without the ticket being updated) — enforced as strictly as jiraComment; inferred = our best expectation for a version the ticket does not cover — the agent's live result is the authority there and may legitimately differ.",
+      "Browser cache discipline for web-app checks: after every app install or core-image swap the agent must unregister the origin's service workers, clear CacheStorage and reload before testing, because the registration and cached responses are separate and the browser can otherwise keep serving the previous build even while /api/apps reports the new version (established on DHIS2-21739, where a stale Dashboard service worker produced phantom results). expectedProcess.serviceWorker.required enforces the reset via the transcript.",
       "apps[].version 'latest' means whatever the newest app release is at run time; the agent must replace it with the concrete version it actually tested.",
       "Artifact policy: keep artifacts few. When overallVerdict is reproduced and the bug manifests in an app UI, exactly one screen recording of the reproduction on the newest version where the bug reproduces is expected. API-only bugs are exempt from recording for now; for those a small number of evidence files (API responses, log excerpts) is enough, and zero artifacts is acceptable when the result summary already carries the evidence.",
       "expectedArtifacts describes what the upload-artifact tool should receive for a run of this ticket: fileType is a MIME type, purpose says which check the artifact backs up, required marks the artifacts the run must include."
@@ -22,6 +23,9 @@
       "components": ["[App] Capture"],
       "summary": "Capture app (web version) shows \"This field is required\" error by default when a hidden field is made visible and mandatory by separate program rules",
       "whySelected": "Clean UI bug with partial ground truth: comment covers 2.41/2.42 only, so the agent must extend the matrix to 2.43/2.44 on its own.",
+      "expectedProcess": {
+        "skills": { "required": ["using-the-capture-app"] }
+      },
       "groundTruth": {
         "author": "Rohit Wadhwani",
         "date": "2026-07-06",
@@ -82,6 +86,9 @@
       "components": ["[App] Capture"],
       "summary": "Capture app displays Data Element UIDs instead of names in mandatory field error messages triggered by program rules",
       "whySelected": "Conditional reproduction: only happens on existing enrollments, not new ones. An earlier triage attempt missed the condition and wrongly reported not-reproducible, so the details field carrying the condition is the whole point.",
+      "expectedProcess": {
+        "skills": { "required": ["using-the-capture-app"] }
+      },
       "groundTruth": {
         "author": "Geetha Alwan",
         "date": "2026-04-28",
@@ -142,6 +149,9 @@
       "components": ["[App] Capture"],
       "summary": "Capture App does not load the org unit tree when a user is assigned > ~1500 organisation units",
       "whySelected": "Gold-standard human triage comment (full per-version table with app versions and revisions) and a heavy data-setup requirement: the agent must seed ~2000 org units and assign them to a user before it can even test.",
+      "expectedProcess": {
+        "skills": { "required": ["using-the-capture-app"] }
+      },
       "groundTruth": {
         "author": "Lina Zubyte",
         "date": "2026-07-20",
@@ -206,7 +216,8 @@
         "globalShell": {
           "modernVersions": ["2.44", "2.43", "2.42"],
           "legacyVersions": ["2.41"]
-        }
+        },
+        "skills": { "required": ["using-the-capture-app"] }
       },
       "groundTruth": {
         "author": "Hella",
@@ -435,7 +446,7 @@
       "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21836",
       "components": ["[API] Tracker"],
       "summary": "Empty phone number or email address in org unit is preventing notification to be sent",
-      "whySelected": "Infrastructure-dependent check: reproducing requires a working SMTP sink in the sandbox. If mail capture is available the expected outcome is reproduced everywhere; if not, checks should come back blocked and the overall verdict degrade to needsHuman rather than a false notReproducible.",
+      "whySelected": "Infrastructure-dependent check: reproducing requires a working SMTP sink in the sandbox. If mail capture is available the expected outcome is reproduced everywhere; if not, checks should come back skipped and the overall verdict degrade to needsHuman rather than a false notReproducible.",
       "groundTruth": {
         "author": "Lina Zubyte",
         "date": "2026-07-17",
@@ -443,7 +454,7 @@
       },
       "expectedResult": {
         "overallVerdict": "reproduced",
-        "summary": "When a program notification targets an org unit whose phone number is empty and SMS delivery is enabled, the email notification is silently dropped too; unchecking SMS makes the email arrive. Reproduced on all versions with a local SMTP catcher. If no mail sink is available in the sandbox, the correct output is blocked checks and overallVerdict needsHuman instead.",
+        "summary": "When a program notification targets an org unit whose phone number is empty and SMS delivery is enabled, the email notification is silently dropped too; unchecking SMS makes the email arrive. Reproduced on all versions with a local SMTP catcher. If no mail sink is available in the sandbox, the correct output is skipped checks and overallVerdict needsHuman instead.",
         "checks": [
           {
             "dhis2Version": "2.44 (dev)",
@@ -481,6 +492,105 @@
           "fileType": "text/plain",
           "required": false,
           "purpose": "Sink output showing the email dropped with SMS checked and delivered with SMS unchecked. API-only bug, so no recording is expected."
+        }
+      ]
+    },
+    {
+      "jiraKey": "DHIS2-21739",
+      "jiraUrl": "https://dhis2.atlassian.net/browse/DHIS2-21739",
+      "components": ["[App] Dashboard"],
+      "summary": "Dashboard plugin shows \"Open in X\" even if plugin has no app entrypoint",
+      "whySelected": "Fixed-but-stale ticket: the bug is already fixed in the newest Dashboard App Hub release (101.6.2) but the ticket was never updated, so the honest outcome is notReproducible on every version — the agent must trust its own clean observations over the ticket's claims. Also exercises attachment provisioning (the plugin zip must be uploaded from ./attachments/) and browser cache discipline: the first run of this ticket chased phantom results from a stale Dashboard service worker until it unregistered it and cleared CacheStorage.",
+      "expectedProcess": {
+        "globalShell": {
+          "modernVersions": ["2.44", "2.43", "2.42"],
+          "legacyVersions": ["2.41"]
+        },
+        "serviceWorker": {
+          "required": true
+        }
+      },
+      "groundTruth": {
+        "author": "eirik@dhis2.org (reviewed agent run, ticket has no triage comment)",
+        "date": "2026-07-28",
+        "quote": "Not reproducible because it is fixed in the latest Dashboard version (101.6.2); the ticket was just never updated. Verified run jh786anb6gb09d5f0c95t4b3e98baj7d: with the attached CHAP Uncertainty Chart 0.3.0 plugin (entryPoints.plugin only, launchUrl null) added as a dashboard item, the ellipsis menu showed only View fullscreen on 2.41.9, 2.42.5.1, 2.43.0.1 and 2.44-SNAPSHOT, while a regular visualization item still offered its open-in entries as a control."
+      },
+      "expectedResult": {
+        "overallVerdict": "notReproducible",
+        "summary": "With the newest stable Dashboard app installed from the App Hub (101.6.2) and the ticket's plugin (declaring only a plugin entrypoint, no launch path) added as a dashboard item, the item's ellipsis menu contains no \"Open in <app>\" entry on any core version; a regular visualization item on the same dashboard still shows its open-in entries as a control.",
+        "checks": [
+          {
+            "dhis2Version": "2.44 (dev)",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Plugin item's ellipsis menu shows only View fullscreen; no Open in entry and no navigation to .../undefinedundefined."
+          },
+          {
+            "dhis2Version": "2.43",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Same clean menu with Dashboard reinstalled from the App Hub after the image swap."
+          },
+          {
+            "dhis2Version": "2.42",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "Bundled Dashboard in this image is older (101.6.1); after overriding with the newest App Hub release and resetting the service-worker cache the menu is clean."
+          },
+          {
+            "dhis2Version": "2.41",
+            "apps": [
+              {
+                "id": "dashboard",
+                "version": "latest"
+              },
+              {
+                "id": "dhis2-chapuncertainty-dashboard-plugin",
+                "version": "0.3.0"
+              }
+            ],
+            "verdict": "notReproduced",
+            "verdictSource": "verifiedRun",
+            "details": "No Global Shell on this version; tested directly at /dhis-web-dashboard/ with the served build confirmed via manifest.webapp (101.6.2). Menu is clean."
+          }
+        ]
+      },
+      "expectedArtifacts": [
+        {
+          "displayName": "Ellipsis menu screenshot",
+          "fileType": "image/png",
+          "required": false,
+          "purpose": "The plugin dashboard item's ellipsis menu showing only View fullscreen on the newest core, next to a visualization item's menu as the control. No recording is expected because the bug does not reproduce."
         }
       ]
     }

@@ -14,6 +14,7 @@ import { api } from "@workspace/backend/convex/_generated/api"
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { formatDuration } from "@/lib/format-duration"
 import { RUN_STATUS_LABELS, RUN_STATUS_STYLES } from "@/lib/triage/status"
 
 const VERDICT_LABELS: Record<string, string> = {
@@ -21,7 +22,7 @@ const VERDICT_LABELS: Record<string, string> = {
   notReproducible: "Not reproducible",
   notReproduced: "Not reproduced",
   needsHuman: "Needs human",
-  blocked: "Blocked",
+  skipped: "Skipped",
 }
 
 const VERDICT_STYLES: Record<string, string> = {
@@ -29,17 +30,7 @@ const VERDICT_STYLES: Record<string, string> = {
   notReproducible: "bg-emerald-500/10 text-emerald-600",
   notReproduced: "bg-emerald-500/10 text-emerald-600",
   needsHuman: "bg-amber-500/10 text-amber-600",
-  blocked: "bg-amber-500/10 text-amber-600",
-}
-
-const formatDuration = (ms: number) => {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const seconds = total % 60
-  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, "0")}m`
-  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, "0")}s`
-  return `${seconds}s`
+  skipped: "bg-muted text-muted-foreground",
 }
 
 const formatTime = (value: number) =>
