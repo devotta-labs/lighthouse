@@ -7,6 +7,7 @@ import { createVercelSandbox } from "@ai-sdk/sandbox-vercel"
 import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai"
 
 import type { TriageAttachment } from "./attachments.ts"
+import { withCodexAuthCheckpoint } from "./codex-auth.ts"
 import { createDhis2SandboxConfig } from "./dhis2-sandbox.ts"
 import {
   createExecutionHarnessAdapter,
@@ -27,6 +28,10 @@ type SharedTriageAgentOptions<TOOLS extends ToolSet> = {
   additionalInstructions?: string
   attachments?: readonly TriageAttachment[]
   onLog?: (event: HarnessDiagnostic) => void
+  codexAuth?: {
+    authJson: string
+    checkpoint: (authJson: string) => Promise<void>
+  }
 }
 
 type TriageAgentHarnessOptions =
@@ -44,7 +49,8 @@ type TriageAgentHarnessOptions =
 export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
   options: SharedTriageAgentOptions<TOOLS> & TriageAgentHarnessOptions
 ) {
-  const { tools, additionalInstructions, attachments, onLog } = options
+  const { tools, additionalInstructions, attachments, onLog, codexAuth } =
+    options
   const executionHarness =
     options.executionHarness ??
     createExecutionHarnessAdapter({
@@ -53,17 +59,24 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
       reasoningEffort: options.effortLevel ?? "medium",
     })
 
+  const sandbox = createVercelSandbox({
+    ports: [4000, 8080],
+    runtime: "node24",
+    resources: { vcpus: SANDBOX_VCPUS },
+    timeout: SANDBOX_TIMEOUT_MS,
+    env: { ...executionHarness.sandboxEnvironment },
+  })
+
   return new HarnessAgent({
     id: "dhis2-triage",
     harness: executionHarness.harness,
-    sandbox: createVercelSandbox({
-      ports: [4000, 8080],
-      runtime: "node24",
-      resources: { vcpus: SANDBOX_VCPUS },
-      timeout: SANDBOX_TIMEOUT_MS,
-      env: { ...executionHarness.sandboxEnvironment },
+    sandbox: codexAuth
+      ? withCodexAuthCheckpoint(sandbox, codexAuth.checkpoint)
+      : sandbox,
+    sandboxConfig: createDhis2SandboxConfig({
+      attachments,
+      codexAuthJson: codexAuth?.authJson,
     }),
-    sandboxConfig: createDhis2SandboxConfig({ attachments }),
     tools,
     skills: [...TRIAGE_SKILLS, ...(executionHarness.additionalSkills ?? [])],
     instructions: additionalInstructions

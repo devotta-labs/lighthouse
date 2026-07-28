@@ -26,7 +26,6 @@ export type ClaudeCodeExecutionHarnessConfig = {
 
 export type CodexExecutionHarnessConfig = {
   readonly provider: "codex"
-  readonly accessToken: string
   readonly model?: string
   readonly reasoningEffort: ExecutionHarnessReasoningEffort
 }
@@ -125,15 +124,8 @@ export function resolveExecutionHarnessConfig(
 
   if (provider === "codex") {
     assertNoCodexApiBilling(environment)
-    const accessToken = configuredValue(environment.CODEX_ACCESS_TOKEN)
-    if (!accessToken) {
-      throw new ExecutionHarnessConfigurationError(
-        "CODEX_ACCESS_TOKEN is not configured on the server. The Codex harness requires a ChatGPT Business or Enterprise access token; OpenAI API keys are intentionally unsupported."
-      )
-    }
     return {
       provider,
-      accessToken,
       ...(model ? { model } : {}),
       reasoningEffort,
     }
@@ -161,7 +153,7 @@ export function toCodexHarnessSettings(
     reasoningEffort: config.reasoningEffort,
     // Explicit empty values prevent the upstream adapter from auto-detecting
     // API keys, custom OpenAI endpoints, or AI Gateway credentials on the host.
-    // CODEX_ACCESS_TOKEN is inherited from the sandbox environment instead.
+    // Subscription auth is provisioned as CODEX_HOME/auth.json in the sandbox.
     auth: {
       openai: {
         apiKey: "",
@@ -190,9 +182,7 @@ export function createExecutionHarnessAdapter(
   return {
     provider: config.provider,
     harness: createCodex(toCodexHarnessSettings(config)),
-    sandboxEnvironment: {
-      CODEX_ACCESS_TOKEN: config.accessToken,
-    },
+    sandboxEnvironment: {},
     // Unlike Claude Code, the Codex harness does not discover project skills.
     // Inject the browser discovery stub through the typed harness contract.
     additionalSkills: [agentBrowserSkill],

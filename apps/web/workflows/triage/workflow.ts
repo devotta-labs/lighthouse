@@ -2,6 +2,7 @@ import {
   createHarnessWorkflowState,
   finalizeHarnessWorkflow,
 } from "@ai-sdk/workflow-harness"
+import { sleep } from "workflow"
 
 import { attachTriageWorkflow } from "@/workflows/triage/attach-run-step"
 import {
@@ -9,12 +10,17 @@ import {
   failTriageRun,
 } from "@/workflows/triage/fail-run-step"
 import type { TriageWorkflowInput } from "@/workflows/triage/input"
+import { reserveExecutionCredential } from "@/workflows/triage/reserve-credential-step"
 import { runTriageSlice } from "@/workflows/triage/run-slice-step"
 
 export async function triageWorkflow(input: TriageWorkflowInput) {
   "use workflow"
 
   await attachTriageWorkflow(input.convexRunId)
+
+  while (!(await reserveExecutionCredential(input.convexRunId))) {
+    await sleep("10s")
+  }
 
   let state = createHarnessWorkflowState({
     prompt: input.prompt,

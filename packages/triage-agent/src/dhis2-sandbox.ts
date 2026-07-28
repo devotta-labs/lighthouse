@@ -5,6 +5,7 @@ import { dirname, join, posix, relative, sep } from "node:path"
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent"
 
 import { provisionAttachments, type TriageAttachment } from "./attachments.ts"
+import { provisionCodexAuth } from "./codex-auth.ts"
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
@@ -147,8 +148,10 @@ async function provisionSkills({
 
 export function createDhis2SandboxConfig({
   attachments = [],
+  codexAuthJson,
 }: {
   attachments?: readonly TriageAttachment[]
+  codexAuthJson?: string
 } = {}): HarnessAgentSandboxConfig {
   return {
     bootstrapHash: DHIS2_BOOTSTRAP_HASH,
@@ -192,6 +195,15 @@ export function createDhis2SandboxConfig({
           attachments,
           abortSignal,
         }),
+        ...(codexAuthJson
+          ? [
+              provisionCodexAuth({
+                session,
+                authJson: codexAuthJson,
+                abortSignal,
+              }),
+            ]
+          : []),
       ])
     },
   }

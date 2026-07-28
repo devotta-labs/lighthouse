@@ -111,4 +111,13 @@ export default defineSchema({
   })
     .index("by_runId", ["runId"])
     .index("by_category", ["category"]),
+
+  codexCredentials: defineTable({
+    name: v.string(),
+    authJson: v.string(),
+    leasedByRunId: v.optional(v.id("triageRuns")),
+    updatedAt: v.number(),
+  })
+    .index("by_name", ["name"])
+    .index("by_leasedByRunId", ["leasedByRunId"]),
 })

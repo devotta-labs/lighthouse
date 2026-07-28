@@ -45,10 +45,10 @@ not forwarded to Codex model authentication.
 
 `TRIAGE_HARNESS_PROVIDER` selects the adapter:
 
-| Value         | Model authentication                                              |
-| ------------- | ----------------------------------------------------------------- |
-| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`               |
-| `codex`       | `CODEX_ACCESS_TOKEN` from a ChatGPT Business/Enterprise workspace |
+| Value         | Model authentication                                |
+| ------------- | --------------------------------------------------- |
+| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
+| `codex`       | A leased ChatGPT `auth.json` stored in Convex       |
 
 The variable defaults to `claude-code`, so existing deployments continue to use
 their current `CLAUDE_CODE_OAUTH_TOKEN` without configuration changes. To roll
@@ -64,7 +64,7 @@ CLAUDE_CODE_OAUTH_TOKEN=<set in the deployment secret store>
 
 # Optional Codex provider
 TRIAGE_HARNESS_PROVIDER=codex
-CODEX_ACCESS_TOKEN=<set in the deployment secret store>
+CODEX_CREDENTIAL_POOL_SECRET=<same secret configured in Convex>
 
 # Optional for either provider
 TRIAGE_HARNESS_MODEL=<provider-supported model id>
@@ -80,19 +80,25 @@ Codex mode rejects `OPENAI_API_KEY`, `CODEX_API_KEY`, and
 `AI_GATEWAY_API_KEY` when any is configured. The upstream adapter is also
 created with explicit empty OpenAI auth fields, preventing its normal
 environment auto-detection from falling back to API or Gateway billing.
-`CODEX_ACCESS_TOKEN` is the officially supported ChatGPT-managed credential for
-trusted noninteractive Codex CLI and app-server workflows, so usage is attached
-to the ChatGPT workspace rather than an OpenAI Platform API organization.
 
-As of this implementation, Codex access tokens are available only to ChatGPT
-Business and Enterprise workspaces. OpenAI also documents copying a local
-ChatGPT login cache (`auth.json`) to trusted private automation, but that flow
-requires persisting the refreshed file between runs and must not be used for
-public or open-source repositories. These Vercel sandboxes are ephemeral and
-the app has no secure auth-cache write-back facility, so the adapter deliberately
-does not accept or copy `auth.json`. Plus/Pro subscription auth therefore
-remains unsupported in the hosted workflow until there is a persistent trusted
-runner or another official noninteractive subscription credential.
+Codex credentials are stored in Convex and leased exclusively to one triage run.
+Each pool entry must come from a separate ChatGPT login; copying one
+`auth.json` into several entries would copy the same refresh token and would not
+make concurrent use safe. If every entry is leased, the workflow waits until
+one is released.
+
+Configure the same `CODEX_CREDENTIAL_POOL_SECRET` in the Convex deployment and
+the web app. Create each credential once in its own `CODEX_HOME`, then add it to
+the pool:
+
+```bash
+CODEX_HOME=/private/path/codex-slot-1 codex login --device-auth
+pnpm --filter @workspace/backend codex:credential \
+  slot-1 /private/path/codex-slot-1/auth.json
+```
+
+`CONVEX_URL` and `CODEX_CREDENTIAL_POOL_SECRET` must be available to the upload
+command. Repeat with a different `CODEX_HOME` for each concurrent slot.
 
 References:
 
@@ -249,15 +255,17 @@ package disables every one of those paths:
 2. `createCodex` receives an explicit `auth.openai` object whose API key, base
    URL, organization, and project values are empty. This prevents environment
    fallback inside the upstream resolver.
-3. The Vercel Sandbox receives only `CODEX_ACCESS_TOKEN` as model
-   authentication. The Codex CLI documents that variable as ChatGPT
-   Business/Enterprise workspace authentication for trusted local automation.
+3. Before Codex starts, the leased `auth.json` is written to
+   `$CODEX_HOME/auth.json`. Resumed workflow slices keep the sandbox copy so a
+   refreshed file is never overwritten with the original lease.
+4. The sandbox provider checkpoints the current file back to Convex before the
+   AI SDK delegates to Vercel's `destroy()`. The checkpoint also releases the
+   lease. If it fails, the sandbox is stopped rather than deleted.
 
 This path does not call the OpenAI Platform API with an API key and does not
-create API-billed usage. It still consumes the selected ChatGPT workspace's
-Codex allowance and must run only in trusted automation. The access token stays
-in the deployment secret store and sandbox process environment; it is never
-written to repository files or application logs.
+create API-billed usage. It consumes the ChatGPT account's Codex allowance and
+must run only in trusted private automation. `auth.json` is never exposed to the
+browser or written to application logs.
 
 ## Notes
 

@@ -15,6 +15,10 @@ export {
   type ExecutionHarnessProvider,
 } from "./execution-harness.ts"
 export {
+  createCodexCredentialPool,
+  type CodexCredentialLease,
+} from "./codex-credential-pool.ts"
+export {
   createConvexClient,
   createConvexRunSink,
   createRun,
