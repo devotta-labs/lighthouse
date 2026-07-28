@@ -135,8 +135,8 @@ export const claim = mutation({
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
-    if (run.status === "running") return true
-    if (run.status !== "queued") return false
+    if (run.status === "running") return "claimed"
+    if (run.status !== "queued") return "not_queued"
     if (!run.harness) throw new Error("Run harness is missing")
 
     const activeRuns = await ctx.db
@@ -145,7 +145,9 @@ export const claim = mutation({
         q.eq("harness", run.harness).eq("status", "running")
       )
       .take(MAX_CONCURRENT_RUNS[run.harness])
-    if (activeRuns.length >= MAX_CONCURRENT_RUNS[run.harness]) return false
+    if (activeRuns.length >= MAX_CONCURRENT_RUNS[run.harness]) {
+      return "at_capacity"
+    }
 
     await ctx.db.patch(args.runId, {
       status: "running",
@@ -158,7 +160,7 @@ export const claim = mutation({
         statusSource: "agent",
       })
     }
-    return true
+    return "claimed"
   },
 })
 
