@@ -3,7 +3,7 @@ import {
   type HarnessWorkflowState,
 } from "@ai-sdk/workflow-harness"
 import {
-  createExecutionHarnessFromEnvironment,
+  createExecutionHarness,
   createTriageAgent,
   createTriageTools,
   ExecutionHarnessConfigurationError,
@@ -28,7 +28,7 @@ export async function runTriageSlice({
 
   let executionHarness
   try {
-    executionHarness = createExecutionHarnessFromEnvironment()
+    executionHarness = createExecutionHarness(input.harness)
   } catch (error) {
     if (error instanceof ExecutionHarnessConfigurationError) {
       throw new FatalError(error.message)

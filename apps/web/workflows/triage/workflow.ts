@@ -18,7 +18,9 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
 
   await attachTriageWorkflow(input.convexRunId)
 
-  while (!(await reserveExecutionCredential(input.convexRunId))) {
+  while (
+    !(await reserveExecutionCredential(input.convexRunId, input.harness))
+  ) {
     await sleep("10s")
   }
 
