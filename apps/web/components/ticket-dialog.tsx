@@ -208,7 +208,7 @@ function TicketDescription({
           <button
             type="button"
             className={cn(
-              "-ml-1.5 mt-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors",
+              "mt-1.5 -ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors",
               "hover:bg-muted/60 hover:text-foreground"
             )}
             aria-expanded={isExpanded}

@@ -125,7 +125,7 @@ function BoardColumn({
           {tickets.length}
         </span>
       </div>
-      <div className="scroll-fade-b flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      <div className="flex flex-1 scroll-fade-b flex-col gap-2 overflow-y-auto px-2 pb-2">
         {isPending ? (
           <Skeleton className="h-16 rounded-md" />
         ) : (

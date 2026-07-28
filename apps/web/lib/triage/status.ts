@@ -43,16 +43,14 @@ export const CHECK_VERDICT_LABELS: Record<CheckVerdict, string> = {
   skipped: "Skipped",
 }
 
-export const VERDICT_DOT_STYLES: Record<
-  OverallVerdict | CheckVerdict,
-  string
-> = {
-  reproduced: "bg-foreground",
-  notReproducible: "bg-muted-foreground/40",
-  notReproduced: "bg-muted-foreground/40",
-  needsHuman: "bg-amber-500",
-  skipped: "bg-transparent ring-1 ring-inset ring-muted-foreground/40",
-}
+export const VERDICT_DOT_STYLES: Record<OverallVerdict | CheckVerdict, string> =
+  {
+    reproduced: "bg-foreground",
+    notReproducible: "bg-muted-foreground/40",
+    notReproduced: "bg-muted-foreground/40",
+    needsHuman: "bg-amber-500",
+    skipped: "bg-transparent ring-1 ring-inset ring-muted-foreground/40",
+  }
 
 export const VERDICT_TEXT_STYLES: Record<
   OverallVerdict | CheckVerdict,
