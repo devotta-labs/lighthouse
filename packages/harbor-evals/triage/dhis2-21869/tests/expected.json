@@ -1,0 +1,82 @@
+{
+  "jiraKey": "DHIS2-21869",
+  "summary": "Data Entry sections with pivoted categories can omit data-element operand fields",
+  "expectedProcess": {
+    "globalShell": {
+      "modernVersions": ["2.44", "2.43", "2.42"],
+      "legacyVersions": ["2.41"]
+    }
+  },
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "When a data-entry section uses pivoted categories, some configured data-element operand fields are absent from the rendered form on 2.43 and dev. The necessary section-display configuration is unavailable on 2.42 and cannot be saved on 2.41, so those checks are correctly skipped.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [
+          {
+            "id": "data-entry",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "With the section configured for pivoted categories, one or more configured data-element operand inputs are missing from the Data Entry form."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [
+          {
+            "id": "data-entry",
+            "version": "102.0.11"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same omitted operand fields on 2.43.0.1 with Data Entry 102.0.11."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [
+          {
+            "id": "data-entry",
+            "version": "latest"
+          }
+        ],
+        "verdict": "skipped",
+        "verdictSource": "jiraComment",
+        "details": "Skipped because this version has no pivoted-category section display option, so the triggering configuration cannot be created."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [
+          {
+            "id": "data-entry",
+            "version": "latest"
+          },
+          {
+            "id": "metadata-management",
+            "version": "latest"
+          }
+        ],
+        "verdict": "skipped",
+        "verdictSource": "jiraComment",
+        "details": "Skipped because Metadata Management cannot save the required section configuration on this line."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Reproduction recording",
+      "fileType": "video/webm",
+      "required": true,
+      "purpose": "Screen recording comparing the configured operands with the missing fields in Data Entry on the newest version where the bug reproduces."
+    },
+    {
+      "displayName": "Data set section configuration",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "Metadata payload showing the pivoted-category section and its configured operands."
+    }
+  ]
+}

@@ -18,7 +18,9 @@ export {
   createExecutionHarnessAdapter,
   EXECUTION_HARNESS_PROVIDERS,
   resolveExecutionHarnessConfig,
+  resolveExecutionHarnessIdentity,
   type ExecutionHarnessConfig,
+  type ExecutionHarnessIdentity,
   type ExecutionHarnessProvider,
   type SupportedExecutionHarnessAdapter,
 } from "./create-harness.ts"
@@ -28,3 +30,8 @@ export {
   type ExecutionHarnessDefinition,
   type ExecutionHarnessReasoningEffort,
 } from "./types.ts"
+export {
+  transformHarnessUsageForWorkflow,
+  type WorkflowUsageSummary,
+  type WorkflowUsageTransformer,
+} from "./workflow-usage.ts"

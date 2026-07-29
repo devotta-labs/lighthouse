@@ -9,5 +9,5 @@
     "declarationMap": false,
     "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src", "triage/*/tests/grader.ts"]
 }

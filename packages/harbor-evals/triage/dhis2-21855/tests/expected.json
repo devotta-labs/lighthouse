@@ -1,0 +1,77 @@
+{
+  "jiraKey": "DHIS2-21855",
+  "summary": "Capture App does not load the org unit tree when a user is assigned > ~1500 organisation units",
+  "expectedProcess": {
+    "skills": {
+      "required": ["using-the-capture-app"]
+    }
+  },
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "With ~2,000 org units directly assigned to the user as capture org units, opening the org unit selector in Capture fires one request per assigned root, exhausts the browser connection pool and the tree fails with \"An unknown network error occurred\" (ERR_INSUFFICIENT_RESOURCES in the console). Reproduced on all four versions; tipping point around 1,500 assigned units.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "106.5.3"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Selector fails at 2,000 assigned org units with ERR_INSUFFICIENT_RESOURCES; one GET /api/*/organisationUnits/{uid} per assigned root visible in the network log."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "106.6.3"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same failure; tipping point around 1,500 assigned org units on this version."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "106.5.2"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same failure at 2,000 assigned org units."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "106.5.0"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same failure at 2,000 assigned org units."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Reproduction recording",
+      "fileType": "video/webm",
+      "required": true,
+      "purpose": "Screen recording of the org unit selector failing with the network error, captured on the newest version where the bug reproduces."
+    },
+    {
+      "displayName": "Browser console log with ERR_INSUFFICIENT_RESOURCES",
+      "fileType": "text/plain",
+      "required": false,
+      "purpose": "Console output showing the failing requests."
+    }
+  ]
+}

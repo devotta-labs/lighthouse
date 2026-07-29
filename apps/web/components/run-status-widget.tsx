@@ -23,7 +23,6 @@ const formatTime = (value: number) =>
   new Date(value).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
   })
 
 function useTicker(active: boolean) {
@@ -148,10 +147,10 @@ export function RunStatusWidget({
         >
           {elapsed === null ? "—" : formatDuration(elapsed)}
         </WidgetRow>
-        <WidgetRow icon={<PlayIcon />} label="Started">
+        <WidgetRow icon={<PlayIcon />} label="Started at">
           {run.startedAt === undefined ? "—" : formatTime(run.startedAt)}
         </WidgetRow>
-        <WidgetRow icon={<PulseIcon />} label="Last activity">
+        <WidgetRow icon={<PulseIcon />} label="Last activity at">
           {lastActivityAt === null ? "—" : formatTime(lastActivityAt)}
         </WidgetRow>
       </div>

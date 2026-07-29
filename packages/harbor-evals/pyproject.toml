@@ -1,7 +1,7 @@
 [project]
 name = "dhis2-harbor-evals"
 version = "0.1.0"
-description = "Harbor adapter for DHIS2 software-factory triage evaluations"
+description = "Harbor agent adapter for DHIS2 software-factory triage evaluations"
 requires-python = ">=3.12,<3.15"
 dependencies = [
   "harbor==0.20.0",

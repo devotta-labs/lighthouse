@@ -4,24 +4,27 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "tsx src/generate-tasks.ts --check",
-    "dataset:generate": "tsx src/generate-tasks.ts",
-    "dataset:check": "tsx src/generate-tasks.ts --check",
+    "build": "tsx src/build-graders.ts",
+    "graders:build": "tsx src/build-graders.ts",
     "eval": "tsx src/run-harbor.ts",
     "eval:case": "tsx src/run-harbor.ts",
-    "parity": "tsx src/parity.ts",
-    "test": "tsx --test src/*.test.ts",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{json,md,ts}\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@workspace/triage-agent": "workspace:*"
+    "@vercel/sandbox": "^2.8.0",
+    "@workspace/backend": "workspace:*",
+    "@workspace/triage-agent": "workspace:*",
+    "ai": "^7.0.37",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^20.19.41",
     "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
+    "esbuild": "^0.25.12",
     "eslint": "^9.39.4",
     "tsx": "^4.23.1",
     "typescript": "^5.9.3"

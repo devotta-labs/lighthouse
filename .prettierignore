@@ -9,4 +9,6 @@ pnpm-lock.yaml
 .convex/
 packages/backend/.claude/
 packages/backend/convex/_generated/
-**/evals/runs/
+packages/harbor-evals/.venv/
+packages/harbor-evals/legacy-runs/
+packages/harbor-evals/triage/*/tests/grader.mjs

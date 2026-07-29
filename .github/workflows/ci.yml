@@ -25,6 +25,12 @@ jobs:
       - name: install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: setup uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: install Harbor dependencies
+        run: uv sync --project packages/harbor-evals --locked
+
       - name: format
         run: pnpm exec prettier --check .
 
@@ -39,3 +45,10 @@ jobs:
 
       - name: build
         run: pnpm build
+
+      - name: validate Harbor adapter
+        working-directory: packages/harbor-evals
+        run: |
+          uv run python -m compileall -q harbor_adapter
+          uv run python -m unittest discover -s harbor_adapter -p 'test_*.py'
+          uv run harbor run --print-config -c harbor.yaml

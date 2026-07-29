@@ -1,4 +1,6 @@
 .venv/
 jobs/
+legacy-runs/
+triage/*/tests/grader.mjs
 __pycache__/
 *.pyc

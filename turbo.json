@@ -11,6 +11,9 @@
     "TRIAGE_HARNESS_PROVIDER",
     "TRIAGE_HARNESS_MODEL",
     "TRIAGE_HARNESS_REASONING_EFFORT",
+    "HARBOR_N_CONCURRENT",
+    "HARBOR_N_TASKS",
+    "TRIAGE_HARBOR_ENVIRONMENT_TOKEN",
     "VERCEL_OIDC_TOKEN",
     "TRIAGE_APP_URL"
   ],
@@ -18,7 +21,11 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**"]
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "triage/*/tests/grader.mjs"
+      ]
     },
     "lint": {
       "dependsOn": ["^lint"]

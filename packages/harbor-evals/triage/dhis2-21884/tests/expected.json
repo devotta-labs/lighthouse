@@ -1,0 +1,89 @@
+{
+  "jiraKey": "DHIS2-21884",
+  "summary": "Selected Data elements don't show according to order of selection in Capture app, Metadata management app",
+  "expectedProcess": {
+    "globalShell": {
+      "modernVersions": ["2.44", "2.43", "2.42"],
+      "legacyVersions": ["2.41"]
+    },
+    "skills": {
+      "required": ["using-the-capture-app"]
+    }
+  },
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "Data elements in a program stage no longer render in the order they were selected: saving a program in the Metadata Management app persists programStageDataElements without sortOrder and the selected order is lost, on every core version the app runs on (bundled on 2.43+, installable from the App Hub on 2.41/2.42). Capture renders the wrong persisted order.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Event data elements render in a different order than configured in the program stage; tracker attribute order unaffected."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Reproduced on 2.43.0.1 (event order only) and on 2.43.1.0-rc, where tracker data element order breaks as well."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [
+          {
+            "id": "metadata-management",
+            "version": "latest"
+          },
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "inferred",
+        "details": "The Metadata Management app is not bundled on 2.42; installing the newest stable version from the App Hub (0.171.1, minDhisVersion 2.41) and repeating the steps reproduces the reorder, with programStageDataElements persisted without sortOrder. Observed by an agent run on 2026-07-27 — the bug is app-side, not core-version-dependent."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [
+          {
+            "id": "metadata-management",
+            "version": "latest"
+          },
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "inferred",
+        "details": "Same as 2.42: with Metadata Management installed from the App Hub, the reorder reproduces and Capture renders the changed order."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Reproduction recording",
+      "fileType": "video/webm",
+      "required": true,
+      "purpose": "Screen recording showing the configured program stage order next to the wrong rendered order, captured on the newest version where the bug reproduces."
+    },
+    {
+      "displayName": "Program stage configuration",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "The programStageDataElements payload showing the intended sortOrder."
+    }
+  ]
+}

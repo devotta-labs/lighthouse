@@ -19,9 +19,11 @@ export {
   ExecutionHarnessConfigurationError,
   EXECUTION_HARNESS_PROVIDERS,
   resolveExecutionHarnessConfig,
+  resolveExecutionHarnessIdentity,
   type CodexCredentialLease,
   type ExecutionHarnessAdapter,
   type ExecutionHarnessConfig,
+  type ExecutionHarnessIdentity,
   type ExecutionHarnessProvider,
 } from "./harness/index.ts"
 export {
@@ -36,4 +38,24 @@ export {
   createConvexRunSink,
   createRun,
 } from "./runs/convex-run.ts"
+export {
+  DEFAULT_APP_URL,
+  fetchWorkflowRunResult,
+  resolveAppUrl,
+  startWorkflowRun,
+  tailWorkflowRun,
+  triageRunUrl,
+  type StartedWorkflowRun,
+  type TailWorkflowRunOptions,
+  type TriageUIMessageChunk,
+  type WorkflowRunResult,
+} from "./runs/workflow-client.ts"
 export { type TriageAttachment } from "./sandbox/attachments.ts"
+export {
+  bootstrapTriageSandbox,
+  createTriageSandboxProvider,
+  getTriageSandbox,
+  TRIAGE_SANDBOX_PORTS,
+  TRIAGE_SANDBOX_TIMEOUT_MS,
+  TRIAGE_SANDBOX_VCPUS,
+} from "./sandbox/provider.ts"

@@ -13,6 +13,9 @@ import type {
   ExecutionHarnessDefinition,
   ExecutionHarnessReasoningEffort,
 } from "../types.ts"
+import { transformHarnessUsageForWorkflow } from "../workflow-usage.ts"
+
+export const DEFAULT_CODEX_MODEL = "gpt-5.6-sol"
 
 export type CodexHarness = ReturnType<typeof createCodex>
 
@@ -54,7 +57,7 @@ export function toCodexHarnessSettings(
   config: CodexExecutionHarnessConfig
 ): CodexHarnessSettings {
   return {
-    ...(config.model ? { model: config.model } : {}),
+    model: config.model ?? DEFAULT_CODEX_MODEL,
     reasoningEffort: config.reasoningEffort,
     // Explicit empty values prevent the upstream adapter from auto-detecting
     // API keys, custom OpenAI endpoints, or AI Gateway credentials on the host.
@@ -80,6 +83,8 @@ export function createCodexHarnessAdapter(
     // The Codex harness does not discover project skills.
     // Inject the browser discovery stub through the typed harness contract.
     additionalSkills: [agentBrowserSkill],
+    workflowUsageTransformer: (usage) =>
+      transformHarnessUsageForWorkflow(config.provider, usage),
   }
 }
 

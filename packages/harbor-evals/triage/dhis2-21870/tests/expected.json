@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21870",
+  "summary": "Tracker import rejects valid IMAGE file resources with E1007 \"invalid image format\" (2.41/2.42)",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "POSTing a tracker import that references a valid IMAGE file resource fails with E1007 \"invalid image format\" on 2.41 and 2.42; the same import succeeds on 2.43 and dev, so the bug is fixed on newer lines but still live on supported 2.41/2.42.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "Import completes OK; the IMAGE file resource is accepted."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "Import completes OK on 2.43.0.1."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Import rejected with validation error E1007 'invalid image format' for a valid image file resource (verified on 2.42.5.1)."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same E1007 rejection."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Tracker import response with E1007 (2.41/2.42)",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "Full API response showing the E1007 validation report. API-only bug, so no recording is expected."
+    }
+  ]
+}

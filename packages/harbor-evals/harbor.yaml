@@ -1,0 +1,18 @@
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+
+environment:
+  import_path: harbor_adapter.environment:VercelSandboxEnvironment
+  force_build: false
+  delete: true
+  kwargs:
+    vcpus: 8
+    timeout_ms: 14400000
+    ports: [4000, 8080]
+
+agents:
+  - import_path: harbor_adapter.agent:TriageWorkflowAgent
+
+datasets:
+  - path: triage

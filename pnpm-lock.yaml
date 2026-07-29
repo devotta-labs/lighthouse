@@ -36,9 +36,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@ai-sdk/harness':
+        specifier: 1.0.43
+        version: 1.0.43(ws@8.21.1)(zod@4.4.3)
       '@ai-sdk/react':
         specifier: 4.0.40
         version: 4.0.40(react@19.2.4)(zod@4.4.3)
+      '@ai-sdk/sandbox-vercel':
+        specifier: 1.0.43
+        version: 1.0.43(ws@8.21.1)(zod@4.4.3)
       '@ai-sdk/workflow':
         specifier: 1.0.37
         version: 1.0.37(zod@4.4.3)
@@ -188,9 +194,21 @@ importers:
 
   packages/harbor-evals:
     dependencies:
+      '@vercel/sandbox':
+        specifier: ^2.8.0
+        version: 2.8.0
+      '@workspace/backend':
+        specifier: workspace:*
+        version: link:../backend
       '@workspace/triage-agent':
         specifier: workspace:*
         version: link:../triage-agent
+      ai:
+        specifier: ^7.0.37
+        version: 7.0.37(zod@4.4.3)
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: ^20.19.41
@@ -201,6 +219,9 @@ importers:
       '@workspace/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      esbuild:
+        specifier: ^0.25.12
+        version: 0.25.12
       eslint:
         specifier: ^9.39.4
         version: 9.39.4(jiti@2.7.0)
@@ -228,6 +249,9 @@ importers:
       '@ai-sdk/workflow':
         specifier: ^1.0.37
         version: 1.0.37(zod@4.4.3)
+      '@vercel/sandbox':
+        specifier: ^2.8.0
+        version: 2.8.0
       '@workspace/backend':
         specifier: workspace:*
         version: link:../backend
@@ -7553,7 +7577,7 @@ snapshots:
 
   '@vercel/queue@0.3.1':
     dependencies:
-      '@vercel/oidc': 3.2.0
+      '@vercel/oidc': 3.8.1
       minimatch: 10.2.5
       mixpart: 0.0.6
       picocolors: 1.1.1

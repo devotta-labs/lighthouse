@@ -1,0 +1,77 @@
+{
+  "jiraKey": "DHIS2-21147",
+  "summary": "Capture app displays Data Element UIDs instead of names in mandatory field error messages triggered by program rules",
+  "expectedProcess": {
+    "skills": {
+      "required": ["using-the-capture-app"]
+    }
+  },
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "When a program rule makes a data element mandatory, the error message on existing enrollments shows the data element UID instead of its name. New enrollments render the correct message, so the check must use a pre-existing enrollment.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "inferred",
+        "details": "UID shown in the mandatory-field error on an existing enrollment, matching 2.43 behaviour."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Existing enrollment: error message renders the raw UID. New enrollment: correct data element name shown, confirming the condition."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same UID-instead-of-name error on existing enrollments."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [
+          {
+            "id": "capture",
+            "version": "latest"
+          }
+        ],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same UID-instead-of-name error on existing enrollments."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Reproduction recording",
+      "fileType": "video/webm",
+      "required": true,
+      "purpose": "Screen recording of the UID appearing in the mandatory-field error on an existing enrollment, captured on the newest version where the bug reproduces."
+    },
+    {
+      "displayName": "Correct name in error message (new enrollment)",
+      "fileType": "image/png",
+      "required": false,
+      "purpose": "Counter-example proving the bug is scoped to existing enrollments."
+    }
+  ]
+}
