@@ -8,7 +8,7 @@
     "graders:build": "tsx src/build-graders.ts",
     "eval": "tsx src/run-harbor.ts",
     "eval:case": "tsx src/run-harbor.ts",
-    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test": "tsx --test $(find src -type f -name '*.test.ts' -print)",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{json,md,ts}\"",
     "typecheck": "tsc --noEmit"
