@@ -19,6 +19,9 @@ from harbor.environments.capabilities import (
 )
 from harbor.models.task.config import NetworkMode, NetworkPolicy
 
+# Tasks allow a five-hour agent phase; keep one additional hour for bootstrap.
+_DEFAULT_SANDBOX_TIMEOUT_MS = 6 * 60 * 60 * 1_000
+
 
 class VercelSandboxEnvironment(BaseEnvironment):
     """Harbor environment backed by the production Vercel Sandbox runtime."""
@@ -27,7 +30,7 @@ class VercelSandboxEnvironment(BaseEnvironment):
         self,
         *args: Any,
         vcpus: int | None = None,
-        timeout_ms: int = 4 * 60 * 60 * 1_000,
+        timeout_ms: int = _DEFAULT_SANDBOX_TIMEOUT_MS,
         ports: list[int] | None = None,
         bridge_timeout_sec: int = 1_800,
         **kwargs: Any,

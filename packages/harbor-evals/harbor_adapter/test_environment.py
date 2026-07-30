@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import os
+import re
+import tomllib
 import unittest
+from inspect import signature
+from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 from harbor.models.task.config import NetworkMode, NetworkPolicy
@@ -10,6 +14,26 @@ from harbor_adapter.environment import VercelSandboxEnvironment
 
 
 class VercelSandboxEnvironmentTest(unittest.TestCase):
+    def test_sandbox_timeout_exceeds_every_agent_timeout(self) -> None:
+        package_dir = Path(__file__).resolve().parents[1]
+        default_timeout_ms = signature(
+            VercelSandboxEnvironment.__init__
+        ).parameters["timeout_ms"].default
+        harbor_config = (package_dir / "harbor.yaml").read_text()
+        match = re.search(r"^\s+timeout_ms:\s*(\d+)\s*$", harbor_config, re.MULTILINE)
+
+        if match is None:
+            self.fail("harbor.yaml is missing environment.kwargs.timeout_ms")
+        self.assertEqual(int(match.group(1)), default_timeout_ms)
+        for task_path in sorted((package_dir / "triage").glob("*/task.toml")):
+            task = tomllib.loads(task_path.read_text())
+            agent_timeout_ms = task["agent"]["timeout_sec"] * 1_000
+            self.assertGreater(
+                default_timeout_ms,
+                agent_timeout_ms,
+                f"{task_path.parent.name}: sandbox must outlive the agent",
+            )
+
     def test_sandbox_names_are_safe_and_stable(self) -> None:
         raw = "dhis2/triage__" + ("Very_Long_Name." * 10)
         first = VercelSandboxEnvironment._sandbox_name(raw)

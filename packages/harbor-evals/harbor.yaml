@@ -8,7 +8,7 @@ environment:
   delete: true
   kwargs:
     vcpus: 8
-    timeout_ms: 14400000
+    timeout_ms: 21600000
     ports: [4000, 8080]
 
 agents:
