@@ -11,7 +11,11 @@ const nextConfig: NextConfig = {
       "../../packages/triage-agent/dhis2/**/*",
     ],
   },
-  transpilePackages: ["@workspace/ui", "@workspace/triage-agent"],
+  transpilePackages: [
+    "@workspace/backend",
+    "@workspace/ui",
+    "@workspace/triage-agent",
+  ],
   serverExternalPackages: [
     "@ai-sdk/harness",
     "@ai-sdk/harness-claude-code",
