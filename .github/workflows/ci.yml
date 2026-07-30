@@ -145,7 +145,7 @@ jobs:
         run: pnpm build
 
   harbor:
-    name: Harbor
+    name: harbor
     needs: install
     runs-on: ubuntu-latest
 
