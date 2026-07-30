@@ -25,7 +25,7 @@ export const run = internalAction({
       }
     }
 
-    await ctx.runMutation(internal.migrations.failRunsWithoutCapability)
+    await ctx.runMutation(internal.migrations.failRunsWithoutCapability, {})
     await ctx.runMutation(internal.seed.tickets)
   },
 })
