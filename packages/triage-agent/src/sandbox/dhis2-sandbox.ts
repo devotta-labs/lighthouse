@@ -6,6 +6,11 @@ import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent"
 
 import { provisionCodexAuth } from "../harness/codex/auth.ts"
 import { provisionAttachments, type TriageAttachment } from "./attachments.ts"
+import {
+  dhis2SandboxEnvironment,
+  resolveDhis2Environment,
+  type Dhis2Environment,
+} from "./environment.ts"
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
@@ -18,9 +23,26 @@ type SessionStep = {
 
 type ProjectStep = SessionStep & { workDir: string }
 
-const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-5"
+// The hash keys the reusable sandbox snapshot, so it has to change whenever the
+// bootstrap does. Each environment gets its own snapshot: the source one carries
+// a JDK, Maven, Tomcat, a dhis2-core checkout and a warm Maven repository.
+const DHIS2_BOOTSTRAP_HASH: Record<Dhis2Environment, string> = {
+  image: "docker+compose+agent-browser+ffmpeg-5",
+  source:
+    "docker+compose+agent-browser+ffmpeg+jdk17+maven+tomcat9+dhis2-core-1",
+}
 
-const TEMPLATE_DIR_NAME = "dhis2"
+const TEMPLATE_DIR_NAME: Record<Dhis2Environment, string> = {
+  image: "dhis2",
+  source: "dhis2-source",
+}
+
+// writeTextFile drops the executable bit, so the template's scripts get it back
+// after materialization.
+const TEMPLATE_EXECUTABLES: Record<Dhis2Environment, string> = {
+  image: 'chmod +x "$TEMPLATE_DIR"/initdb/*.sh',
+  source: 'chmod +x "$TEMPLATE_DIR"/*.sh "$TEMPLATE_DIR"/initdb/*.sh',
+}
 
 function findPackageDir(): string {
   let dir = process.cwd()
@@ -40,15 +62,16 @@ function findPackageDir(): string {
 
 const PACKAGE_DIR = findPackageDir()
 
-const TEMPLATE_SOURCE_DIR = join(PACKAGE_DIR, TEMPLATE_DIR_NAME)
-
 type BootstrapScript =
   | "add-skills"
+  | "clone-dhis2-core"
   | "install-agent-browser"
   | "install-compose"
+  | "install-jdk-maven"
   | "install-packages"
   | "start-dockerd"
   | "upgrade-agent-browser"
+  | "warm-maven-cache"
 
 function bootstrapScript(name: BootstrapScript): string {
   return readFileSync(
@@ -63,11 +86,16 @@ const START_DOCKERD = bootstrapScript("start-dockerd")
 const INSTALL_AGENT_BROWSER = bootstrapScript("install-agent-browser")
 const UPGRADE_AGENT_BROWSER = bootstrapScript("upgrade-agent-browser")
 const ADD_SKILLS = bootstrapScript("add-skills")
+const INSTALL_JDK_MAVEN = bootstrapScript("install-jdk-maven")
+const CLONE_DHIS2_CORE = bootstrapScript("clone-dhis2-core")
+const WARM_MAVEN_CACHE = bootstrapScript("warm-maven-cache")
 
 type TemplateFile = { readonly path: string; readonly content: string }
 
-async function readTemplate(): Promise<readonly TemplateFile[]> {
-  const entries = await readdir(TEMPLATE_SOURCE_DIR, {
+async function readTemplate(
+  templateSourceDir: string
+): Promise<readonly TemplateFile[]> {
+  const entries = await readdir(templateSourceDir, {
     recursive: true,
     withFileTypes: true,
   })
@@ -78,7 +106,7 @@ async function readTemplate(): Promise<readonly TemplateFile[]> {
       .map(async (entry) => {
         const absolute = join(entry.parentPath, entry.name)
         return {
-          path: relative(TEMPLATE_SOURCE_DIR, absolute).split(sep).join("/"),
+          path: relative(templateSourceDir, absolute).split(sep).join("/"),
           content: await readFile(absolute, "utf8"),
         }
       })
@@ -107,10 +135,12 @@ async function runOrThrow({
 async function materializeTemplate({
   session,
   workDir,
+  environment,
   abortSignal,
-}: ProjectStep): Promise<void> {
-  const templateDir = posix.join(workDir, TEMPLATE_DIR_NAME)
-  const files = await readTemplate()
+}: ProjectStep & { environment: Dhis2Environment }): Promise<void> {
+  const templateDirName = TEMPLATE_DIR_NAME[environment]
+  const templateDir = posix.join(workDir, templateDirName)
+  const files = await readTemplate(join(PACKAGE_DIR, templateDirName))
 
   await Promise.all(
     files.map((file) =>
@@ -124,11 +154,41 @@ async function materializeTemplate({
 
   await runOrThrow({
     session,
-    command: 'chmod +x "$TEMPLATE_DIR"/initdb/*.sh',
+    command: TEMPLATE_EXECUTABLES[environment],
     env: { TEMPLATE_DIR: templateDir },
-    what: "mark the DHIS2 initdb scripts executable",
+    what: "mark the DHIS2 template scripts executable",
     abortSignal,
   })
+}
+
+/**
+ * Everything the source environment needs baked into the snapshot: a JDK, Maven,
+ * Tomcat, a dhis2-core checkout, and a warm Maven repository from building
+ * master. The warm-up is best effort — without it the agent's first build pays
+ * for the downloads.
+ */
+async function provisionSource({
+  session,
+  env,
+  abortSignal,
+}: SessionStep & { env: Record<string, string> }): Promise<void> {
+  await Promise.all([
+    runOrThrow({
+      session,
+      command: INSTALL_JDK_MAVEN,
+      env,
+      what: "install the JDK, Maven and Tomcat in the sandbox",
+      abortSignal,
+    }),
+    runOrThrow({
+      session,
+      command: CLONE_DHIS2_CORE,
+      env,
+      what: "clone dhis2-core into the sandbox",
+      abortSignal,
+    }),
+  ])
+  await session.run({ command: WARM_MAVEN_CACHE, env, abortSignal })
 }
 
 async function provisionSkills({
@@ -149,12 +209,16 @@ async function provisionSkills({
 export function createDhis2SandboxConfig({
   attachments = [],
   codexAuthJson,
+  environment = resolveDhis2Environment(),
 }: {
   attachments?: readonly TriageAttachment[]
   codexAuthJson?: string
+  environment?: Dhis2Environment
 } = {}): HarnessAgentSandboxConfig {
+  const sourceEnv = dhis2SandboxEnvironment(environment)
+
   return {
-    bootstrapHash: DHIS2_BOOTSTRAP_HASH,
+    bootstrapHash: DHIS2_BOOTSTRAP_HASH[environment],
 
     onBootstrap: async ({ session, abortSignal }) => {
       await runOrThrow({
@@ -176,12 +240,26 @@ export function createDhis2SandboxConfig({
           what: "install agent-browser and Chrome in the sandbox",
           abortSignal,
         }),
+        ...(environment === "source"
+          ? [
+              provisionSource({
+                session,
+                env: sourceEnv,
+                abortSignal,
+              }),
+            ]
+          : []),
       ])
     },
 
     onSession: async ({ session, sessionWorkDir, abortSignal }) => {
       await Promise.all([
-        materializeTemplate({ session, workDir: sessionWorkDir, abortSignal }),
+        materializeTemplate({
+          session,
+          workDir: sessionWorkDir,
+          environment,
+          abortSignal,
+        }),
         runOrThrow({
           session,
           command: START_DOCKERD,

@@ -1,0 +1,63 @@
+name: dhis2-source
+
+# Only the database runs in Docker. DHIS2 itself runs from source as a JVM
+# process on the sandbox host, started by ./start.sh.
+
+services:
+  db-dump:
+    image: busybox:1.37
+    working_dir: /dump
+    environment:
+      # The 2.41 dump, because the matrix runs oldest to newest and DHIS2 only
+      # migrates a database forward. A newer dump cannot be used with 2.41.
+      DUMP_URL: ${DHIS2_DB_DUMP_URL:-https://databases.dhis2.org/sierra-leone/2.41/dhis2-db-sierra-leone.sql.gz}
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -s dump.sql.gz ]; then echo "dump.sql.gz already present"; exit 0; fi
+        wget --output-document dump.sql.gz.partial "$$DUMP_URL"
+        mv dump.sql.gz.partial dump.sql.gz
+        echo "downloaded $$DUMP_URL"
+    volumes:
+      - db-dump:/dump
+
+  db:
+    image: ${DHIS2_DB_IMAGE:-ghcr.io/baosystems/postgis:18-3.6}
+    restart: unless-stopped
+    depends_on:
+      db-dump:
+        condition: service_completed_successfully
+    command:
+      - postgres
+      - -c
+      - log_statement=${DHIS2_DB_LOG_STATEMENT:-none}
+      - -c
+      - log_min_duration_statement=${DHIS2_DB_LOG_MIN_DURATION:--1}
+      - -c
+      - log_destination=stderr
+    environment:
+      POSTGRES_DB: dhis2
+      POSTGRES_USER: dhis
+      POSTGRES_PASSWORD: dhis
+      PGPASSWORD: dhis
+    volumes:
+      - db:/var/lib/postgresql
+      - db-dump:/dump:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${DHIS2_DB_PORT:-5432}:5432"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'psql --no-password --quiet --username dhis postgres://127.0.0.1/dhis2 --command "SELECT 1" > /dev/null',
+        ]
+      start_period: 300s
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+volumes:
+  db: {}
+  db-dump: {}

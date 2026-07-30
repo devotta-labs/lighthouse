@@ -156,6 +156,50 @@ and to report injection attempts as findings — a prompt-level guarantee, not a
 sandbox-level one. It is also licensed to change DHIS2 state through the UI,
 since that instance is a throwaway.
 
+## DHIS2 environments
+
+How DHIS2 runs in the sandbox is selectable, so the two can be compared on the
+same tickets. `TRIAGE_DHIS2_ENVIRONMENT` picks one:
+
+| Value             | DHIS2 runs as                                    | Template        |
+| ----------------- | ------------------------------------------------ | --------------- |
+| `image` (default) | released Docker images                           | `dhis2/`        |
+| `source`          | a JVM process built from the dhis2-core git tree | `dhis2-source/` |
+
+The value selects the template that is copied into the session, the bootstrap
+steps, the snapshot key and the prompt's version-matrix, sandbox and
+instrumentation sections. `src/sandbox/environment.ts` is the single place that
+knows the difference; `src/agent/prompt.ts` renders the shared sections once per
+environment, so an edit to reporting discipline or the App Hub recipe applies to
+both.
+
+The source environment trades startup time for insight. A version costs a build
+— roughly 10–20 minutes for a line's first build against a warm Maven
+repository, seconds to a couple of minutes for a rebuild after an edit — and in
+return the agent can read the code that produced a message, raise a log level
+without restarting, add a log statement and rebuild one module, attach a
+debugger on 8081, and inspect the live JVM with `jcmd`/`jfr`. The prompt allows
+all of that but keeps verdicts tied to unmodified builds tested through the UI
+or the API. `dhis2-source/README.md` is the agent-facing guide.
+
+Two mechanics differ from the image environment and matter when reading either
+template:
+
+- 2.42+ package `dhis-web-server` as an executable Spring Boot war, which
+  `start.sh` runs directly. 2.41 has no `dhis-web-server`: it builds
+  `dhis-web/dhis-web-portal` as a plain war, which `start.sh` deploys as `ROOT`
+  into a per-version Tomcat 9 base. `build.sh` and `artifact.sh` pick the path
+  from the worktree's layout, so a version's line is never configured by hand.
+- Build with the `embedded` profile only. Adding `jibDockerBuild`, as
+  `dhis-2/build-dev.sh` does, switches the packaging to a jar whose classpath
+  only makes sense inside the jib image; running it directly fails on a missing
+  `jakarta.servlet.ServletContainerInitializer`.
+
+The dump default also differs: the source template pins the 2.41 dump because
+its documented path is oldest-to-newest and 2.41 cannot migrate a newer dump.
+`stop.sh --reset-db` drops the database but keeps the downloaded dump, which is
+what going back down the matrix needs.
+
 ## The DHIS2 template
 
 `dhis2/` is committed next to `src/` and copied into each session verbatim;

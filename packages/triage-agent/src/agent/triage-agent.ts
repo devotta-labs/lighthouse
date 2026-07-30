@@ -16,9 +16,14 @@ import {
 } from "../harness/index.ts"
 import type { TriageAttachment } from "../sandbox/attachments.ts"
 import { createDhis2SandboxConfig } from "../sandbox/dhis2-sandbox.ts"
+import {
+  dhis2SandboxEnvironment,
+  resolveDhis2Environment,
+  type Dhis2Environment,
+} from "../sandbox/environment.ts"
 import { createTriageSandboxProvider } from "../sandbox/provider.ts"
 import { TRIAGE_SKILLS } from "../skills/index.ts"
-import { TRIAGE_INSTRUCTIONS } from "./prompt.ts"
+import { triageInstructions } from "./prompt.ts"
 import type { createTriageTools } from "./tools.ts"
 
 type SharedTriageAgentOptions<TOOLS extends ToolSet> = {
@@ -31,6 +36,7 @@ type SharedTriageAgentOptions<TOOLS extends ToolSet> = {
     checkpoint: (authJson: string) => Promise<void>
   }
   sandbox?: Sandbox
+  environment?: Dhis2Environment
 }
 
 type TriageAgentHarnessOptions =
@@ -55,6 +61,7 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
     onLog,
     codexAuth,
     sandbox,
+    environment = resolveDhis2Environment(),
   } = options
   const executionHarness =
     options.executionHarness ??
@@ -66,8 +73,12 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
 
   const sandboxProvider = createTriageSandboxProvider({
     sandbox,
-    env: { ...executionHarness.sandboxEnvironment },
+    env: {
+      ...executionHarness.sandboxEnvironment,
+      ...dhis2SandboxEnvironment(environment),
+    },
   })
+  const instructions = triageInstructions(environment)
 
   return new HarnessAgent({
     id: "dhis2-triage",
@@ -80,12 +91,13 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
     sandboxConfig: createDhis2SandboxConfig({
       attachments,
       codexAuthJson: codexAuth?.authJson,
+      environment,
     }),
     tools,
     skills: [...TRIAGE_SKILLS, ...(executionHarness.additionalSkills ?? [])],
     instructions: additionalInstructions
-      ? `${TRIAGE_INSTRUCTIONS}\n\n${additionalInstructions}`
-      : TRIAGE_INSTRUCTIONS,
+      ? `${instructions}\n\n${additionalInstructions}`
+      : instructions,
     permissionMode: "allow-all",
     ...(onLog ? { onLog, debug: { enabled: true, level: "warn" } } : {}),
   })

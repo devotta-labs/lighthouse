@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  monitorInterval reloads this file every 10 seconds, so editing a level here
+  takes effect in a running DHIS2 without a restart.
+-->
+<Configuration status="WARN" monitorInterval="10">
+    <Properties>
+        <Property name="layout">%d{HH:mm:ss.SSS} %-5level %c{1.} [%t] %msg%n</Property>
+    </Properties>
+
+    <Appenders>
+        <Console name="console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${layout}"/>
+        </Console>
+    </Appenders>
+
+    <Loggers>
+        <Logger name="org.hisp.dhis" level="INFO" additivity="true"/>
+
+        <!-- Uncomment or add loggers as an investigation needs them.
+        <Logger name="org.hisp.dhis.tracker" level="DEBUG"/>
+        <Logger name="org.hibernate.SQL" level="DEBUG"/>
+        <Logger name="org.hibernate.orm.jdbc.bind" level="TRACE"/>
+        <Logger name="org.springframework.web" level="DEBUG"/>
+        -->
+
+        <Root level="WARN">
+            <AppenderRef ref="console"/>
+        </Root>
+    </Loggers>
+</Configuration>

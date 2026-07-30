@@ -55,6 +55,14 @@ export {
 } from "./runs/workflow-client.ts"
 export { type TriageAttachment } from "./sandbox/attachments.ts"
 export {
+  DEFAULT_DHIS2_ENVIRONMENT,
+  DHIS2_ENVIRONMENT_VARIABLE,
+  DHIS2_ENVIRONMENTS,
+  Dhis2EnvironmentConfigurationError,
+  resolveDhis2Environment,
+  type Dhis2Environment,
+} from "./sandbox/environment.ts"
+export {
   bootstrapTriageSandbox,
   createTriageSandboxProvider,
   getTriageSandbox,
