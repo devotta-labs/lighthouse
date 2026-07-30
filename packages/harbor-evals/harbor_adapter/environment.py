@@ -182,16 +182,29 @@ class VercelSandboxEnvironment(BaseEnvironment):
     async def start(self, force_build: bool) -> None:
         if force_build:
             raise ValueError("Vercel Sandbox does not support force_build")
-        provider = os.environ.get("TRIAGE_HARNESS_PROVIDER", "claude-code").strip()
-        await self._bridge(
-            "start",
-            harnessProvider=provider,
-            vcpus=self._vcpus or self._effective_cpus or 8,
-            timeoutMs=self._timeout_ms,
-            ports=self._ports,
-            env=self._startup_env(),
-            networkPolicy=self._to_vercel_network_policy(self.network_policy),
+        provider = (
+            os.environ.get("TRIAGE_HARNESS_PROVIDER", "claude-code").strip()
+            or "claude-code"
         )
+        try:
+            await self._bridge(
+                "start",
+                harnessProvider=provider,
+                vcpus=self._vcpus or self._effective_cpus or 8,
+                timeoutMs=self._timeout_ms,
+                ports=self._ports,
+                env=self._startup_env(),
+                networkPolicy=self._to_vercel_network_policy(self.network_policy),
+            )
+        except Exception:
+            try:
+                await self._bridge("delete")
+            except Exception as cleanup_error:
+                self.logger.warning(
+                    "Failed to clean up Vercel Sandbox after startup error: %s",
+                    cleanup_error,
+                )
+            raise
         self._started = True
         await self.ensure_dirs(self._mount_targets(writable_only=True))
         await self._upload_environment_dir_after_start()

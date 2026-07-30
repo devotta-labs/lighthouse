@@ -30,11 +30,11 @@ grader, task generator, and Harbor adapters are all owned by this package.
 depends on Harbor. The verifier is the only component that compares a run with
 the dataset or produces a grade.
 
-All Harbor rewards use a 0–100 percentage scale:
+All Harbor rewards use the conventional 0–1 scale:
 
-- `workflow_completed` is 100 when the workflow produced a valid result and 0
+- `workflow_completed` is 1 when the workflow produced a valid result and 0
   otherwise.
-- `hard_grader` is the percentage of hard assertions that passed.
+- `hard_grader` is the fraction of hard assertions that passed.
 - `reward` equals `hard_grader` for a completed workflow and is 0 otherwise.
 
 The evaluated model never receives Jira comments or expected answers.

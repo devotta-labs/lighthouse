@@ -19,7 +19,7 @@ const suite = defineSuite([
   versionMatrix(),
 ])
 
-test("writes percentage rewards with partial hard-grader credit", async () => {
+test("writes normalized rewards with partial hard-grader credit", async () => {
   const directory = await mkdtemp(join(tmpdir(), "harbor-task-grader-"))
   const paths = {
     run: join(directory, "run.json"),
@@ -75,9 +75,9 @@ test("writes percentage rewards with partial hard-grader credit", async () => {
 
     const rewards = JSON.parse(await readFile(paths.reward, "utf8"))
     assert.deepEqual(rewards, {
-      reward: 80,
-      workflow_completed: 100,
-      hard_grader: 80,
+      reward: 0.8,
+      workflow_completed: 1,
+      hard_grader: 0.8,
     })
   } finally {
     await rm(directory, { recursive: true, force: true })

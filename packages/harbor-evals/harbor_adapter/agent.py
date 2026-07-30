@@ -7,7 +7,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, override
+from typing import Any, Callable, override
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -22,7 +22,11 @@ _HARBOR_ARTIFACTS_DIR = "/logs/artifacts"
 _ARTIFACT_DOWNLOAD_TIMEOUT_SECONDS = 60
 
 
-def _artifact_location(artifact: object, index: int) -> tuple[str, str]:
+def _artifact_location(
+    artifact: object,
+    index: int,
+    warn: Callable[[str], None] | None = None,
+) -> tuple[str, str] | None:
     if not isinstance(artifact, dict):
         raise RuntimeError(f"Artifact {index + 1} is not an object")
 
@@ -40,8 +44,12 @@ def _artifact_location(artifact: object, index: int) -> tuple[str, str]:
         )
 
     url = artifact.get("url")
-    if not isinstance(url, str) or not url:
-        raise RuntimeError(f"Artifact {file_name!r} has no download URL")
+    if url is None or url == "":
+        if warn is not None:
+            warn(f"Skipping artifact {file_name!r} because it has no download URL")
+        return None
+    if not isinstance(url, str):
+        raise RuntimeError(f"Artifact {file_name!r} has an invalid download URL")
     parsed_url = urlsplit(url)
     if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
         raise RuntimeError(f"Artifact {file_name!r} has an invalid download URL")
@@ -61,6 +69,7 @@ def _download_artifact(url: str, destination: Path) -> None:
 async def _publish_artifacts(
     run_record: dict[str, Any],
     environment: BaseEnvironment,
+    warn: Callable[[str], None] | None = None,
 ) -> None:
     artifacts = run_record.get("artifacts") or []
     if not isinstance(artifacts, list):
@@ -73,7 +82,10 @@ async def _publish_artifacts(
     with tempfile.TemporaryDirectory(prefix="harbor-artifacts-") as temp_dir:
         staging_dir = Path(temp_dir)
         for index, artifact in enumerate(artifacts):
-            file_name, url = _artifact_location(artifact, index)
+            location = _artifact_location(artifact, index, warn)
+            if location is None:
+                continue
+            file_name, url = location
             if file_name in published_names:
                 raise RuntimeError(
                     f"Run record contains duplicate artifact {file_name!r}"
@@ -208,13 +220,16 @@ class TriageWorkflowAgent(BaseAgent):
                 f"does not match {jira_key}"
             )
         if run_record.get("runStatus") != "succeeded" or not run_record.get("result"):
-            raise RuntimeError(
-                f"Workflow executor for {jira_key} did not complete "
-                f"successfully (status={run_record.get('runStatus')!r}, "
-                f"result={'present' if run_record.get('result') else 'missing'})"
+            self.logger.warning(
+                "Workflow executor for %s did not complete successfully "
+                "(status=%r, result=%s); continuing so Harbor can record "
+                "a zero reward",
+                jira_key,
+                run_record.get("runStatus"),
+                "present" if run_record.get("result") else "missing",
             )
 
-        await _publish_artifacts(run_record, environment)
+        await _publish_artifacts(run_record, environment, self.logger.warning)
 
         trajectory = write_atif_trajectory(
             run_record,

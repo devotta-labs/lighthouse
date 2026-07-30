@@ -25,10 +25,11 @@ export async function runTaskGrader(
     ),
   ])
   const grade = gradeSuite(record, expected, suite)
+  const hardReward = grade.hardScore / 100
   const rewards = {
-    reward: grade.workflowCompleted ? grade.hardScore : 0,
-    workflow_completed: grade.workflowCompleted ? 100 : 0,
-    hard_grader: grade.hardScore,
+    reward: grade.workflowCompleted ? hardReward : 0,
+    workflow_completed: grade.workflowCompleted ? 1 : 0,
+    hard_grader: hardReward,
   }
 
   await mkdir(dirname(paths.reward), { recursive: true })

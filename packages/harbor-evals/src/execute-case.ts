@@ -220,9 +220,3 @@ const runRecord = workflowRunRecordSchema.parse({
 })
 await writeFile(outFile, JSON.stringify(runRecord, null, 2))
 console.log(`\nSaved ${outFile}`)
-
-if (run?.status !== "succeeded" || !run.result) {
-  throw new Error(
-    `Triage workflow did not complete successfully: status=${run?.status ?? "missing"}, result=${run?.result ? "present" : "missing"}`
-  )
-}
