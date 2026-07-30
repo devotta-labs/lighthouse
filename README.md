@@ -1,4 +1,4 @@
-# shadcn/ui monorepo template
+# DHIS2 Software Factory
 
 This is a Next.js monorepo template with shadcn/ui.
 
@@ -22,23 +22,21 @@ import { Button } from "@workspace/ui/components/button"
 
 ## Authentication development setup
 
-The app uses Better Auth through the official Convex component. Configure these
-values on the Convex deployment before starting the workspace:
+The app uses Better Auth with a local Convex component so native plugins such as
+API keys share the same authentication database. Configure these values on the
+Convex deployment before starting the workspace:
 
 ```bash
 pnpm --dir packages/backend exec convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
 pnpm --dir packages/backend exec convex env set SITE_URL http://localhost:3000
-pnpm --dir packages/backend exec convex env set TRIAGE_WORKFLOW_SECRET "<shared workflow secret>"
 ```
 
-Copy the URLs created by `convex dev` into `apps/web/.env.local`, along with the
-same workflow secret:
+Copy the URLs created by `convex dev` into `apps/web/.env.local`:
 
 ```dotenv
 NEXT_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
 NEXT_PUBLIC_CONVEX_SITE_URL=https://your-deployment.convex.site
 CONVEX_URL=https://your-deployment.convex.cloud
-TRIAGE_WORKFLOW_SECRET=<shared workflow secret>
 ```
 
 Configure the same values in the web deployment environment.
@@ -50,3 +48,34 @@ operator used by the login page:
 - Password: `factory-demo`
 
 Public registration is disabled.
+
+Harbor authenticates with a Better Auth API key scoped to `triage:start` and
+`triage:read`. Sign in as the demo operator, then create the key once through
+Better Auth:
+
+```bash
+curl -c /tmp/factory-auth-cookies \
+  -H 'origin: http://localhost:3000' \
+  -H 'content-type: application/json' \
+  -d '{"email":"operator@software-factory.local","password":"factory-demo"}' \
+  http://localhost:3000/api/auth/sign-in/email
+
+curl -b /tmp/factory-auth-cookies \
+  -H 'origin: http://localhost:3000' \
+  -H 'content-type: application/json' \
+  -d '{"configId":"harbor","name":"Local Harbor"}' \
+  http://localhost:3000/api/auth/api-key/create
+```
+
+The `harbor` server configuration grants exactly the two triage permissions.
+Store the returned `key` value in `packages/triage-agent/.env.local`:
+
+```dotenv
+TRIAGE_HARBOR_API_KEY=sf_harbor_<returned-once-by-better-auth>
+```
+
+The raw key is returned only once and is never stored by this repository.
+Better Auth stores its hashed record, supports expiry and revocation, and
+enforces the requested permission on every Harbor API call. Workflow execution
+uses a separate random capability bound to one Convex run;
+`CODEX_CREDENTIAL_POOL_SECRET` is used only for the Codex credential pool.

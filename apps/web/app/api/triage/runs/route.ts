@@ -1,6 +1,6 @@
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
 
-import { authorizeTriageRequest, matchesSecret } from "@/lib/triage/auth"
+import { authorizeTriageRequest } from "@/lib/triage/auth"
 import { startTriageRun } from "@/lib/triage/start-run"
 
 function isExecutionHarnessProvider(
@@ -40,43 +40,20 @@ export async function POST(request: Request) {
     )
   }
 
-  let workflowSecret: string | undefined
-  if (body.sandboxName) {
-    const expectedToken = process.env.TRIAGE_HARBOR_ENVIRONMENT_TOKEN
-    const suppliedToken = request.headers
-      .get("authorization")
-      ?.replace(/^Bearer\s+/i, "")
-    if (
-      !expectedToken ||
-      !suppliedToken ||
-      !matchesSecret(suppliedToken, expectedToken)
-    ) {
-      return Response.json(
-        { error: "Harbor sandbox handoff is not authorized." },
-        { status: 403 }
-      )
-    }
-
-    workflowSecret =
-      process.env.TRIAGE_WORKFLOW_SECRET ??
-      process.env.CODEX_CREDENTIAL_POOL_SECRET
-    if (!workflowSecret) {
-      return Response.json(
-        { error: "TRIAGE_WORKFLOW_SECRET is not configured." },
-        { status: 500 }
-      )
-    }
-  } else {
-    const authorization = await authorizeTriageRequest(request)
-    if (!authorization) {
-      return Response.json({ error: "Not authenticated" }, { status: 401 })
-    }
-    workflowSecret = authorization.workflowSecret
+  const principal = await authorizeTriageRequest(request, "start")
+  if (!principal) {
+    return Response.json({ error: "Not authenticated" }, { status: 401 })
+  }
+  if (body.sandboxName && principal.kind !== "harbor") {
+    return Response.json(
+      { error: "Harbor sandbox handoff requires a Harbor API key." },
+      { status: 403 }
+    )
   }
 
   const started = await startTriageRun(body.jiraKey, body.harness, {
     sandboxName: body.sandboxName,
-    workflowSecret,
+    harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
   })
   if (!started.ok) {
     return Response.json({ error: started.error }, { status: 400 })

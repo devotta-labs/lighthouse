@@ -3,14 +3,12 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "@tanstack/react-form"
-import { DEMO_USER } from "@workspace/backend/constants"
 import { z } from "zod"
 
 import { authClient } from "@/lib/auth-client"
 import { Button } from "@workspace/ui/components/button"
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -19,12 +17,12 @@ import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
 
 const loginSchema = z.object({
-  email: z.email("Enter a valid email address."),
-  password: z.string().min(1, "Enter your password."),
+  email: z.email("Check the email address and try again."),
+  password: z.string().min(1, "Enter your password to continue."),
 })
 const defaultLoginValues: z.input<typeof loginSchema> = {
-  email: DEMO_USER.email,
-  password: DEMO_USER.password,
+  email: "",
+  password: "",
 }
 
 function validationMessage(error: unknown) {
@@ -37,7 +35,7 @@ function validationMessage(error: unknown) {
   ) {
     return error.message
   }
-  return "Invalid value."
+  return "Check this field and try again."
 }
 
 export function LoginForm({
@@ -64,10 +62,10 @@ export function LoginForm({
         if (result.error) {
           setAuthError(
             result.error.status === 401
-              ? "The email or password is incorrect."
+              ? "That email or password doesn’t look right."
               : result.error.status === 429
-                ? "Too many sign-in attempts. Please try again later."
-                : "Sign-in is currently unavailable. Please try again."
+                ? "Too many attempts. Wait a moment and try again."
+                : "We couldn’t sign you in. Please try again."
           )
           return
         }
@@ -75,7 +73,9 @@ export function LoginForm({
         router.replace("/triage")
         router.refresh()
       } catch {
-        setAuthError("Could not reach the sign-in service. Please try again.")
+        setAuthError(
+          "We couldn’t sign you in. Check your connection and try again."
+        )
       }
     },
   })
@@ -93,9 +93,9 @@ export function LoginForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Sign in to Software Factory</h1>
+          <h1 className="text-2xl font-bold">Welcome back</h1>
           <p className="text-sm text-balance text-muted-foreground">
-            Use the seeded operator profile to access triage.
+            Sign in to start triaging DHIS2 issues.
           </p>
         </div>
         <form.Field name="email">
@@ -103,12 +103,13 @@ export function LoginForm({
             const isInvalid = !field.state.meta.isValid
             return (
               <Field data-invalid={isInvalid}>
-                <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Email address</FieldLabel>
                 <Input
                   id={field.name}
                   name={field.name}
                   type="email"
                   autoComplete="email"
+                  placeholder="name@dhis2.org"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
@@ -155,14 +156,10 @@ export function LoginForm({
           >
             {([canSubmit, isSubmitting]) => (
               <Button type="submit" disabled={!canSubmit || isSubmitting}>
-                {isSubmitting ? "Signing in…" : "Sign in"}
+                {isSubmitting ? "Signing in…" : "Continue"}
               </Button>
             )}
           </form.Subscribe>
-          <FieldDescription className="text-center">
-            Registration is disabled. This profile is created by the Convex
-            seed.
-          </FieldDescription>
         </Field>
       </FieldGroup>
     </form>

@@ -25,10 +25,9 @@ import type { DataModel } from "./dataModel.js";
  * Typesafe environment variables declared in `convex.config.ts`.
  */
 type Env = {
-  readonly SITE_URL: string;
   readonly BETTER_AUTH_SECRET: string;
-  readonly TRIAGE_WORKFLOW_SECRET: string | undefined;
   readonly CODEX_CREDENTIAL_POOL_SECRET: string | undefined;
+  readonly SITE_URL: string;
 };
 
 /**

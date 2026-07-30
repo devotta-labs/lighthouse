@@ -5,7 +5,6 @@ import {
   createConvexRunSink,
   type TriageRunSink,
 } from "@workspace/triage-agent"
-import { FatalError } from "workflow"
 
 const DEFAULT_CONVEX_URL = "http://127.0.0.1:3210"
 
@@ -24,22 +23,15 @@ export function triageRunId(convexRunId: string): Id<"triageRuns"> {
   return convexRunId as Id<"triageRuns">
 }
 
-export function triageRunSink(convexRunId: string): TriageRunSink {
+export function triageRunSink(
+  convexRunId: string,
+  workflowToken: string
+): TriageRunSink {
   return createConvexRunSink(
     triageConvexClient(),
     triageRunId(convexRunId),
-    triageWorkflowSecret()
+    workflowToken
   )
-}
-
-export function triageWorkflowSecret() {
-  const secret =
-    process.env.TRIAGE_WORKFLOW_SECRET ??
-    process.env.CODEX_CREDENTIAL_POOL_SECRET
-  if (!secret) {
-    throw new FatalError("TRIAGE_WORKFLOW_SECRET is not configured")
-  }
-  return secret
 }
 
 export function triageCodexCredentialPool() {

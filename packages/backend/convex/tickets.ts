@@ -1,10 +1,7 @@
 import { v } from "convex/values"
 
 import { mutation, query } from "./_generated/server"
-import {
-  requireAuthenticatedUser,
-  requireAuthenticatedUserOrWorkflow,
-} from "./authHelpers"
+import { requireAuthenticatedUser } from "./authHelpers"
 
 const BOARD_LIMIT = 500
 
@@ -34,10 +31,9 @@ export const importFromJira = mutation({
     summary: v.string(),
     jiraUrl: v.string(),
     issueType: v.optional(v.string()),
-    workflowSecret: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+    await requireAuthenticatedUser(ctx)
 
     const ticket = {
       jiraKey: args.jiraKey,

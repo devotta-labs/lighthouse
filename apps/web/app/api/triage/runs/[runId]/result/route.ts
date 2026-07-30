@@ -7,7 +7,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  if (!(await authorizeTriageRequest(request))) {
+  if (!(await authorizeTriageRequest(request, "read"))) {
     return Response.json({ error: "Not authenticated" }, { status: 401 })
   }
 

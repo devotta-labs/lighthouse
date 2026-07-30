@@ -7,7 +7,6 @@ import {
   triageCodexCredentialPool,
   triageConvexClient,
   triageRunId,
-  triageWorkflowSecret,
 } from "@/lib/triage/convex"
 
 function resolveClaim(
@@ -24,17 +23,17 @@ function resolveClaim(
 
 export async function reserveExecutionCredential(
   convexRunId: string,
-  harness: ExecutionHarnessProvider
+  harness: ExecutionHarnessProvider,
+  workflowToken: string
 ): Promise<boolean> {
   "use step"
 
   const runId = triageRunId(convexRunId)
-  const workflowSecret = triageWorkflowSecret()
 
   if (harness !== "codex") {
     const claim = await triageConvexClient().mutation(api.runs.claim, {
       runId,
-      workflowSecret,
+      workflowToken,
     })
     return resolveClaim(claim, convexRunId)
   }
@@ -48,9 +47,9 @@ export async function reserveExecutionCredential(
 
   const credential = await credentialPool.acquire(runId)
   if (!credential) {
-    const run = await triageConvexClient().query(api.runs.get, {
+    const run = await triageConvexClient().query(api.runs.getWorkflowStatus, {
       runId,
-      workflowSecret,
+      workflowToken,
     })
     if (!run || (run.status !== "queued" && run.status !== "running")) {
       throw new FatalError(
@@ -64,7 +63,7 @@ export async function reserveExecutionCredential(
   try {
     claim = await triageConvexClient().mutation(api.runs.claim, {
       runId,
-      workflowSecret,
+      workflowToken,
     })
   } catch (error) {
     await credentialPool.release(runId, credential).catch(() => {})

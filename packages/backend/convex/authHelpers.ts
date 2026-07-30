@@ -1,6 +1,8 @@
-import { env, type QueryCtx } from "./_generated/server"
+import type { Id } from "./_generated/dataModel"
+import type { QueryCtx } from "./_generated/server"
 
 type AuthContext = Pick<QueryCtx, "auth">
+type RunAuthContext = Pick<QueryCtx, "db">
 
 export async function requireAuthenticatedUser(ctx: AuthContext) {
   const identity = await ctx.auth.getUserIdentity()
@@ -10,21 +12,37 @@ export async function requireAuthenticatedUser(ctx: AuthContext) {
   return identity
 }
 
-export async function requireAuthenticatedUserOrWorkflow(
-  ctx: AuthContext,
-  workflowSecret?: string
-) {
-  const identity = await ctx.auth.getUserIdentity()
-  if (identity) return identity
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value)
+  )
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("")
+}
 
-  const expectedSecret =
-    env.TRIAGE_WORKFLOW_SECRET ?? env.CODEX_CREDENTIAL_POOL_SECRET
-  if (!expectedSecret) {
-    throw new Error("TRIAGE_WORKFLOW_SECRET is not configured in Convex")
+function constantTimeEqual(left: string, right: string): boolean {
+  if (left.length !== right.length) return false
+  let difference = 0
+  for (let index = 0; index < left.length; index += 1) {
+    difference |= left.charCodeAt(index) ^ right.charCodeAt(index)
   }
-  if (!workflowSecret || workflowSecret !== expectedSecret) {
+  return difference === 0
+}
+
+export async function requireRunCapability(
+  ctx: RunAuthContext,
+  runId: Id<"triageRuns">,
+  workflowToken: string
+) {
+  const run = await ctx.db.get(runId)
+  if (
+    !run?.workflowCapabilityHash ||
+    !constantTimeEqual(await sha256(workflowToken), run.workflowCapabilityHash)
+  ) {
     throw new Error("Not authenticated")
   }
 
-  return null
+  return run
 }

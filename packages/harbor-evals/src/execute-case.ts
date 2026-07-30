@@ -3,13 +3,11 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { api } from "@workspace/backend/convex/_generated/api"
-import type { Id } from "@workspace/backend/convex/_generated/dataModel"
 import {
   buildTriagePrompt,
-  createConvexClient,
   EXECUTION_HARNESS_PROVIDERS,
   fetchIssue,
+  fetchTriageRunRecord,
   fetchWorkflowRunResult,
   resolveAppUrl,
   resolveExecutionHarnessIdentity,
@@ -69,23 +67,13 @@ const envFile = join(packageDir, "../triage-agent/.env.local")
 if (existsSync(envFile)) process.loadEnvFile(envFile)
 
 const appUrl = resolveAppUrl()
-const convexUrl = process.env.CONVEX_URL ?? "http://127.0.0.1:3210"
-const workflowSecret =
-  process.env.TRIAGE_WORKFLOW_SECRET ?? process.env.CODEX_CREDENTIAL_POOL_SECRET
-if (!workflowSecret) {
-  throw new Error(
-    "TRIAGE_WORKFLOW_SECRET is required to read protected triage results"
-  )
+const harborApiKey = process.env.TRIAGE_HARBOR_API_KEY
+if (!harborApiKey) {
+  throw new Error("TRIAGE_HARBOR_API_KEY is required to run Harbor triage")
 }
 const executionHarness = resolveExecutionHarnessIdentity(
   harness as ExecutionHarnessProvider
 )
-const harborToken = process.env.TRIAGE_HARBOR_ENVIRONMENT_TOKEN
-if (sandbox.value && !harborToken) {
-  throw new Error(
-    "TRIAGE_HARBOR_ENVIRONMENT_TOKEN is required with --sandbox-name"
-  )
-}
 
 const issue = await fetchIssue(jiraKey)
 const prompt = buildTriagePrompt(issue)
@@ -99,15 +87,14 @@ try {
     jiraKey,
     harness: harness as ExecutionHarnessProvider,
     sandboxName: sandbox.value,
-    bearerToken: harborToken,
+    apiKey: harborApiKey,
   })
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(1)
 }
 
-const runId = started.convexRunId as Id<"triageRuns">
-const client = createConvexClient(convexUrl)
+const runId = started.convexRunId
 console.log(
   `run ${runId}, workflow ${started.workflowRunId} — ${triageRunUrl(appUrl, runId)}`
 )
@@ -157,6 +144,7 @@ try {
   const stream = await tailWorkflowRun({
     appUrl,
     workflowRunId: started.workflowRunId,
+    apiKey: harborApiKey,
   })
   const logged = stream.pipeThrough(
     new TransformStream<TriageUIMessageChunk, TriageUIMessageChunk>({
@@ -179,21 +167,27 @@ const minutes = ((Date.now() - startedAt) / 60_000).toFixed(1)
 console.log(`\n\nStream ended after ${minutes} min. Waiting on Convex…`)
 
 const deadline = Date.now() + POLL_TIMEOUT_MS
-let run = await client.query(api.runs.get, { runId, workflowSecret })
+let record = await fetchTriageRunRecord({
+  appUrl,
+  convexRunId: runId,
+  apiKey: harborApiKey,
+})
 while (
-  (run?.status === "queued" || run?.status === "running") &&
+  (record.run.status === "queued" || record.run.status === "running") &&
   Date.now() < deadline
 ) {
   await delay(POLL_INTERVAL_MS)
-  run = await client.query(api.runs.get, { runId, workflowSecret })
+  record = await fetchTriageRunRecord({
+    appUrl,
+    convexRunId: runId,
+    apiKey: harborApiKey,
+  })
 }
-const artifacts = await client.query(api.runs.artifactsForRun, {
-  runId,
-  workflowSecret,
-})
+const { run, artifacts } = record
 const workflowResult = await fetchWorkflowRunResult({
   appUrl,
   workflowRunId: started.workflowRunId,
+  apiKey: harborApiKey,
 }).catch((error) => {
   console.error(
     "Reading final workflow metrics failed:",

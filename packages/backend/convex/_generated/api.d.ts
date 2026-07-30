@@ -9,7 +9,10 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as authHelpers from "../authHelpers.js";
 import type * as codexCredentials from "../codexCredentials.js";
+import type * as harbor from "../harbor.js";
+import type * as http from "../http.js";
 import type * as jira from "../jira.js";
 import type * as runs from "../runs.js";
 import type * as seed from "../seed.js";
@@ -23,7 +26,10 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  authHelpers: typeof authHelpers;
   codexCredentials: typeof codexCredentials;
+  harbor: typeof harbor;
+  http: typeof http;
   jira: typeof jira;
   runs: typeof runs;
   seed: typeof seed;
@@ -57,5 +63,5 @@ export declare const internal: FilterApi<
 >;
 
 export declare const components: {
-  betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+  betterAuth: import("../betterAuth/_generated/component.js").ComponentApi<"betterAuth">;
 };

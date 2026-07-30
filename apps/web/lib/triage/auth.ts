@@ -1,16 +1,7 @@
-import { timingSafeEqual } from "node:crypto"
 import { redirect } from "next/navigation"
 
 import { isAuthenticated } from "@/lib/auth-server"
-
-export function matchesSecret(candidate: string, expected: string) {
-  const candidateBytes = Buffer.from(candidate)
-  const expectedBytes = Buffer.from(expected)
-  return (
-    candidateBytes.length === expectedBytes.length &&
-    timingSafeEqual(candidateBytes, expectedBytes)
-  )
-}
+import { authorizeHarborApiKey } from "@/lib/triage/harbor"
 
 export async function requireTriagePageAuthentication() {
   if (!(await isAuthenticated())) {
@@ -18,26 +9,22 @@ export async function requireTriagePageAuthentication() {
   }
 }
 
-export async function authorizeTriageRequest(request: Request) {
+export type TriagePrincipal =
+  | { kind: "user" }
+  | { kind: "harbor"; apiKey: string }
+
+export async function authorizeTriageRequest(
+  request: Request,
+  permission: "start" | "read"
+): Promise<TriagePrincipal | null> {
   if (await isAuthenticated()) {
-    return { workflowSecret: undefined }
+    return { kind: "user" }
   }
 
-  const expected =
-    process.env.TRIAGE_WORKFLOW_SECRET ??
-    process.env.CODEX_CREDENTIAL_POOL_SECRET
-  const authorization = request.headers.get("authorization")
-  const workflowSecret = authorization?.startsWith("Bearer ")
-    ? authorization.slice("Bearer ".length)
-    : undefined
-
-  if (
-    !expected ||
-    !workflowSecret ||
-    !matchesSecret(workflowSecret, expected)
-  ) {
+  const apiKey = request.headers.get("x-api-key")?.trim()
+  if (!apiKey || !(await authorizeHarborApiKey(apiKey, permission))) {
     return null
   }
 
-  return { workflowSecret }
+  return { kind: "harbor", apiKey }
 }

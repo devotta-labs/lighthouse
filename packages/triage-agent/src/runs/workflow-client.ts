@@ -1,4 +1,5 @@
 import { WorkflowChatTransport } from "@ai-sdk/workflow"
+import type { Doc } from "@workspace/backend/convex/_generated/dataModel"
 import type { InferUIMessageChunk } from "ai"
 
 import type { TriageUIMessage } from "../agent/triage-agent.ts"
@@ -16,6 +17,7 @@ export type StartedWorkflowRun = {
 export type TailWorkflowRunOptions = {
   appUrl: string
   workflowRunId: string
+  apiKey?: string
   startIndex?: number
   abortSignal?: AbortSignal
 }
@@ -53,12 +55,6 @@ export async function requestApp(
     new Headers(init?.headers).forEach((value, key) => {
       headers.set(key, value)
     })
-    const workflowSecret =
-      process.env.TRIAGE_WORKFLOW_SECRET ??
-      process.env.CODEX_CREDENTIAL_POOL_SECRET
-    if (workflowSecret && !headers.has("authorization")) {
-      headers.set("authorization", `Bearer ${workflowSecret}`)
-    }
     return await fetch(input, { ...init, headers })
   } catch (cause) {
     throw new Error(
@@ -86,19 +82,19 @@ export async function startWorkflowRun({
   jiraKey,
   harness,
   sandboxName,
-  bearerToken,
+  apiKey,
 }: {
   appUrl: string
   jiraKey: string
   harness: ExecutionHarnessProvider
   sandboxName?: string
-  bearerToken?: string
+  apiKey?: string
 }): Promise<StartedWorkflowRun> {
   const response = await requestApp(`${appUrl}/api/triage/runs`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(bearerToken ? { authorization: `Bearer ${bearerToken}` } : {}),
+      ...(apiKey ? { "x-api-key": apiKey } : {}),
     },
     body: JSON.stringify({ jiraKey, harness, sandboxName }),
   })
@@ -130,12 +126,17 @@ export async function startWorkflowRun({
 export async function tailWorkflowRun({
   appUrl,
   workflowRunId,
+  apiKey,
   startIndex = 0,
   abortSignal,
 }: TailWorkflowRunOptions): Promise<ReadableStream<TriageUIMessageChunk>> {
   const transport = new WorkflowChatTransport<TriageUIMessage>({
     api: `${appUrl}/api/triage/runs`,
-    fetch: requestApp,
+    fetch: (input, init) => {
+      const headers = new Headers(init?.headers)
+      if (apiKey) headers.set("x-api-key", apiKey)
+      return requestApp(input, { ...init, headers })
+    },
   })
 
   const stream = await transport.reconnectToStream({
@@ -154,12 +155,15 @@ export async function tailWorkflowRun({
 export async function fetchWorkflowRunResult({
   appUrl,
   workflowRunId,
+  apiKey,
 }: {
   appUrl: string
   workflowRunId: string
+  apiKey?: string
 }): Promise<WorkflowRunResult> {
   const response = await requestApp(
-    `${appUrl}/api/triage/runs/${workflowRunId}/result`
+    `${appUrl}/api/triage/runs/${workflowRunId}/result`,
+    { headers: apiKey ? { "x-api-key": apiKey } : undefined }
   )
   if (!response.ok) {
     throw new Error(
@@ -167,4 +171,30 @@ export async function fetchWorkflowRunResult({
     )
   }
   return (await response.json()) as WorkflowRunResult
+}
+
+export type TriageRunRecord = {
+  run: Omit<Doc<"triageRuns">, "workflowCapabilityHash">
+  artifacts: Array<Doc<"artifacts"> & { url: string | null }>
+}
+
+export async function fetchTriageRunRecord({
+  appUrl,
+  convexRunId,
+  apiKey,
+}: {
+  appUrl: string
+  convexRunId: string
+  apiKey?: string
+}): Promise<TriageRunRecord> {
+  const response = await requestApp(
+    `${appUrl}/api/triage/runs/${convexRunId}`,
+    { headers: apiKey ? { "x-api-key": apiKey } : undefined }
+  )
+  if (!response.ok) {
+    throw new Error(
+      `Reading triage run ${convexRunId} failed (${response.status}): ${await responseError(response)}`
+    )
+  }
+  return (await response.json()) as TriageRunRecord
 }

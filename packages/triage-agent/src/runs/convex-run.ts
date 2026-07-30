@@ -28,17 +28,16 @@ export async function createRun(
   },
   snapshot: TicketSnapshot,
   harness: ExecutionHarnessProvider,
-  workflowSecret?: string
+  workflowCapabilityHash: string
 ): Promise<{ ticketId: Id<"tickets">; runId: Id<"triageRuns"> }> {
   const ticketId = await client.mutation(api.tickets.importFromJira, {
     ...ticket,
-    workflowSecret,
   })
   const runId = await client.mutation(api.runs.start, {
     ticketId,
     harness,
     ticketSnapshot: snapshot,
-    workflowSecret,
+    workflowCapabilityHash,
   })
   return { ticketId, runId }
 }
@@ -46,19 +45,20 @@ export async function createRun(
 export function createConvexRunSink(
   client: ConvexHttpClient,
   runId: Id<"triageRuns">,
-  workflowSecret?: string
+  workflowToken: string
 ): TriageRunSink {
   return {
     reportResult: async (result) => {
       await client.mutation(api.runs.reportResult, {
         runId,
         result,
-        workflowSecret,
+        workflowToken,
       })
     },
     uploadArtifact: async ({ displayName, fileName, fileType, data }) => {
       const uploadUrl = await client.mutation(api.runs.generateUploadUrl, {
-        workflowSecret,
+        runId,
+        workflowToken,
       })
       const response = await fetch(uploadUrl, {
         method: "POST",
@@ -77,7 +77,7 @@ export function createConvexRunSink(
         fileName,
         fileType,
         storageId,
-        workflowSecret,
+        workflowToken,
       })
       return artifactId
     },
@@ -85,14 +85,14 @@ export function createConvexRunSink(
       await client.mutation(api.runs.reportFailure, {
         runId,
         error,
-        workflowSecret,
+        workflowToken,
       })
     },
     reportHarnessFeedback: async (feedback) => {
       await client.mutation(api.runs.reportHarnessFeedback, {
         runId,
         ...feedback,
-        workflowSecret,
+        workflowToken,
       })
     },
   }

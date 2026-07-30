@@ -93,6 +93,7 @@ export default defineSchema({
     harness: v.optional(executionHarnessProvider),
     status: runStatus,
     ticketSnapshot,
+    workflowCapabilityHash: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),
     startedAt: v.optional(v.number()),
     finishedAt: v.optional(v.number()),
