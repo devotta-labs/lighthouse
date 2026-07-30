@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21855"
+description = "Capture App does not load the org unit tree when a user is assigned > ~1500 organisation units"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21855"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21855"
+components = ["[App] Capture"]
+why_selected = "Gold-standard human triage comment (full per-version table with app versions and revisions) and a heavy data-setup requirement: the agent must seed ~2000 org units and assign them to a user before it can even test."
+ground_truth_author = "Lina Zubyte"
+ground_truth_date = "2026-07-20"
+ground_truth_quote = "Reproduced on dev and all stable versions: 2.41.9 / capture 106.5.0 ✅ (at 2,000 OUs); 2.42.5.1 / 106.5.2 ✅; 2.43.2-SNAPSHOT / 106.6.3 ✅ (tipping point ≈ 1,500); 2.44-SNAPSHOT / 106.5.3 ✅. Root cause: the org-unit selector requests each assigned org-unit root individually, exhausting Chrome's connection pool → ERR_INSUFFICIENT_RESOURCES."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

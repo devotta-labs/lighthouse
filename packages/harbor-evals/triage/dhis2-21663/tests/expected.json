@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21663",
+  "summary": "Annualized indicator values are calculated incorrectly for leap years (using 365/366 factor instead of 366/366)",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "Annualized indicators use a 365-day factor even for leap years: with constant input data the indicator returns 52.62 for 2021-2023 and 2025 but 52.48 for 2024, where 52.62 is expected (366/366). Reproduced identically on all four versions.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Analytics returns 52.48 for leap year 2024 vs 52.62 for surrounding non-leap years with identical data."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same 52.48 vs expected 52.62 discrepancy on 2.43.0.1."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same discrepancy on 2.42.5.1."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same discrepancy on 2.41.9."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Analytics API responses per year and version",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "Raw analytics query responses showing the leap-year discrepancy. API-only bug, so no recording is expected."
+    }
+  ]
+}

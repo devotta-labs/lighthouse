@@ -4,12 +4,13 @@
   "type": "module",
   "private": true,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./result-schema": "./src/agent/tools.ts"
   },
   "scripts": {
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
-    "test": "tsx --test \"src/**/*.test.ts\" \"evals/*.test.ts\"",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
     "@ai-sdk/harness-codex": "^1.0.45",
     "@ai-sdk/sandbox-vercel": "^1.0.43",
     "@ai-sdk/workflow": "^1.0.37",
+    "@vercel/sandbox": "^2.8.0",
     "@workspace/backend": "workspace:*",
     "ai": "^7.0.37",
     "convex": "^1.42.3",

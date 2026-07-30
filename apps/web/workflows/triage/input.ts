@@ -10,4 +10,5 @@ export type TriageWorkflowInput = {
   convexRunId: string
   sessionId: string
   attachments: TriageAttachment[]
+  sandboxName?: string
 }

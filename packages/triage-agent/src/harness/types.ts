@@ -3,6 +3,8 @@ import type {
   HarnessAgentSkill,
 } from "@ai-sdk/harness/agent"
 
+import type { WorkflowUsageTransformer } from "./workflow-usage.ts"
+
 export type ExecutionHarnessReasoningEffort = "low" | "medium" | "high"
 
 export interface ExecutionHarnessAdapter<
@@ -12,6 +14,7 @@ export interface ExecutionHarnessAdapter<
   readonly harness: THarness
   readonly sandboxEnvironment: Readonly<Record<string, string>>
   readonly additionalSkills?: ReadonlyArray<HarnessAgentSkill>
+  readonly workflowUsageTransformer?: WorkflowUsageTransformer
 }
 
 export interface ExecutionHarnessDefinition<

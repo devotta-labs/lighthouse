@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21823"
+description = "dataValueSets import registers completeness against the default attribute option combination instead of the supplied one"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21823"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21823"
+components = ["[API] Data Import","[API] Data value set"]
+why_selected = "Mixed backend regression with exact revision-level provenance: the same import is broken on 2.41/2.42 and fixed on 2.43/2.44. It exercises category-option-combination handling rather than the tracker and analytics paths covered by existing cases."
+ground_truth_author = "Lina Zubyte"
+ground_truth_date = "2026-07-16"
+ground_truth_quote = "Adjusted triage: the bug only affects versions below 2.43. Reproduced on 2.41.9 ce64046, 2.41 dev 8131050, 2.42.5.1 9d7f88a and 2.42 dev 253397b: completeness is registered against the default AOC. Fixed on 2.43.0.1 58a531e and 2.44 1338988, where the supplied AOC is used."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

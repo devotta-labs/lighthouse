@@ -1,10 +1,12 @@
 import {
   claudeCodeExecutionHarness,
+  DEFAULT_CLAUDE_CODE_MODEL,
   type ClaudeCodeExecutionHarnessConfig,
   type ClaudeCodeHarness,
 } from "./claude/harness.ts"
 import {
   codexExecutionHarness,
+  DEFAULT_CODEX_MODEL,
   type CodexExecutionHarnessConfig,
   type CodexHarness,
 } from "./codex/harness.ts"
@@ -13,6 +15,7 @@ import {
   type Environment,
   type ExecutionHarnessAdapter,
   type ExecutionHarnessDefinition,
+  type ExecutionHarnessReasoningEffort,
 } from "./types.ts"
 
 export const EXECUTION_HARNESS_PROVIDERS = ["claude-code", "codex"] as const
@@ -36,6 +39,12 @@ export type ExecutionHarnessConfig =
 export type SupportedExecutionHarnessAdapter =
   | ExecutionHarnessAdapter<ClaudeCodeHarness>
   | ExecutionHarnessAdapter<CodexHarness>
+
+export type ExecutionHarnessIdentity = {
+  provider: ExecutionHarnessProvider
+  model: string
+  reasoningEffort: ExecutionHarnessReasoningEffort
+}
 
 const executionHarnesses: {
   [Provider in ExecutionHarnessProvider]: ExecutionHarnessDefinition<
@@ -84,4 +93,20 @@ export function createExecutionHarness<
 ): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
   const definition = executionHarnessFor(provider)
   return definition.createAdapter(definition.resolveConfig(environment))
+}
+
+export function resolveExecutionHarnessIdentity(
+  provider: ExecutionHarnessProvider,
+  environment: Environment = process.env
+): ExecutionHarnessIdentity {
+  const config = resolveExecutionHarnessConfig(provider, environment)
+  return {
+    provider,
+    model:
+      config.model ??
+      (provider === "claude-code"
+        ? DEFAULT_CLAUDE_CODE_MODEL
+        : DEFAULT_CODEX_MODEL),
+    reasoningEffort: config.reasoningEffort,
+  }
 }

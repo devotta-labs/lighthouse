@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21870"
+description = "Tracker import rejects valid IMAGE file resources with E1007 \"invalid image format\" (2.41/2.42)"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21870"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21870"
+components = ["[API] Tracker"]
+why_selected = "Fully documented mixed verdict: fails on 2.41/2.42 but already fixed on 2.43/2.44 — overallVerdict must still be reproduced because supported versions are affected. Also depends on a file attachment from the ticket."
+ground_truth_author = "Lina Zubyte"
+ground_truth_date = "2026-07-22"
+ground_truth_quote = "Recheck was done on: 2.41 dev db41604 E1007 — fails; 2.42 dev 4bcc7c1 E1007 — fails; 2.42.5.1 stable 9d7f88a E1007 — fails; 2.43 dev 8c5821e OK — fixed; 2.43.0.1 stable 58a531e OK — fixed; 2.44 master 0cea25c OK — fixed."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

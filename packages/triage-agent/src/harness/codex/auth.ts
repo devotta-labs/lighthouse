@@ -52,7 +52,8 @@ async function readCodexAuth(
 
 function wrapSession(
   session: HarnessV1NetworkSandboxSession,
-  checkpoint: (authJson: string) => Promise<void>
+  checkpoint: (authJson: string) => Promise<void>,
+  preserveSandbox: boolean
 ): HarnessV1NetworkSandboxSession {
   return new Proxy(session, {
     get(target, property) {
@@ -61,10 +62,14 @@ function wrapSession(
           try {
             await checkpoint(await readCodexAuth(target))
           } catch (error) {
-            await Promise.resolve(target.stop()).catch(() => {})
+            if (!preserveSandbox) {
+              await Promise.resolve(target.stop()).catch(() => {})
+            }
             throw error
           }
-          await Promise.resolve(target.destroy?.() ?? target.stop())
+          if (!preserveSandbox) {
+            await Promise.resolve(target.destroy?.() ?? target.stop())
+          }
         }
       }
 
@@ -76,18 +81,27 @@ function wrapSession(
 
 export function withCodexAuthCheckpoint(
   provider: HarnessV1SandboxProvider,
-  checkpoint: (authJson: string) => Promise<void>
+  checkpoint: (authJson: string) => Promise<void>,
+  { preserveSandbox = false }: { preserveSandbox?: boolean } = {}
 ): HarnessV1SandboxProvider {
   return {
     specificationVersion: provider.specificationVersion,
     providerId: provider.providerId,
     ...(provider.bridgePorts ? { bridgePorts: provider.bridgePorts } : {}),
     createSession: async (options) =>
-      wrapSession(await provider.createSession(options), checkpoint),
+      wrapSession(
+        await provider.createSession(options),
+        checkpoint,
+        preserveSandbox
+      ),
     ...(provider.resumeSession
       ? {
           resumeSession: async (options) =>
-            wrapSession(await provider.resumeSession!(options), checkpoint),
+            wrapSession(
+              await provider.resumeSession!(options),
+              checkpoint,
+              preserveSandbox
+            ),
         }
       : {}),
   }

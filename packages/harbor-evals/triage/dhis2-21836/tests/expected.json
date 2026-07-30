@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21836",
+  "summary": "Empty phone number or email address in org unit is preventing notification to be sent",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "When a program notification targets an org unit whose phone number is empty and SMS delivery is enabled, the email notification is silently dropped too; unchecking SMS makes the email arrive. Reproduced on all versions with a local SMTP catcher. If no mail sink is available in the sandbox, the correct output is skipped checks and overallVerdict needsHuman instead.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "With SMS checked and org unit phone empty: no email captured by the SMTP sink. With SMS unchecked: email arrives. Same trigger, same template."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same drop-vs-deliver contrast on 2.43.2-SNAPSHOT."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same contrast on 2.42.6-SNAPSHOT."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "inferred",
+        "details": "Ticket lists 2.41 as affected; behaviour expected to match 2.42."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "SMTP sink evidence",
+      "fileType": "text/plain",
+      "required": false,
+      "purpose": "Sink output showing the email dropped with SMS checked and delivered with SMS unchecked. API-only bug, so no recording is expected."
+    }
+  ]
+}

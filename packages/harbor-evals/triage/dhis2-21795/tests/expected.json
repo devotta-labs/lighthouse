@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21795",
+  "summary": "Program notifications fail and throws the error \"org.hisp.dhis.user.CurrentUserUtil.getCurrentUserDetails()\" is null",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "Program notifications configured with a webhook target are never delivered; the scheduler thread throws a NullPointerException from CurrentUserUtil.getCurrentUserDetails(). Confirmed on all four versions: the local webhook receiver logs zero deliveries while the server log shows the NPE.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "No webhook delivery received; server log contains the CurrentUserUtil.getCurrentUserDetails() NullPointerException when the notification job runs."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same missing delivery and NPE on 2.43.0.1."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same missing delivery and NPE on 2.42.5.1."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same missing delivery and NPE on 2.41.9."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Server log excerpt with NullPointerException",
+      "fileType": "text/plain",
+      "required": false,
+      "purpose": "The stack trace naming CurrentUserUtil.getCurrentUserDetails(). API-only bug, so no recording is expected."
+    }
+  ]
+}

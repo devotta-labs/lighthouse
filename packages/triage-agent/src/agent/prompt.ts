@@ -13,6 +13,8 @@ Test the development build plus the three latest supported major versions:
 | 2.42       | dhis2/core:2.42        | latest patch on the line     |
 | 2.41       | dhis2/core:2.41        | latest patch on the line     |
 
+The stable line tags are rolling aliases, so pulling \`dhis2/core:2.42\`, for example, resolves to the latest released 2.42 patch and hotfix rather than DHIS2 2.42.0.
+
 Run every check unless the ticket makes a version clearly irrelevant. DHIS2
 migrates a database forward but never backward, so the cheap path through the
 matrix is oldest to newest: restore the 2.41 dump once, test 2.41, then swap

@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21884"
+description = "Selected Data elements don't show according to order of selection in Capture app, Metadata management app"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21884"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21884"
+components = ["[App] Capture","[App] Metadata Management App"]
+why_selected = "Mixed matrix with behaviour that differs between affected versions (2.43.1.0-rc breaks both event and tracker ordering; 2.43.0.1 and 2.44 only event ordering) and older versions expected clean — checks with different details per version."
+ground_truth_author = "Hella"
+ground_truth_date = "2026-07-22"
+ground_truth_quote = "Bug is reproducible on version 2.43.1.0-rc (both event and tracker data element creation order changed in Metadata management app and Capture app), it's also reproducible on versions 2.43.0.1 and 2.44 (only event data creation order changed in Capture app)."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

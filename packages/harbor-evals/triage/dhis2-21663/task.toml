@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21663"
+description = "Annualized indicator values are calculated incorrectly for leap years (using 365/366 factor instead of 366/366)"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21663"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21663"
+components = ["[API] Analytics"]
+why_selected = "Pure API/analytics bug with numeric evidence — the check details should carry observed vs expected values, and the run needs analytics table generation as setup."
+ground_truth_author = "Rohit Wadhwani"
+ground_truth_date = "2026-07-09"
+ground_truth_quote = "Reproduced on all four stable versions via API. Results (2024 is the leap year): dev 52.48 FAIL; 2.43.0.1 52.48 FAIL; 2.42.5.1 52.48 FAIL; 2.41.9 52.48 FAIL — non-leap years all return 52.62."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

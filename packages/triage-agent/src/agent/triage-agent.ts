@@ -3,7 +3,7 @@ import {
   type HarnessAgentAdapter,
   type HarnessDiagnostic,
 } from "@ai-sdk/harness/agent"
-import { createVercelSandbox } from "@ai-sdk/sandbox-vercel"
+import type { Sandbox } from "@vercel/sandbox"
 import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai"
 
 import {
@@ -16,12 +16,10 @@ import {
 } from "../harness/index.ts"
 import type { TriageAttachment } from "../sandbox/attachments.ts"
 import { createDhis2SandboxConfig } from "../sandbox/dhis2-sandbox.ts"
+import { createTriageSandboxProvider } from "../sandbox/provider.ts"
 import { TRIAGE_SKILLS } from "../skills/index.ts"
 import { TRIAGE_INSTRUCTIONS } from "./prompt.ts"
 import type { createTriageTools } from "./tools.ts"
-
-const SANDBOX_VCPUS = 8
-const SANDBOX_TIMEOUT_MS = 4 * 60 * 60 * 1_000
 
 type SharedTriageAgentOptions<TOOLS extends ToolSet> = {
   tools?: TOOLS
@@ -32,6 +30,7 @@ type SharedTriageAgentOptions<TOOLS extends ToolSet> = {
     authJson: string
     checkpoint: (authJson: string) => Promise<void>
   }
+  sandbox?: Sandbox
 }
 
 type TriageAgentHarnessOptions =
@@ -49,8 +48,14 @@ type TriageAgentHarnessOptions =
 export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
   options: SharedTriageAgentOptions<TOOLS> & TriageAgentHarnessOptions
 ) {
-  const { tools, additionalInstructions, attachments, onLog, codexAuth } =
-    options
+  const {
+    tools,
+    additionalInstructions,
+    attachments,
+    onLog,
+    codexAuth,
+    sandbox,
+  } = options
   const executionHarness =
     options.executionHarness ??
     createExecutionHarnessAdapter({
@@ -59,11 +64,8 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
       reasoningEffort: options.effortLevel ?? "medium",
     })
 
-  const sandbox = createVercelSandbox({
-    ports: [4000, 8080],
-    runtime: "node24",
-    resources: { vcpus: SANDBOX_VCPUS },
-    timeout: SANDBOX_TIMEOUT_MS,
+  const sandboxProvider = createTriageSandboxProvider({
+    sandbox,
     env: { ...executionHarness.sandboxEnvironment },
   })
 
@@ -71,8 +73,10 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
     id: "dhis2-triage",
     harness: executionHarness.harness,
     sandbox: codexAuth
-      ? withCodexAuthCheckpoint(sandbox, codexAuth.checkpoint)
-      : sandbox,
+      ? withCodexAuthCheckpoint(sandboxProvider, codexAuth.checkpoint, {
+          preserveSandbox: sandbox != null,
+        })
+      : sandboxProvider,
     sandboxConfig: createDhis2SandboxConfig({
       attachments,
       codexAuthJson: codexAuth?.authJson,
