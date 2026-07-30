@@ -16,5 +16,8 @@ export async function onboardingCompleted(): Promise<boolean | null> {
     {},
     { token, url: convexUrl }
   )
-  return status?.completed ?? false
+  if (status === null) {
+    return null
+  }
+  return status.completed
 }

@@ -9,6 +9,7 @@ import { api } from "@workspace/backend/convex/_generated/api"
 import { AnimatePresence, motion } from "motion/react"
 
 import { authClient } from "@/lib/auth-client"
+import { FieldError } from "@workspace/ui/components/field"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { AppearanceStep } from "./appearance-step"
@@ -46,6 +47,7 @@ export function OnboardingFlow() {
   const [direction, setDirection] = useState(1)
   const [name, setName] = useState<string>()
   const [savingName, setSavingName] = useState(false)
+  const [error, setError] = useState<string>()
 
   const complete = useMutation({
     mutationFn: useConvexMutation(api.onboarding.complete),
@@ -59,6 +61,7 @@ export function OnboardingFlow() {
   const displayName = name ?? session.user.name ?? ""
 
   function goTo(nextIndex: number) {
+    setError(undefined)
     setDirection(nextIndex > stepIndex ? 1 : -1)
     setStepIndex(Math.min(Math.max(nextIndex, 0), steps.length - 1))
   }
@@ -68,7 +71,16 @@ export function OnboardingFlow() {
     if (value !== session?.user.name) {
       setSavingName(true)
       try {
-        await authClient.updateUser({ name: value })
+        const result = await authClient.updateUser({ name: value })
+        if (result.error) {
+          setError("We couldn’t save your name. Please try again.")
+          return
+        }
+      } catch {
+        setError(
+          "We couldn’t save your name. Check your connection and try again."
+        )
+        return
       } finally {
         setSavingName(false)
       }
@@ -77,9 +89,11 @@ export function OnboardingFlow() {
   }
 
   async function handleFinish() {
+    setError(undefined)
     try {
       await complete.mutateAsync({})
     } catch {
+      setError("We couldn’t finish setting up your board. Please try again.")
       return
     }
     router.replace("/triage")
@@ -154,6 +168,11 @@ export function OnboardingFlow() {
               )}
             </motion.div>
           </AnimatePresence>
+          {error && (
+            <FieldError className="mt-6 justify-center text-center">
+              {error}
+            </FieldError>
+          )}
         </div>
       </div>
     </main>
