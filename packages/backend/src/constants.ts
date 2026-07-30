@@ -16,3 +16,9 @@ export const ALLOWED_ARTIFACT_TYPES = [
 ] as const
 
 export type AllowedArtifactType = (typeof ALLOWED_ARTIFACT_TYPES)[number]
+
+export const DEMO_USER = {
+  name: "Factory Operator",
+  email: "operator@software-factory.local",
+  password: "factory-demo",
+} as const

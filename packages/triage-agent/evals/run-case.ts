@@ -176,6 +176,8 @@ if (existsSync(envFile)) process.loadEnvFile(envFile)
 
 const appUrl = resolveAppUrl()
 const convexUrl = process.env.CONVEX_URL ?? "http://127.0.0.1:3210"
+const workflowSecret =
+  process.env.TRIAGE_WORKFLOW_SECRET ?? process.env.CODEX_CREDENTIAL_POOL_SECRET
 
 const issue = await fetchIssue(jiraKey)
 const prompt = buildTriagePrompt(issue)
@@ -267,12 +269,15 @@ const minutes = ((Date.now() - startedAt) / 60_000).toFixed(1)
 console.log(`\n\nStream ended after ${minutes} min. Waiting on Convex…`)
 
 const deadline = Date.now() + POLL_TIMEOUT_MS
-let run = await client.query(api.runs.get, { runId })
+let run = await client.query(api.runs.get, { runId, workflowSecret })
 while (run?.status === "running" && Date.now() < deadline) {
   await delay(POLL_INTERVAL_MS)
-  run = await client.query(api.runs.get, { runId })
+  run = await client.query(api.runs.get, { runId, workflowSecret })
 }
-const artifacts = await client.query(api.runs.artifactsForRun, { runId })
+const artifacts = await client.query(api.runs.artifactsForRun, {
+  runId,
+  workflowSecret,
+})
 
 console.log(`run status: ${run?.status}`)
 console.log("result:", JSON.stringify(run?.result, null, 2))

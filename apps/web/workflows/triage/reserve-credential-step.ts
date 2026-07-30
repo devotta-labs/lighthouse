@@ -7,6 +7,7 @@ import {
   triageCodexCredentialPool,
   triageConvexClient,
   triageRunId,
+  triageWorkflowSecret,
 } from "@/lib/triage/convex"
 
 function resolveClaim(
@@ -28,9 +29,13 @@ export async function reserveExecutionCredential(
   "use step"
 
   const runId = triageRunId(convexRunId)
+  const workflowSecret = triageWorkflowSecret()
 
   if (harness !== "codex") {
-    const claim = await triageConvexClient().mutation(api.runs.claim, { runId })
+    const claim = await triageConvexClient().mutation(api.runs.claim, {
+      runId,
+      workflowSecret,
+    })
     return resolveClaim(claim, convexRunId)
   }
 
@@ -43,7 +48,10 @@ export async function reserveExecutionCredential(
 
   const credential = await credentialPool.acquire(runId)
   if (!credential) {
-    const run = await triageConvexClient().query(api.runs.get, { runId })
+    const run = await triageConvexClient().query(api.runs.get, {
+      runId,
+      workflowSecret,
+    })
     if (!run || (run.status !== "queued" && run.status !== "running")) {
       throw new FatalError(
         `Triage run ${convexRunId} is no longer queued and cannot start.`
@@ -54,7 +62,10 @@ export async function reserveExecutionCredential(
 
   let claim: FunctionReturnType<typeof api.runs.claim>
   try {
-    claim = await triageConvexClient().mutation(api.runs.claim, { runId })
+    claim = await triageConvexClient().mutation(api.runs.claim, {
+      runId,
+      workflowSecret,
+    })
   } catch (error) {
     await credentialPool.release(runId, credential).catch(() => {})
     throw error

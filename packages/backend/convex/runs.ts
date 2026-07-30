@@ -7,6 +7,10 @@ import {
   runResult,
   ticketSnapshot,
 } from "./schema"
+import {
+  requireAuthenticatedUser,
+  requireAuthenticatedUserOrWorkflow,
+} from "./authHelpers"
 
 const MAX_CONCURRENT_RUNS = {
   "claude-code": 1,
@@ -20,15 +24,24 @@ const ticketStatusForVerdict = {
 } as const
 
 export const get = query({
-  args: { runId: v.id("triageRuns") },
+  args: {
+    runId: v.id("triageRuns"),
+    workflowSecret: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
     return await ctx.db.get(args.runId)
   },
 })
 
 export const watch = query({
-  args: { runId: v.id("triageRuns") },
+  args: {
+    runId: v.id("triageRuns"),
+    workflowSecret: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const run = await ctx.db.get(args.runId)
     if (!run) return null
     const ticket = await ctx.db.get(run.ticketId)
@@ -48,8 +61,13 @@ export const watch = query({
 })
 
 export const artifactsForRun = query({
-  args: { runId: v.id("triageRuns") },
+  args: {
+    runId: v.id("triageRuns"),
+    workflowSecret: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const artifacts = await ctx.db
       .query("artifacts")
       .withIndex("by_runId", (q) => q.eq("runId", args.runId))
@@ -68,8 +86,11 @@ export const start = mutation({
     ticketId: v.id("tickets"),
     harness: executionHarnessProvider,
     ticketSnapshot,
+    workflowSecret: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const runId = await ctx.db.insert("triageRuns", {
       ticketId: args.ticketId,
       harness: args.harness,
@@ -95,8 +116,11 @@ export const attachWorkflow = mutation({
   args: {
     runId: v.id("triageRuns"),
     workflowRunId: v.string(),
+    workflowSecret: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
     await ctx.db.patch(args.runId, { workflowRunId: args.workflowRunId })
@@ -106,6 +130,8 @@ export const attachWorkflow = mutation({
 export const cancelQueued = mutation({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
     const run = await ctx.db.get(args.runId)
     if (!run || run.status !== "queued") return null
 
@@ -131,8 +157,13 @@ export const cancelQueued = mutation({
 })
 
 export const claim = mutation({
-  args: { runId: v.id("triageRuns") },
+  args: {
+    runId: v.id("triageRuns"),
+    workflowSecret: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
     if (run.status === "running") return "claimed"
@@ -168,8 +199,11 @@ export const reportResult = mutation({
   args: {
     runId: v.id("triageRuns"),
     result: runResult,
+    workflowSecret: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
     if (run.status === "succeeded") return
@@ -195,8 +229,11 @@ export const reportFailure = mutation({
   args: {
     runId: v.id("triageRuns"),
     error: v.string(),
+    workflowSecret: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const run = await ctx.db.get(args.runId)
     if (!run || (run.status !== "queued" && run.status !== "running")) {
       return
@@ -222,8 +259,11 @@ export const reportHarnessFeedback = mutation({
     category: harnessFeedbackCategory,
     summary: v.string(),
     detail: v.string(),
+    workflowSecret: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
     return await ctx.db.insert("harnessFeedback", {
@@ -237,8 +277,9 @@ export const reportHarnessFeedback = mutation({
 })
 
 export const generateUploadUrl = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { workflowSecret: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
     return await ctx.storage.generateUploadUrl()
   },
 })
@@ -250,10 +291,19 @@ export const addArtifact = mutation({
     fileName: v.string(),
     fileType: v.string(),
     storageId: v.id("_storage"),
+    workflowSecret: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUserOrWorkflow(ctx, args.workflowSecret)
+
     const run = await ctx.db.get(args.runId)
     if (!run) throw new Error("Run not found")
-    return await ctx.db.insert("artifacts", args)
+    return await ctx.db.insert("artifacts", {
+      runId: args.runId,
+      displayName: args.displayName,
+      fileName: args.fileName,
+      fileType: args.fileType,
+      storageId: args.storageId,
+    })
   },
 })

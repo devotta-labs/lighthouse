@@ -1,6 +1,26 @@
-import { internalMutation } from "./_generated/server"
+import { DEMO_USER } from "../src/constants"
+import { internal } from "./_generated/api"
+import { internalAction, internalMutation } from "./_generated/server"
+import { createSeedAuth } from "./auth"
 
-export const run = internalMutation({
+export const run = internalAction({
+  args: {},
+  handler: async (ctx) => {
+    const response = await createSeedAuth(ctx).api.signUpEmail({
+      body: DEMO_USER,
+      asResponse: true,
+    })
+    if (!response.ok && response.status !== 422) {
+      throw new Error(
+        `Could not seed the demo user: ${response.status} ${await response.text()}`
+      )
+    }
+
+    await ctx.runMutation(internal.seed.tickets)
+  },
+})
+
+export const tickets = internalMutation({
   args: {},
   handler: async (ctx) => {
     const existing = await ctx.db.query("tickets").first()

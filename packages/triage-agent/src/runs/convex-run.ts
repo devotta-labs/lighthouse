@@ -12,8 +12,10 @@ export type TicketSnapshot = {
   affectedVersions: string[]
 }
 
-export function createConvexClient(url: string) {
-  return new ConvexHttpClient(url)
+export function createConvexClient(url: string, authToken?: string) {
+  const client = new ConvexHttpClient(url)
+  if (authToken) client.setAuth(authToken)
+  return client
 }
 
 export async function createRun(
@@ -25,27 +27,39 @@ export async function createRun(
     issueType?: string
   },
   snapshot: TicketSnapshot,
-  harness: ExecutionHarnessProvider
+  harness: ExecutionHarnessProvider,
+  workflowSecret?: string
 ): Promise<{ ticketId: Id<"tickets">; runId: Id<"triageRuns"> }> {
-  const ticketId = await client.mutation(api.tickets.importFromJira, ticket)
+  const ticketId = await client.mutation(api.tickets.importFromJira, {
+    ...ticket,
+    workflowSecret,
+  })
   const runId = await client.mutation(api.runs.start, {
     ticketId,
     harness,
     ticketSnapshot: snapshot,
+    workflowSecret,
   })
   return { ticketId, runId }
 }
 
 export function createConvexRunSink(
   client: ConvexHttpClient,
-  runId: Id<"triageRuns">
+  runId: Id<"triageRuns">,
+  workflowSecret?: string
 ): TriageRunSink {
   return {
     reportResult: async (result) => {
-      await client.mutation(api.runs.reportResult, { runId, result })
+      await client.mutation(api.runs.reportResult, {
+        runId,
+        result,
+        workflowSecret,
+      })
     },
     uploadArtifact: async ({ displayName, fileName, fileType, data }) => {
-      const uploadUrl = await client.mutation(api.runs.generateUploadUrl, {})
+      const uploadUrl = await client.mutation(api.runs.generateUploadUrl, {
+        workflowSecret,
+      })
       const response = await fetch(uploadUrl, {
         method: "POST",
         headers: { "Content-Type": fileType },
@@ -63,16 +77,22 @@ export function createConvexRunSink(
         fileName,
         fileType,
         storageId,
+        workflowSecret,
       })
       return artifactId
     },
     reportFailure: async (error) => {
-      await client.mutation(api.runs.reportFailure, { runId, error })
+      await client.mutation(api.runs.reportFailure, {
+        runId,
+        error,
+        workflowSecret,
+      })
     },
     reportHarnessFeedback: async (feedback) => {
       await client.mutation(api.runs.reportHarnessFeedback, {
         runId,
         ...feedback,
+        workflowSecret,
       })
     },
   }

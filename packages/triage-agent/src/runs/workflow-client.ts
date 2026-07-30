@@ -32,7 +32,15 @@ async function requestApp(
   ...args: Parameters<typeof fetch>
 ): Promise<Response> {
   try {
-    return await fetch(...args)
+    const [input, init] = args
+    const headers = new Headers(init?.headers)
+    const workflowSecret =
+      process.env.TRIAGE_WORKFLOW_SECRET ??
+      process.env.CODEX_CREDENTIAL_POOL_SECRET
+    if (workflowSecret) {
+      headers.set("authorization", `Bearer ${workflowSecret}`)
+    }
+    return await fetch(input, { ...init, headers })
   } catch (cause) {
     throw new Error(
       `Could not reach the triage app at ${String(args[0])}. Start it with \`pnpm dev\` or point TRIAGE_APP_URL at a running deployment. (${String(cause)})`

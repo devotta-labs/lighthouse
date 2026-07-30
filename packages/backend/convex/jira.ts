@@ -1,6 +1,7 @@
 import { v } from "convex/values"
 
 import { action } from "./_generated/server"
+import { requireAuthenticatedUser } from "./authHelpers"
 
 const JIRA_BASE_URL = "https://dhis2.atlassian.net"
 const JIRA_PROJECT = "DHIS2"
@@ -39,7 +40,9 @@ const quoteList = (values: string[]) =>
 
 export const filterOptions = action({
   args: {},
-  handler: async () => {
+  handler: async (ctx) => {
+    await requireAuthenticatedUser(ctx)
+
     const [statusesResponse, componentsResponse] = await Promise.all([
       fetch(`${JIRA_BASE_URL}/rest/api/3/project/${JIRA_PROJECT}/statuses`, {
         headers: JIRA_HEADERS,
@@ -101,7 +104,9 @@ type JiraIssueResponse = {
 
 export const issueDetails = action({
   args: { jiraKey: v.string() },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
     const url = new URL(
       `${JIRA_BASE_URL}/rest/api/3/issue/${encodeURIComponent(clean(args.jiraKey))}`
     )
@@ -153,7 +158,9 @@ export const searchIssues = action({
     components: v.optional(v.array(v.string())),
     nextPageToken: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
     const search = args.searchText?.trim()
     const keyMatch = search?.match(/^(?:([a-z][a-z0-9]*)-)?(\d+)$/i)
     const filterClauses = [

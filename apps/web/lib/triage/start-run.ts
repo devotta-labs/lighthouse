@@ -13,7 +13,8 @@ import {
 import { api } from "@workspace/backend/convex/_generated/api"
 import { start } from "workflow/api"
 
-import { triageConvexClient } from "@/lib/triage/convex"
+import { getToken } from "@/lib/auth-server"
+import { authenticatedTriageConvexClient } from "@/lib/triage/convex"
 import { triageWorkflow } from "@/workflows/triage/workflow"
 
 const JIRA_KEY_PATTERN = /^DHIS2-\d+$/
@@ -28,7 +29,8 @@ export type StartTriageRunResult =
 
 export async function startTriageRun(
   jiraKey: string,
-  harness: ExecutionHarnessProvider
+  harness: ExecutionHarnessProvider,
+  workflowSecret?: string
 ): Promise<StartTriageRunResult> {
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { ok: false, error: `Invalid ticket key: ${jiraKey}` }
@@ -49,13 +51,19 @@ export async function startTriageRun(
   }
 
   try {
+    const authToken = await getToken()
+    if (!authToken && !workflowSecret) {
+      return { ok: false, error: "Not authenticated" }
+    }
+
     const issue = await fetchIssue(jiraKey)
-    const client = triageConvexClient()
+    const client = authenticatedTriageConvexClient(authToken ?? "")
     const { runId } = await createRun(
       client,
       ticketFields(issue),
       ticketSnapshot(issue),
-      harness
+      harness,
+      workflowSecret
     )
 
     try {
@@ -72,6 +80,7 @@ export async function startTriageRun(
       await client.mutation(api.runs.attachWorkflow, {
         runId,
         workflowRunId: run.runId,
+        workflowSecret,
       })
 
       return {
@@ -81,7 +90,7 @@ export async function startTriageRun(
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await createConvexRunSink(client, runId)
+      await createConvexRunSink(client, runId, workflowSecret)
         .reportFailure(`Workflow launch failed: ${message}`)
         .catch((reportError) => {
           console.error(
