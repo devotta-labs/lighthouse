@@ -27,6 +27,8 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly BETTER_AUTH_SECRET: string;
   readonly CODEX_CREDENTIAL_POOL_SECRET: string | undefined;
+  readonly SEED_USER_EMAIL: string | undefined;
+  readonly SEED_USER_PASSWORD: string | undefined;
   readonly SITE_URL: string;
 };
 

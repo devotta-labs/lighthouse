@@ -8,6 +8,8 @@ const app = defineApp({
     SITE_URL: v.string(),
     BETTER_AUTH_SECRET: v.string(),
     CODEX_CREDENTIAL_POOL_SECRET: v.optional(v.string()),
+    SEED_USER_EMAIL: v.optional(v.string()),
+    SEED_USER_PASSWORD: v.optional(v.string()),
   },
 })
 
