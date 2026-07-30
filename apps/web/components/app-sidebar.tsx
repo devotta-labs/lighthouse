@@ -9,6 +9,7 @@ import { authClient } from "@/lib/auth-client"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -97,16 +98,18 @@ export function AppSidebar() {
                 side={isMobile ? "bottom" : "right"}
                 sideOffset={4}
               >
-                <DropdownMenuLabel>
-                  <div className="flex flex-col">
-                    <span className="truncate font-medium text-foreground">
-                      {session?.user.name ?? "Factory Operator"}
-                    </span>
-                    <span className="truncate text-[10px]">
-                      {session?.user.email}
-                    </span>
-                  </div>
-                </DropdownMenuLabel>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    <div className="flex flex-col">
+                      <span className="truncate font-medium text-foreground">
+                        {session?.user.name ?? "Factory Operator"}
+                      </span>
+                      <span className="truncate text-[10px]">
+                        {session?.user.email}
+                      </span>
+                    </div>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={signOut}>
                   <SignOutIcon />
