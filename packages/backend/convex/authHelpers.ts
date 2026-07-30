@@ -1,4 +1,4 @@
-import type { QueryCtx } from "./_generated/server"
+import { env, type QueryCtx } from "./_generated/server"
 
 type AuthContext = Pick<QueryCtx, "auth">
 
@@ -18,8 +18,7 @@ export async function requireAuthenticatedUserOrWorkflow(
   if (identity) return identity
 
   const expectedSecret =
-    process.env.TRIAGE_WORKFLOW_SECRET ??
-    process.env.CODEX_CREDENTIAL_POOL_SECRET
+    env.TRIAGE_WORKFLOW_SECRET ?? env.CODEX_CREDENTIAL_POOL_SECRET
   if (!expectedSecret) {
     throw new Error("TRIAGE_WORKFLOW_SECRET is not configured in Convex")
   }

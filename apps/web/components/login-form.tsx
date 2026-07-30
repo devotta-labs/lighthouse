@@ -31,21 +31,31 @@ export function LoginForm({
     setError(undefined)
     setIsSubmitting(true)
 
-    const result = await authClient.signIn.email({
-      email,
-      password,
-      rememberMe: true,
-      callbackURL: `${window.location.origin}/triage`,
-    })
+    try {
+      const result = await authClient.signIn.email({
+        email,
+        password,
+        rememberMe: true,
+      })
 
-    if (result.error) {
-      setError("The email or password is incorrect.")
+      if (result.error) {
+        setError(
+          result.error.status === 401
+            ? "The email or password is incorrect."
+            : result.error.status === 429
+              ? "Too many sign-in attempts. Please try again later."
+              : "Sign-in is currently unavailable. Please try again."
+        )
+        return
+      }
+
+      router.replace("/triage")
+      router.refresh()
+    } catch {
+      setError("Could not reach the sign-in service. Please try again.")
+    } finally {
       setIsSubmitting(false)
-      return
     }
-
-    router.replace("/triage")
-    router.refresh()
   }
 
   return (

@@ -4,11 +4,12 @@ import { betterAuth, type BetterAuthOptions } from "better-auth/minimal"
 
 import { components } from "./_generated/api"
 import type { DataModel } from "./_generated/dataModel"
+import { env } from "./_generated/server"
 import authConfig from "./auth.config"
 
 function authEnvironment() {
-  const siteUrl = process.env.SITE_URL
-  const secret = process.env.BETTER_AUTH_SECRET
+  const siteUrl = env.SITE_URL
+  const secret = env.BETTER_AUTH_SECRET
 
   if (!siteUrl) {
     throw new Error("SITE_URL is not configured in Convex")

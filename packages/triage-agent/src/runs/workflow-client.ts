@@ -28,12 +28,17 @@ export function triageRunUrl(appUrl: string, convexRunId: string): string {
   return `${appUrl}/triage/runs/${convexRunId}`
 }
 
-async function requestApp(
+export async function requestApp(
   ...args: Parameters<typeof fetch>
 ): Promise<Response> {
   try {
     const [input, init] = args
-    const headers = new Headers(init?.headers)
+    const headers = new Headers(
+      input instanceof Request ? input.headers : undefined
+    )
+    new Headers(init?.headers).forEach((value, key) => {
+      headers.set(key, value)
+    })
     const workflowSecret =
       process.env.TRIAGE_WORKFLOW_SECRET ??
       process.env.CODEX_CREDENTIAL_POOL_SECRET

@@ -29,8 +29,16 @@ export async function failTriageRun({
 }): Promise<void> {
   "use step"
 
-  await triageRunSink(convexRunId).reportFailure(error)
-  await terminateStream(error)
+  let reportError: unknown
+  try {
+    await triageRunSink(convexRunId).reportFailure(error)
+  } catch (cause) {
+    reportError = cause
+  } finally {
+    await terminateStream(error)
+  }
+
+  if (reportError) throw reportError
 }
 
 export async function ensureTriageRunReported({
