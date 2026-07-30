@@ -7,6 +7,7 @@ import {
   runResult,
   ticketSnapshot,
 } from "./schema"
+import { requireAuthenticatedUser, requireRunCapability } from "./authHelpers"
 
 const MAX_CONCURRENT_RUNS = {
   "claude-code": 3,
@@ -22,18 +23,23 @@ const ticketStatusForVerdict = {
 export const get = query({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.runId)
+    await requireAuthenticatedUser(ctx)
+    const run = await ctx.db.get(args.runId)
+    if (!run) return null
+    return { ...run, workflowCapabilityHash: undefined }
   },
 })
 
 export const watch = query({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
     const run = await ctx.db.get(args.runId)
     if (!run) return null
     const ticket = await ctx.db.get(run.ticketId)
     return {
-      run,
+      run: { ...run, workflowCapabilityHash: undefined },
       ticket: ticket
         ? {
             _id: ticket._id,
@@ -50,6 +56,8 @@ export const watch = query({
 export const artifactsForRun = query({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
     const artifacts = await ctx.db
       .query("artifacts")
       .withIndex("by_runId", (q) => q.eq("runId", args.runId))
@@ -68,13 +76,17 @@ export const start = mutation({
     ticketId: v.id("tickets"),
     harness: executionHarnessProvider,
     ticketSnapshot,
+    workflowCapabilityHash: v.string(),
   },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
     const runId = await ctx.db.insert("triageRuns", {
       ticketId: args.ticketId,
       harness: args.harness,
       status: "queued",
       ticketSnapshot: args.ticketSnapshot,
+      workflowCapabilityHash: args.workflowCapabilityHash,
     })
     const ticket = await ctx.db.get(args.ticketId)
     await ctx.db.patch(
@@ -95,10 +107,10 @@ export const attachWorkflow = mutation({
   args: {
     runId: v.id("triageRuns"),
     workflowRunId: v.string(),
+    workflowToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId)
-    if (!run) throw new Error("Run not found")
+    await requireRunCapability(ctx, args.runId, args.workflowToken)
     await ctx.db.patch(args.runId, { workflowRunId: args.workflowRunId })
   },
 })
@@ -106,6 +118,8 @@ export const attachWorkflow = mutation({
 export const cancelQueued = mutation({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
     const run = await ctx.db.get(args.runId)
     if (!run || run.status !== "queued") return null
 
@@ -131,10 +145,12 @@ export const cancelQueued = mutation({
 })
 
 export const claim = mutation({
-  args: { runId: v.id("triageRuns") },
+  args: {
+    runId: v.id("triageRuns"),
+    workflowToken: v.string(),
+  },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId)
-    if (!run) throw new Error("Run not found")
+    const run = await requireRunCapability(ctx, args.runId, args.workflowToken)
     if (run.status === "running") return "claimed"
     if (run.status !== "queued") return "not_queued"
     if (!run.harness) throw new Error("Run harness is missing")
@@ -168,10 +184,10 @@ export const reportResult = mutation({
   args: {
     runId: v.id("triageRuns"),
     result: runResult,
+    workflowToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId)
-    if (!run) throw new Error("Run not found")
+    const run = await requireRunCapability(ctx, args.runId, args.workflowToken)
     if (run.status === "succeeded") return
     if (run.status !== "running") {
       throw new Error(`Run is ${run.status}, expected running`)
@@ -195,10 +211,11 @@ export const reportFailure = mutation({
   args: {
     runId: v.id("triageRuns"),
     error: v.string(),
+    workflowToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId)
-    if (!run || (run.status !== "queued" && run.status !== "running")) {
+    const run = await requireRunCapability(ctx, args.runId, args.workflowToken)
+    if (run.status !== "queued" && run.status !== "running") {
       return
     }
     await ctx.db.patch(args.runId, {
@@ -222,10 +239,10 @@ export const reportHarnessFeedback = mutation({
     category: harnessFeedbackCategory,
     summary: v.string(),
     detail: v.string(),
+    workflowToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId)
-    if (!run) throw new Error("Run not found")
+    const run = await requireRunCapability(ctx, args.runId, args.workflowToken)
     return await ctx.db.insert("harnessFeedback", {
       runId: args.runId,
       ticketId: run.ticketId,
@@ -237,8 +254,12 @@ export const reportHarnessFeedback = mutation({
 })
 
 export const generateUploadUrl = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: {
+    runId: v.id("triageRuns"),
+    workflowToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireRunCapability(ctx, args.runId, args.workflowToken)
     return await ctx.storage.generateUploadUrl()
   },
 })
@@ -250,10 +271,27 @@ export const addArtifact = mutation({
     fileName: v.string(),
     fileType: v.string(),
     storageId: v.id("_storage"),
+    workflowToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId)
-    if (!run) throw new Error("Run not found")
-    return await ctx.db.insert("artifacts", args)
+    await requireRunCapability(ctx, args.runId, args.workflowToken)
+    return await ctx.db.insert("artifacts", {
+      runId: args.runId,
+      displayName: args.displayName,
+      fileName: args.fileName,
+      fileType: args.fileType,
+      storageId: args.storageId,
+    })
+  },
+})
+
+export const getWorkflowStatus = query({
+  args: {
+    runId: v.id("triageRuns"),
+    workflowToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const run = await requireRunCapability(ctx, args.runId, args.workflowToken)
+    return { status: run.status }
   },
 })

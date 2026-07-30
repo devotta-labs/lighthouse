@@ -16,3 +16,5 @@ export const ALLOWED_ARTIFACT_TYPES = [
 ] as const
 
 export type AllowedArtifactType = (typeof ALLOWED_ARTIFACT_TYPES)[number]
+
+export const SEED_USER_NAME = "Factory Operator"

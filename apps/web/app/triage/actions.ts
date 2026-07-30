@@ -4,7 +4,11 @@ import { api } from "@workspace/backend/convex/_generated/api"
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
 import { getRun } from "workflow/api"
 
-import { triageConvexClient, triageRunId } from "@/lib/triage/convex"
+import { getToken } from "@/lib/auth-server"
+import {
+  authenticatedTriageConvexClient,
+  triageRunId,
+} from "@/lib/triage/convex"
 import { startTriageRun } from "@/lib/triage/start-run"
 
 export type StartTriageResult =
@@ -32,7 +36,12 @@ export async function cancelTriage(
   convexRunId: string
 ): Promise<CancelTriageResult> {
   try {
-    const cancelled = await triageConvexClient().mutation(
+    const authToken = await getToken()
+    if (!authToken) {
+      return { ok: false, error: "Not authenticated" }
+    }
+
+    const cancelled = await authenticatedTriageConvexClient(authToken).mutation(
       api.runs.cancelQueued,
       { runId: triageRunId(convexRunId) }
     )

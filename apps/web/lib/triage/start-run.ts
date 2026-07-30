@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from "node:crypto"
+
 import {
   buildTriagePrompt,
   createConvexRunSink,
@@ -13,7 +15,9 @@ import {
 import { api } from "@workspace/backend/convex/_generated/api"
 import { start } from "workflow/api"
 
-import { triageConvexClient } from "@/lib/triage/convex"
+import { getToken } from "@/lib/auth-server"
+import { authenticatedTriageConvexClient } from "@/lib/triage/convex"
+import { startHarborTriageRun } from "@/lib/triage/harbor"
 import { triageWorkflow } from "@/workflows/triage/workflow"
 
 const JIRA_KEY_PATTERN = /^DHIS2-\d+$/
@@ -29,7 +33,7 @@ export type StartTriageRunResult =
 export async function startTriageRun(
   jiraKey: string,
   harness: ExecutionHarnessProvider,
-  options: { sandboxName?: string } = {}
+  options: { sandboxName?: string; harborApiKey?: string } = {}
 ): Promise<StartTriageRunResult> {
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { ok: false, error: `Invalid ticket key: ${jiraKey}` }
@@ -50,14 +54,32 @@ export async function startTriageRun(
   }
 
   try {
+    const authToken = await getToken()
+    if (!authToken && !options.harborApiKey) {
+      return { ok: false, error: "Not authenticated" }
+    }
+
     const issue = await fetchIssue(jiraKey)
-    const client = triageConvexClient()
-    const { runId } = await createRun(
-      client,
-      ticketFields(issue),
-      ticketSnapshot(issue),
-      harness
-    )
+    const workflowToken = randomBytes(32).toString("base64url")
+    const workflowCapabilityHash = createHash("sha256")
+      .update(workflowToken)
+      .digest("hex")
+    const client = authenticatedTriageConvexClient(authToken ?? "")
+    const { runId } = options.harborApiKey
+      ? await startHarborTriageRun({
+          apiKey: options.harborApiKey,
+          ticket: ticketFields(issue),
+          ticketSnapshot: ticketSnapshot(issue),
+          harness,
+          workflowCapabilityHash,
+        })
+      : await createRun(
+          client,
+          ticketFields(issue),
+          ticketSnapshot(issue),
+          harness,
+          workflowCapabilityHash
+        )
 
     try {
       const run = await start(triageWorkflow, [
@@ -68,12 +90,14 @@ export async function startTriageRun(
           convexRunId: runId,
           sessionId: `triage-${runId}`,
           attachments: issueAttachments(issue),
+          workflowToken,
           ...(options.sandboxName ? { sandboxName: options.sandboxName } : {}),
         },
       ])
       await client.mutation(api.runs.attachWorkflow, {
         runId,
         workflowRunId: run.runId,
+        workflowToken,
       })
 
       return {
@@ -83,7 +107,7 @@ export async function startTriageRun(
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await createConvexRunSink(client, runId)
+      await createConvexRunSink(client, runId, workflowToken)
         .reportFailure(`Workflow launch failed: ${message}`)
         .catch((reportError) => {
           console.error(

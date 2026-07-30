@@ -1,12 +1,12 @@
 import { v } from "convex/values"
 
-import { mutation } from "./_generated/server"
+import { env, mutation } from "./_generated/server"
 
 function authorize(secret: string): void {
-  if (!process.env.CODEX_CREDENTIAL_POOL_SECRET) {
+  if (!env.CODEX_CREDENTIAL_POOL_SECRET) {
     throw new Error("CODEX_CREDENTIAL_POOL_SECRET is not configured in Convex")
   }
-  if (secret !== process.env.CODEX_CREDENTIAL_POOL_SECRET) {
+  if (secret !== env.CODEX_CREDENTIAL_POOL_SECRET) {
     throw new Error("Invalid credential pool secret")
   }
 }

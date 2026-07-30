@@ -93,6 +93,7 @@ export default defineSchema({
     harness: v.optional(executionHarnessProvider),
     status: runStatus,
     ticketSnapshot,
+    workflowCapabilityHash: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),
     startedAt: v.optional(v.number()),
     finishedAt: v.optional(v.number()),
@@ -120,6 +121,11 @@ export default defineSchema({
   })
     .index("by_runId", ["runId"])
     .index("by_category", ["category"]),
+
+  userProfiles: defineTable({
+    tokenIdentifier: v.string(),
+    onboardingCompletedAt: v.optional(v.number()),
+  }).index("by_tokenIdentifier", ["tokenIdentifier"]),
 
   codexCredentials: defineTable({
     name: v.string(),

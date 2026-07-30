@@ -84,16 +84,20 @@ uv run harbor --version
 ```
 
 `run-harbor.ts` loads `packages/triage-agent/.env.local`. In addition to the
-normal production workflow settings, configure a shared bearer token there:
+normal production workflow settings, configure a Better Auth API key there:
 
 ```dotenv
-TRIAGE_HARBOR_ENVIRONMENT_TOKEN=<random secret>
+TRIAGE_HARBOR_API_KEY=sf_harbor_<returned-once-by-better-auth>
 ```
 
-The Harbor driver sends that token only when handing an existing sandbox to the
-web API. The API rejects sandbox attachment without it. Keep Vercel, model, and
-Convex credentials in the existing secret stores; do not commit them to this
-package.
+Create the key as the operator with the `harbor` configuration; the server
+grants its fixed `{"triage":["start","read"]}` permissions. Better Auth returns
+the raw key only when it is created. The Harbor driver sends it as `x-api-key`
+to production web APIs; it never connects to Convex directly. The API rejects
+sandbox attachment, run starts, status polling, streams, and results without
+the matching permission. Keep the key, Vercel credentials, model credentials,
+and Convex credentials in the existing secret stores; do not commit them to
+this package.
 
 ## Run
 

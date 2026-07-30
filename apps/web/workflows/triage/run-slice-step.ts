@@ -121,7 +121,9 @@ export async function runTriageSlice({
 
   const agent = createTriageAgent({
     executionHarness,
-    tools: createTriageTools(triageRunSink(input.convexRunId)),
+    tools: createTriageTools(
+      triageRunSink(input.convexRunId, input.workflowToken)
+    ),
     attachments: input.attachments,
     ...(input.sandboxName
       ? { sandbox: await getTriageSandbox(input.sandboxName) }

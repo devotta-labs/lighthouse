@@ -5,12 +5,15 @@
   "private": true,
   "scripts": {
     "codex:credential": "node scripts/put-codex-credential.mjs",
-    "dev": "convex dev",
+    "dev": "convex dev --run seed:run",
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/api-key": "1.6.25",
+    "@convex-dev/better-auth": "^0.12.5",
+    "better-auth": "~1.6.25",
     "convex": "^1.42.3"
   },
   "devDependencies": {
