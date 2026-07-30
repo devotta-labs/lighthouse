@@ -29,11 +29,9 @@ function ElapsedTimer() {
 
 function PixelLoader({
   label,
-  startedAt,
   className,
 }: {
   label: string
-  startedAt?: number
   className?: string
 }) {
   return (
@@ -69,7 +67,7 @@ function PixelLoader({
         {label}
       </span>
       <span className="shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">
-        <ElapsedTimer key={`${label}:${startedAt ?? ""}`} />
+        <ElapsedTimer key={label} />
       </span>
     </span>
   )
