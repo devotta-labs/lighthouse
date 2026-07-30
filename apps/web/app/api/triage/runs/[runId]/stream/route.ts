@@ -3,12 +3,18 @@ import type { TriageUIMessage } from "@workspace/triage-agent"
 import { getRun } from "workflow/api"
 import { z } from "zod"
 
+import { authorizeTriageRequest } from "@/lib/triage/auth"
+
 const startIndexSchema = z.coerce.number().int().nonnegative().catch(0)
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
+  if (!(await authorizeTriageRequest(request, "read"))) {
+    return Response.json({ error: "Not authenticated" }, { status: 401 })
+  }
+
   const { runId } = await params
   const startIndex = startIndexSchema.parse(
     new URL(request.url).searchParams.get("startIndex")

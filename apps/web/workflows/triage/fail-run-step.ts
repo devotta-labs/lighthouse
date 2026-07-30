@@ -22,27 +22,39 @@ async function terminateStream(error: string): Promise<void> {
 
 export async function failTriageRun({
   convexRunId,
+  workflowToken,
   error,
 }: {
   convexRunId: string
+  workflowToken: string
   error: string
 }): Promise<void> {
   "use step"
 
-  await triageRunSink(convexRunId).reportFailure(error)
-  await terminateStream(error)
+  let reportError: unknown
+  try {
+    await triageRunSink(convexRunId, workflowToken).reportFailure(error)
+  } catch (cause) {
+    reportError = cause
+  } finally {
+    await terminateStream(error)
+  }
+
+  if (reportError) throw reportError
 }
 
 export async function ensureTriageRunReported({
   convexRunId,
+  workflowToken,
   jiraKey,
 }: {
   convexRunId: string
+  workflowToken: string
   jiraKey: string
 }): Promise<void> {
   "use step"
 
-  await triageRunSink(convexRunId).reportFailure(
+  await triageRunSink(convexRunId, workflowToken).reportFailure(
     `Triage agent for ${jiraKey} finished without submitting a result.`
   )
 }

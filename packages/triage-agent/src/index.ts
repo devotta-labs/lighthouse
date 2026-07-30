@@ -37,9 +37,11 @@ export {
   createConvexClient,
   createConvexRunSink,
   createRun,
+  type TicketSnapshot,
 } from "./runs/convex-run.ts"
 export {
   DEFAULT_APP_URL,
+  fetchTriageRunRecord,
   fetchWorkflowRunResult,
   resolveAppUrl,
   startWorkflowRun,
@@ -48,6 +50,7 @@ export {
   type StartedWorkflowRun,
   type TailWorkflowRunOptions,
   type TriageUIMessageChunk,
+  type TriageRunRecord,
   type WorkflowRunResult,
 } from "./runs/workflow-client.ts"
 export { type TriageAttachment } from "./sandbox/attachments.ts"

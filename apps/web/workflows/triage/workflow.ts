@@ -22,10 +22,14 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
   })
 
   try {
-    await attachTriageWorkflow(input.convexRunId)
+    await attachTriageWorkflow(input.convexRunId, input.workflowToken)
 
     while (
-      !(await reserveExecutionCredential(input.convexRunId, input.harness))
+      !(await reserveExecutionCredential(
+        input.convexRunId,
+        input.harness,
+        input.workflowToken
+      ))
     ) {
       await sleep("10s")
     }
@@ -36,6 +40,7 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
   } catch (error) {
     await failTriageRun({
       convexRunId: input.convexRunId,
+      workflowToken: input.workflowToken,
       error: error instanceof Error ? error.message : String(error),
     })
     throw error
@@ -44,11 +49,13 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
   if (state.status === "finished") {
     await ensureTriageRunReported({
       convexRunId: input.convexRunId,
+      workflowToken: input.workflowToken,
       jiraKey: input.jiraKey,
     })
   } else {
     await failTriageRun({
       convexRunId: input.convexRunId,
+      workflowToken: input.workflowToken,
       error:
         state.error ??
         `Triage run for ${input.jiraKey} ended with status ${state.status}.`,

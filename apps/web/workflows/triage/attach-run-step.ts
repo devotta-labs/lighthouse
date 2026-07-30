@@ -3,12 +3,16 @@ import { getWorkflowMetadata } from "workflow"
 
 import { triageConvexClient, triageRunId } from "@/lib/triage/convex"
 
-export async function attachTriageWorkflow(convexRunId: string): Promise<void> {
+export async function attachTriageWorkflow(
+  convexRunId: string,
+  workflowToken: string
+): Promise<void> {
   "use step"
 
   const { workflowRunId } = getWorkflowMetadata()
   await triageConvexClient().mutation(api.runs.attachWorkflow, {
     runId: triageRunId(convexRunId),
     workflowRunId,
+    workflowToken,
   })
 }

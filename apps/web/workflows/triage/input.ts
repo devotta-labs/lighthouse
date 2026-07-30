@@ -8,6 +8,7 @@ export type TriageWorkflowInput = {
   harness: ExecutionHarnessProvider
   prompt: string
   convexRunId: string
+  workflowToken: string
   sessionId: string
   attachments: TriageAttachment[]
   sandboxName?: string

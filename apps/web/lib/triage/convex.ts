@@ -12,12 +12,26 @@ export function triageConvexClient() {
   return createConvexClient(process.env.CONVEX_URL ?? DEFAULT_CONVEX_URL)
 }
 
+export function authenticatedTriageConvexClient(authToken: string) {
+  return createConvexClient(
+    process.env.CONVEX_URL ?? DEFAULT_CONVEX_URL,
+    authToken
+  )
+}
+
 export function triageRunId(convexRunId: string): Id<"triageRuns"> {
   return convexRunId as Id<"triageRuns">
 }
 
-export function triageRunSink(convexRunId: string): TriageRunSink {
-  return createConvexRunSink(triageConvexClient(), triageRunId(convexRunId))
+export function triageRunSink(
+  convexRunId: string,
+  workflowToken: string
+): TriageRunSink {
+  return createConvexRunSink(
+    triageConvexClient(),
+    triageRunId(convexRunId),
+    workflowToken
+  )
 }
 
 export function triageCodexCredentialPool() {
