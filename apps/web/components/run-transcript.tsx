@@ -47,6 +47,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@workspace/ui/components/message-scroller"
+import { PixelLoader } from "@workspace/ui/components/pixel-loader"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { formatDuration } from "@/lib/format-duration"
@@ -715,7 +716,9 @@ export function RunTranscript({
             )}
             {isStreaming && (
               <Marker>
-                <MarkerContent className="shimmer">{liveLabel}…</MarkerContent>
+                <MarkerContent>
+                  <PixelLoader label={liveLabel} />
+                </MarkerContent>
               </Marker>
             )}
             {error && (
