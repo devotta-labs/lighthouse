@@ -10,9 +10,7 @@ export type WorkflowUsageTransformer = (
 type ReportCompatibilityError = (message: string) => void
 
 function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 function nestedTotal(value: unknown): number | undefined {
@@ -39,9 +37,7 @@ export function transformHarnessUsageForWorkflow(
       `[triage ${provider}] harness usage is already nested; remove the Workflow Harness usage compatibility shim.`
     )
     return {
-      ...(nestedInputTokens != null
-        ? { inputTokens: nestedInputTokens }
-        : {}),
+      ...(nestedInputTokens != null ? { inputTokens: nestedInputTokens } : {}),
       ...(nestedOutputTokens != null
         ? { outputTokens: nestedOutputTokens }
         : {}),

@@ -21,11 +21,7 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [
-        ".next/**",
-        "!.next/cache/**",
-        "triage/*/tests/grader.mjs"
-      ]
+      "outputs": [".next/**", "!.next/cache/**", "triage/*/tests/grader.mjs"]
     },
     "lint": {
       "dependsOn": ["^lint"]
