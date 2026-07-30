@@ -1,11 +1,16 @@
 import { redirect } from "next/navigation"
 
 import { isAuthenticated } from "@/lib/auth-server"
+import { onboardingCompleted } from "@/lib/onboarding-server"
 import { authorizeHarborApiKey } from "@/lib/triage/harbor"
 
 export async function requireTriagePageAuthentication() {
-  if (!(await isAuthenticated())) {
+  const completed = await onboardingCompleted()
+  if (completed === null) {
     redirect("/login")
+  }
+  if (!completed) {
+    redirect("/onboarding")
   }
 }
 

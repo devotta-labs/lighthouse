@@ -122,6 +122,11 @@ export default defineSchema({
     .index("by_runId", ["runId"])
     .index("by_category", ["category"]),
 
+  userProfiles: defineTable({
+    tokenIdentifier: v.string(),
+    onboardingCompletedAt: v.optional(v.number()),
+  }).index("by_tokenIdentifier", ["tokenIdentifier"]),
+
   codexCredentials: defineTable({
     name: v.string(),
     authJson: v.string(),

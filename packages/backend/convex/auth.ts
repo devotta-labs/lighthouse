@@ -88,6 +88,7 @@ export function createAuthOptions(
 export function createAuth(ctx: GenericCtx<DataModel>) {
   return betterAuth(
     createAuthOptions(ctx, {
+      allowSignUp: false,
       environment: authEnvironment(),
     })
   )
