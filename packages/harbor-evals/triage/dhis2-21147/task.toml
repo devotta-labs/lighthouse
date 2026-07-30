@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21147"
+description = "Capture app displays Data Element UIDs instead of names in mandatory field error messages triggered by program rules"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21147"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21147"
+components = ["[App] Capture"]
+why_selected = "Conditional reproduction: only happens on existing enrollments, not new ones. An earlier triage attempt missed the condition and wrongly reported not-reproducible, so the details field carrying the condition is the whole point."
+ground_truth_author = "Geetha Alwan"
+ground_truth_date = "2026-04-28"
+ground_truth_quote = "Bug is reproducible on 2.41.8, 2.42.4, 2.43.1 versions. This happens only with the existing enrollments. When creating new enrollment, expected error message is shown below the DE."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

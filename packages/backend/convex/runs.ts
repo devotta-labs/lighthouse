@@ -13,7 +13,7 @@ import {
 } from "./authHelpers"
 
 const MAX_CONCURRENT_RUNS = {
-  "claude-code": 1,
+  "claude-code": 3,
   codex: 1,
 } as const
 

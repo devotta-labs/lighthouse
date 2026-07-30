@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21821"
+description = "dataValueSets export GET rejects requests using only lastUpdatedDuration or lastUpdated"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21821"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21821"
+components = ["[API] Data value set"]
+why_selected = "Narrow 2.43 regression with both reproduction and later-fix comments. It requires distinguishing the stable 2.43.0.1 image from the moving fixed development branches while confirming that older versions were never affected."
+ground_truth_author = "Lina Zubyte"
+ground_truth_date = "2026-07-17"
+ground_truth_quote = "Reproduced on 2.44-SNAPSHOT 222e757 and 2.43.0.1 58a531e: a GET using only lastUpdatedDuration or lastUpdated fails, while 2.42.5.1 and 2.41.9 succeed. Retested fixed on later 2.44 c3320e5 and 2.43.2-SNAPSHOT d66adbd."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

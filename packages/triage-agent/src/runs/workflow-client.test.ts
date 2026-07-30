@@ -36,6 +36,12 @@ test("workflow requests preserve Request and init headers", async () => {
       receivedHeaders?.get("authorization"),
       "Bearer workflow-secret"
     )
+
+    await requestApp("https://example.test/api/triage/runs", {
+      headers: { authorization: "Bearer harbor-secret" },
+    })
+
+    assert.equal(receivedHeaders?.get("authorization"), "Bearer harbor-secret")
   } finally {
     globalThis.fetch = originalFetch
     if (originalSecret === undefined) {

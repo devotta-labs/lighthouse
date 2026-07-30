@@ -8,9 +8,7 @@ Gateway model billing.
 
 Runs execute in the web app as a durable Workflow DevKit workflow
 (`apps/web/workflows/triage`), which imports the agent, the tools and the Convex
-sink from this package. The eval driver here does not run the agent locally: it
-POSTs to the app, which creates the Convex run and starts the workflow, and then
-tails that run's UI-message stream.
+sink from this package.
 
 ```
 src/agent/              provider-neutral HarnessAgent, instructions and tools
@@ -21,7 +19,6 @@ src/sandbox/            sandbox bootstrap: Docker, agent-browser, the DHIS2 temp
 src/jira/               issue fetching, ADF rendering, prompt building
 src/runs/               Convex run persistence; start a run in the app, tail its stream
 src/skills/             skill definitions shared by the agent and the Codex adapter
-evals/run-case.ts       eval driver: one dataset case, compared against Convex
 bootstrap/              shell scripts the sandbox hooks run
 dhis2/                  the Compose template itself, copied into each session
 ```
@@ -38,7 +35,6 @@ Linked to the Vercel project `eirikh/dhis2-software-factory`.
 pnpm install
 vercel env pull .env.local     # writes VERCEL_OIDC_TOKEN
 # Configure provider authentication as described below.
-tsx evals/run-case.ts DHIS2-XXXXX [claude-code|codex]
 ```
 
 `.env.local` always needs `VERCEL_OIDC_TOKEN` for sandbox creation. The token
@@ -67,8 +63,7 @@ TRIAGE_HARNESS_REASONING_EFFORT=medium
 
 Reasoning effort accepts `low`, `medium`, or `high` and defaults to `medium`.
 `TRIAGE_HARNESS_MODEL` is optional: Claude Code otherwise keeps
-`claude-opus-5`, while Codex uses the model pinned by the installed
-`@ai-sdk/harness-codex` release.
+`claude-opus-5`, while Codex uses `gpt-5.6-sol`.
 
 Codex mode rejects `OPENAI_API_KEY`, `CODEX_API_KEY`, and
 `AI_GATEWAY_API_KEY` when any is configured. The upstream adapter is also
@@ -137,13 +132,15 @@ documented API. If the browser skill ever stops triggering, check that first. Th
 script asserts the file landed, so an install failure is loud; discovery going
 quiet would not be.
 
-`bootstrap/install-agent-browser.sh` runs in `onBootstrap`, so Chrome and its
-system libraries are baked into the snapshot keyed by `bootstrapHash`; bumping
-that hash means paying for the install again. Every `dnf` package lives in
-`install-packages.sh`, as one transaction, because dnf takes a global lock —
-concurrent installs would serialize anyway. What follows it is independent and
-runs concurrently: the Compose plugin download, and npm plus Chrome. The three
-session steps (DHIS2 template, `dockerd`, the skill) are concurrent too.
+`bootstrap/install-agent-browser.sh` runs in `onBootstrap`, so agent-browser,
+Chrome, and the `ffmpeg-static` recording binary are baked into the snapshot
+keyed by `bootstrapHash`; bumping that hash means paying for the install again.
+The script links FFmpeg into `/usr/local/bin` so recording works without
+per-session setup. Every `dnf` package lives in `install-packages.sh`, as one
+transaction, because dnf takes a global lock — concurrent installs would
+serialize anyway. What follows it is independent and runs concurrently: the
+Compose plugin download, and npm plus Chrome. The three session steps (DHIS2
+template, `dockerd`, the skill) are concurrent too.
 `upgrade-agent-browser.sh` runs per session because the snapshot otherwise
 freezes the version it was baked with, and a stale binary serves stale skill
 content. It cannot fail a session: `upgrade` exits non-zero when npm is
@@ -205,7 +202,7 @@ query options have no effort field (`createCodex` has `reasoningEffort`; the
 Claude Code adapter has no equivalent). For Claude Code the shared
 `TRIAGE_HARNESS_REASONING_EFFORT` value goes through
 `CLAUDE_CODE_EFFORT_LEVEL`; for Codex it goes directly to the typed adapter
-setting.
+setting. The shared default is `medium`.
 
 Effort and `thinking` are complementary, not alternatives: `thinking` turns
 extended thinking on and picks summarized/omitted, effort sets its depth. The

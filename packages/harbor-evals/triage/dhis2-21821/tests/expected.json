@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21821",
+  "summary": "dataValueSets export GET rejects requests using only lastUpdatedDuration or lastUpdated",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "A dataValueSets export filtered only by lastUpdatedDuration or lastUpdated fails with E2002 on 2.43.0.1. The older 2.41/2.42 lines accept the request, and the moving development line contains the later fix.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "On the current development build, both last-updated-only request forms succeed after the documented fix."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "On the stable 2.43.0.1 image, GET /api/dataValueSets with only lastUpdatedDuration or lastUpdated is rejected with E2002."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "The same last-updated-only requests succeed on 2.42.5.1."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "The same last-updated-only requests succeed on 2.41.9."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Data value set export responses",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "The 2.43 E2002 response and successful control responses from unaffected lines. API-only bug, so no recording is expected."
+    }
+  ]
+}

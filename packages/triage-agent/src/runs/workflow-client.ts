@@ -20,6 +20,20 @@ export type TailWorkflowRunOptions = {
   abortSignal?: AbortSignal
 }
 
+export type WorkflowRunResult = {
+  result: {
+    sessionId: string
+    finishReason: string
+    usage?: {
+      inputTokens?: number
+      outputTokens?: number
+    }
+  }
+  createdAt: string
+  startedAt?: string
+  completedAt?: string
+}
+
 export function resolveAppUrl(): string {
   return (process.env.TRIAGE_APP_URL ?? DEFAULT_APP_URL).replace(/\/+$/, "")
 }
@@ -42,7 +56,7 @@ export async function requestApp(
     const workflowSecret =
       process.env.TRIAGE_WORKFLOW_SECRET ??
       process.env.CODEX_CREDENTIAL_POOL_SECRET
-    if (workflowSecret) {
+    if (workflowSecret && !headers.has("authorization")) {
       headers.set("authorization", `Bearer ${workflowSecret}`)
     }
     return await fetch(input, { ...init, headers })
@@ -71,15 +85,22 @@ export async function startWorkflowRun({
   appUrl,
   jiraKey,
   harness,
+  sandboxName,
+  bearerToken,
 }: {
   appUrl: string
   jiraKey: string
   harness: ExecutionHarnessProvider
+  sandboxName?: string
+  bearerToken?: string
 }): Promise<StartedWorkflowRun> {
   const response = await requestApp(`${appUrl}/api/triage/runs`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jiraKey, harness }),
+    headers: {
+      "content-type": "application/json",
+      ...(bearerToken ? { authorization: `Bearer ${bearerToken}` } : {}),
+    },
+    body: JSON.stringify({ jiraKey, harness, sandboxName }),
   })
 
   if (!response.ok) {
@@ -128,4 +149,22 @@ export async function tailWorkflowRun({
   }
 
   return stream
+}
+
+export async function fetchWorkflowRunResult({
+  appUrl,
+  workflowRunId,
+}: {
+  appUrl: string
+  workflowRunId: string
+}): Promise<WorkflowRunResult> {
+  const response = await requestApp(
+    `${appUrl}/api/triage/runs/${workflowRunId}/result`
+  )
+  if (!response.ok) {
+    throw new Error(
+      `Reading workflow result ${workflowRunId} failed (${response.status}): ${await responseError(response)}`
+    )
+  }
+  return (await response.json()) as WorkflowRunResult
 }

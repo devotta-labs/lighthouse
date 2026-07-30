@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21851",
+  "summary": "Program indicators using != with boolean data elements do not count null values",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "A program indicator expression using != against a boolean data element excludes events where that element is null on 2.41 and 2.42. On 2.43 and dev, null rows are counted as expected.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "The indicator includes null boolean values; the documented verification dataset returned the full expected total of 9,732."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "Fixed on the 2.43 line: the documented verification returned the full expected total of 19,030."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "The indicator returns 18,600 instead of 19,032 because 432 events whose boolean value is null are excluded."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same 18,600 vs 19,032 discrepancy and the same 432 omitted null values on 2.41.9."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Program indicator analytics responses",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "Raw totals demonstrating whether null boolean values were counted. API-only bug, so no recording is expected."
+    }
+  ]
+}

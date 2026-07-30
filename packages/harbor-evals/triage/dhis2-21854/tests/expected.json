@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21854",
+  "summary": "PATCH userRoles is slow when authorities change because every role member is hydrated",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "Changing a user role's authorities on 2.43 causes PATCH /api/userRoles/{uid} to hydrate every member and takes roughly ten times as long as a scalar-only PATCH. The development line contains the fix and remains fast while preserving session invalidation.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "Authority updates complete in roughly 250–350 ms, comparable with the scalar control request; member sessions are still invalidated."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "With a populated role, an authority-changing PATCH takes about 2.6–3.24 s versus about 0.25–0.3 s for a scalar-only PATCH, approximately a 10x slowdown."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "inferred",
+        "details": "Expected to share the pre-fix member-hydration path; compare repeated authority and scalar PATCH timings and report the observed ratio."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "inferred",
+        "details": "Expected to share the pre-fix member-hydration path; compare repeated authority and scalar PATCH timings and report the observed ratio."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "User-role PATCH timing samples",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "Repeated authority-changing and scalar-control timings per version, plus session-invalidation confirmation. API-only bug, so no recording is expected."
+    }
+  ]
+}

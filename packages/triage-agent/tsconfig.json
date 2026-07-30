@@ -10,6 +10,6 @@
     "declaration": false,
     "declarationMap": false
   },
-  "include": ["src", "evals"],
+  "include": ["src"],
   "exclude": ["node_modules", "dist"]
 }

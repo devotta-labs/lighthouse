@@ -96,6 +96,30 @@ jobs:
       - name: typecheck
         run: pnpm typecheck
 
+  test:
+    name: test
+    needs: install
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
+      - name: test
+        run: pnpm test
+
   build:
     name: build
     needs: install
@@ -119,3 +143,25 @@ jobs:
 
       - name: build
         run: pnpm build
+
+  harbor:
+    name: harbor
+    needs: install
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: install Harbor dependencies
+        run: uv sync --project packages/harbor-evals --locked
+
+      - name: validate Harbor adapter
+        working-directory: packages/harbor-evals
+        run: |
+          uv run python -m compileall -q harbor_adapter
+          uv run python -m unittest discover -s harbor_adapter -p 'test_*.py'
+          uv run harbor run --print-config -c harbor.yaml

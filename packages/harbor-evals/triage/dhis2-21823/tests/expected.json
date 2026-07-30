@@ -1,0 +1,46 @@
+{
+  "jiraKey": "DHIS2-21823",
+  "summary": "dataValueSets import registers completeness against the default attribute option combination instead of the supplied one",
+  "expectedResult": {
+    "overallVerdict": "reproduced",
+    "summary": "A dataValueSets import that supplies a non-default attribute option combination registers the completeness record against the default combination on 2.41 and 2.42. The same request records the supplied combination correctly on 2.43 and dev.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "The completeness record references the attribute option combination supplied in the dataValueSets request."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [],
+        "verdict": "notReproduced",
+        "verdictSource": "jiraComment",
+        "details": "Fixed on 2.43.0.1: the requested non-default attribute option combination is retained."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "The import succeeds but registers completeness against the default attribute option combination instead of the supplied one."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [],
+        "verdict": "reproduced",
+        "verdictSource": "jiraComment",
+        "details": "Same incorrect default attribute option combination on both 2.41.9 and the 2.41 development line."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Data value set import and completeness responses",
+      "fileType": "application/json",
+      "required": false,
+      "purpose": "Request and follow-up API response showing which attribute option combination was stored. API-only bug, so no recording is expected."
+    }
+  ]
+}

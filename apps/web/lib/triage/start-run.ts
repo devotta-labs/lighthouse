@@ -30,8 +30,10 @@ export type StartTriageRunResult =
 export async function startTriageRun(
   jiraKey: string,
   harness: ExecutionHarnessProvider,
-  workflowSecret?: string
+  options: { sandboxName?: string; workflowSecret?: string } = {}
 ): Promise<StartTriageRunResult> {
+  const { workflowSecret } = options
+
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { ok: false, error: `Invalid ticket key: ${jiraKey}` }
   }
@@ -75,6 +77,7 @@ export async function startTriageRun(
           convexRunId: runId,
           sessionId: `triage-${runId}`,
           attachments: issueAttachments(issue),
+          ...(options.sandboxName ? { sandboxName: options.sandboxName } : {}),
         },
       ])
       await client.mutation(api.runs.attachWorkflow, {

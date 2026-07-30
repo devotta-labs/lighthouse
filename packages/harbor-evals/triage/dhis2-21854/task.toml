@@ -1,0 +1,30 @@
+schema_version = "1.3"
+
+[task]
+name = "dhis2/triage-dhis2-21854"
+description = "PATCH userRoles is slow when authorities change because every role member is hydrated"
+keywords = ["dhis2", "triage", "jira", "agent-evaluation"]
+[[task.authors]]
+name = "DHIS2"
+
+[metadata]
+jira_key = "DHIS2-21854"
+jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21854"
+components = ["[API] User"]
+why_selected = "Performance regression with an objective control request and measured timing ratio. The comment covers fixed dev and affected 2.43, leaving older lines informational without weakening the strict evidence-backed checks."
+ground_truth_author = "Lina Zubyte"
+ground_truth_date = "2026-07-21"
+ground_truth_quote = "Verified fixed on 2.44 master 0cea25c: authority PATCH about 250–350 ms, comparable to scalar PATCH, and session invalidation still works. Reproduced on 2.43.2 8c5821e: authority PATCH about 2.6–3.24 s vs scalar PATCH about 0.25–0.3 s, roughly 10x slower. Lower versions were not checked."
+
+[verifier]
+timeout_sec = 120.0
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 18000.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 8

@@ -1,0 +1,91 @@
+{
+  "jiraKey": "DHIS2-21739",
+  "summary": "Dashboard plugin shows \"Open in X\" even if plugin has no app entrypoint",
+  "expectedProcess": {
+    "globalShell": {
+      "modernVersions": ["2.44", "2.43", "2.42"],
+      "legacyVersions": ["2.41"]
+    },
+    "serviceWorker": {
+      "required": true
+    }
+  },
+  "expectedResult": {
+    "overallVerdict": "notReproducible",
+    "summary": "With the newest stable Dashboard app installed from the App Hub (101.6.2) and the ticket's plugin (declaring only a plugin entrypoint, no launch path) added as a dashboard item, the item's ellipsis menu contains no \"Open in <app>\" entry on any core version; a regular visualization item on the same dashboard still shows its open-in entries as a control.",
+    "checks": [
+      {
+        "dhis2Version": "2.44 (dev)",
+        "apps": [
+          {
+            "id": "dashboard",
+            "version": "latest"
+          },
+          {
+            "id": "dhis2-chapuncertainty-dashboard-plugin",
+            "version": "0.3.0"
+          }
+        ],
+        "verdict": "notReproduced",
+        "verdictSource": "verifiedRun",
+        "details": "Plugin item's ellipsis menu shows only View fullscreen; no Open in entry and no navigation to .../undefinedundefined."
+      },
+      {
+        "dhis2Version": "2.43",
+        "apps": [
+          {
+            "id": "dashboard",
+            "version": "latest"
+          },
+          {
+            "id": "dhis2-chapuncertainty-dashboard-plugin",
+            "version": "0.3.0"
+          }
+        ],
+        "verdict": "notReproduced",
+        "verdictSource": "verifiedRun",
+        "details": "Same clean menu with Dashboard reinstalled from the App Hub after the image swap."
+      },
+      {
+        "dhis2Version": "2.42",
+        "apps": [
+          {
+            "id": "dashboard",
+            "version": "latest"
+          },
+          {
+            "id": "dhis2-chapuncertainty-dashboard-plugin",
+            "version": "0.3.0"
+          }
+        ],
+        "verdict": "notReproduced",
+        "verdictSource": "verifiedRun",
+        "details": "Bundled Dashboard in this image is older (101.6.1); after overriding with the newest App Hub release and resetting the service-worker cache the menu is clean."
+      },
+      {
+        "dhis2Version": "2.41",
+        "apps": [
+          {
+            "id": "dashboard",
+            "version": "latest"
+          },
+          {
+            "id": "dhis2-chapuncertainty-dashboard-plugin",
+            "version": "0.3.0"
+          }
+        ],
+        "verdict": "notReproduced",
+        "verdictSource": "verifiedRun",
+        "details": "No Global Shell on this version; tested directly at /dhis-web-dashboard/ with the served build confirmed via manifest.webapp (101.6.2). Menu is clean."
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "displayName": "Ellipsis menu screenshot",
+      "fileType": "image/png",
+      "required": false,
+      "purpose": "The plugin dashboard item's ellipsis menu showing only View fullscreen on the newest core, next to a visualization item's menu as the control. No recording is expected because the bug does not reproduce."
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 
 import { isAuthenticated } from "@/lib/auth-server"
 
-function matchesSecret(candidate: string, expected: string) {
+export function matchesSecret(candidate: string, expected: string) {
   const candidateBytes = Buffer.from(candidate)
   const expectedBytes = Buffer.from(expected)
   return (
