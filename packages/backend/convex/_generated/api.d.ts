@@ -14,6 +14,7 @@ import type * as codexCredentials from "../codexCredentials.js";
 import type * as harbor from "../harbor.js";
 import type * as http from "../http.js";
 import type * as jira from "../jira.js";
+import type * as migrations from "../migrations.js";
 import type * as onboarding from "../onboarding.js";
 import type * as runs from "../runs.js";
 import type * as seed from "../seed.js";
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   harbor: typeof harbor;
   http: typeof http;
   jira: typeof jira;
+  migrations: typeof migrations;
   onboarding: typeof onboarding;
   runs: typeof runs;
   seed: typeof seed;

@@ -1,21 +1,31 @@
-import { DEMO_USER } from "../src/constants"
+import { SEED_USER_NAME } from "../src/constants"
 import { internal } from "./_generated/api"
-import { internalAction, internalMutation } from "./_generated/server"
+import { env, internalAction, internalMutation } from "./_generated/server"
 import { createSeedAuth } from "./auth"
 
 export const run = internalAction({
   args: {},
   handler: async (ctx) => {
-    const response = await createSeedAuth(ctx).api.signUpEmail({
-      body: DEMO_USER,
-      asResponse: true,
-    })
-    if (!response.ok && response.status !== 422) {
-      throw new Error(
-        `Could not seed the demo user: ${response.status} ${await response.text()}`
+    const email = env.SEED_USER_EMAIL
+    const password = env.SEED_USER_PASSWORD
+
+    if (!email || !password) {
+      console.warn(
+        "Skipping operator seed: set SEED_USER_EMAIL and SEED_USER_PASSWORD on this deployment to create the first operator."
       )
+    } else {
+      const response = await createSeedAuth(ctx).api.signUpEmail({
+        body: { name: SEED_USER_NAME, email, password },
+        asResponse: true,
+      })
+      if (!response.ok && response.status !== 422) {
+        throw new Error(
+          `Could not seed the operator user: ${response.status} ${await response.text()}`
+        )
+      }
     }
 
+    await ctx.runMutation(internal.migrations.failRunsWithoutCapability, {})
     await ctx.runMutation(internal.seed.tickets)
   },
 })

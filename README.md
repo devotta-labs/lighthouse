@@ -31,6 +31,18 @@ pnpm --dir packages/backend exec convex env set BETTER_AUTH_SECRET "$(openssl ra
 pnpm --dir packages/backend exec convex env set SITE_URL http://localhost:3000
 ```
 
+The first operator account is created by the seed from deployment environment
+variables, so no credentials live in this repository. Choose your own values and
+set them on the deployment you develop against:
+
+```bash
+pnpm --dir packages/backend exec convex env set SEED_USER_EMAIL you@example.com
+pnpm --dir packages/backend exec convex env set SEED_USER_PASSWORD "$(openssl rand -base64 24)"
+```
+
+When either variable is missing the seed skips operator creation and only seeds
+sample tickets.
+
 Copy the URLs created by `convex dev` into `apps/web/.env.local`:
 
 ```dotenv
@@ -41,23 +53,27 @@ CONVEX_URL=https://your-deployment.convex.cloud
 
 Configure the same values in the web deployment environment.
 
-`pnpm dev` runs the idempotent Convex seed on startup. It creates the demo
-operator used by the login page:
+`pnpm dev` runs the idempotent Convex seed on startup. It creates the operator
+from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`, seeds sample tickets, and marks
+any run that predates workflow capability tokens as failed so it cannot stay
+stuck in `queued` or `running`. On deployments that are not seeded, run that
+reconciliation once after deploying:
 
-- Email: `operator@software-factory.local`
-- Password: `factory-demo`
+```bash
+pnpm --dir packages/backend exec convex run migrations:failRunsWithoutCapability
+```
 
 Public registration is disabled.
 
 Harbor authenticates with a Better Auth API key scoped to `triage:start` and
-`triage:read`. Sign in as the demo operator, then create the key once through
+`triage:read`. Sign in as the operator, then create the key once through
 Better Auth:
 
 ```bash
 curl -c /tmp/factory-auth-cookies \
   -H 'origin: http://localhost:3000' \
   -H 'content-type: application/json' \
-  -d '{"email":"operator@software-factory.local","password":"factory-demo"}' \
+  -d "{\"email\":\"$SEED_USER_EMAIL\",\"password\":\"$SEED_USER_PASSWORD\"}" \
   http://localhost:3000/api/auth/sign-in/email
 
 curl -b /tmp/factory-auth-cookies \
