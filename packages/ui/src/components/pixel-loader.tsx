@@ -20,7 +20,11 @@ function ElapsedTimer() {
   const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {
-    const timer = setInterval(() => setElapsed((value) => value + 1), 100)
+    const start = Date.now()
+    const timer = setInterval(
+      () => setElapsed(Math.round((Date.now() - start) / 100)),
+      100
+    )
     return () => clearInterval(timer)
   }, [])
 
