@@ -46,6 +46,34 @@ run_mvn() {
   return 1
 }
 
+# The executable war carries provided-scope dependencies in WEB-INF/lib-provided,
+# which the Spring Boot launcher does put on the classpath. Upstream only ever
+# runs this war inside its own image, where the provided log4j-to-slf4j bridge is
+# absent; standing it up directly dies at startup with "log4j-slf4j-impl cannot
+# be present with log4j-to-slf4j". Dropping the bridge is what the image does.
+drop_log4j_bridge() {
+  python3 - "$1" <<'PY'
+import shutil, sys, zipfile
+
+war = sys.argv[1]
+with zipfile.ZipFile(war) as archive:
+    bridges = [
+        item
+        for item in archive.infolist()
+        if item.filename.startswith("WEB-INF/lib-provided/log4j-to-slf4j")
+    ]
+    if not bridges:
+        sys.exit(0)
+    with zipfile.ZipFile(f"{war}.stripped", "w", zipfile.ZIP_STORED) as stripped:
+        for item in archive.infolist():
+            if item in bridges:
+                continue
+            stripped.writestr(item, archive.read(item))
+shutil.move(f"{war}.stripped", war)
+print(f"removed {', '.join(item.filename for item in bridges)} from the war")
+PY
+}
+
 if [ -d "${SRC_DIR}/dhis-2/dhis-web-server" ]; then
   # 2.42+: one reactor, and the embedded profile repackages dhis-web-server as
   # an executable Spring Boot war. Only that profile — jibDockerBuild changes the
@@ -77,4 +105,7 @@ else
 fi
 
 ARTIFACT="$("${HERE}/artifact.sh" "${REF}")"
+case "${ARTIFACT}" in
+  */dhis-web-server/target/dhis.war) drop_log4j_bridge "${ARTIFACT}" ;;
+esac
 echo "built ${REF} at $(git -C "${SRC_DIR}" rev-parse --short HEAD) -> ${ARTIFACT}"
