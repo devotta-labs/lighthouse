@@ -70,6 +70,15 @@ type Segment =
   | { kind: "text"; key: string; text: string }
   | { kind: "activity"; key: string; items: ActivityItem[] }
 
+const LOADER_WORDS = [
+  "Cooking",
+  "Vibing",
+  "Grinding",
+  "Working",
+  "Focusing",
+  "Building",
+]
+
 const PENDING_TOOL_STATES = new Set<ToolPartState>([
   "input-streaming",
   "input-available",
@@ -596,21 +605,6 @@ function WorkedForHeader({
   )
 }
 
-function currentActivityLabel(messages: TriageUIMessage[]) {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-    if (!message || message.role === "user") continue
-    const resolved = resolveToolParts(message.parts)
-    for (let j = message.parts.length - 1; j >= 0; j--) {
-      const part = message.parts[j]
-      if (!part || !isToolUIPart(part)) continue
-      const current = resolved.get(part.toolCallId) ?? part
-      if (isPendingTool(current)) return describeToolPart(current).label
-    }
-  }
-  return "Working"
-}
-
 function createRunStreamConnection() {
   let controller: AbortController | null = null
 
@@ -654,8 +648,16 @@ export function RunTranscript({
 }) {
   const [connection] = useState(createRunStreamConnection)
   const [workOpen, setWorkOpen] = useState(false)
+  const [loaderWord, setLoaderWord] = useState("Working")
 
   useEffect(() => connection.connect(), [connection])
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const index = Math.floor(Math.random() * LOADER_WORDS.length)
+      setLoaderWord(LOADER_WORDS[index] ?? "Working")
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const { messages, status, error } = useChat<TriageUIMessage>({
     id: workflowRunId,
@@ -669,7 +671,6 @@ export function RunTranscript({
   }, [messages, onActivity])
 
   const isStreaming = status === "submitted" || status === "streaming"
-  const liveLabel = useMemo(() => currentActivityLabel(messages), [messages])
   const collapsed =
     runStatus === "succeeded" && !isStreaming && messages.length > 0
   const finalResponse = useMemo(
@@ -717,7 +718,7 @@ export function RunTranscript({
             {isStreaming && (
               <Marker>
                 <MarkerContent>
-                  <PixelLoader label={liveLabel} />
+                  <PixelLoader label={loaderWord} />
                 </MarkerContent>
               </Marker>
             )}

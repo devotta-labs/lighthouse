@@ -28,10 +28,10 @@ function ElapsedTimer() {
 }
 
 function PixelLoader({
-  label,
+  label = "Working",
   className,
 }: {
-  label: string
+  label?: string
   className?: string
 }) {
   return (
