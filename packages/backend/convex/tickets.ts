@@ -17,7 +17,9 @@ export const board = query({
 
     return await Promise.all(
       tickets.map(async (ticket) => {
-        if (!ticket.latestRunId) return { ...ticket, harness: null }
+        if (ticket.status === "open" || !ticket.latestRunId) {
+          return { ...ticket, harness: null }
+        }
         const run = await ctx.db.get(ticket.latestRunId)
         return { ...ticket, harness: run?.harness ?? null }
       })

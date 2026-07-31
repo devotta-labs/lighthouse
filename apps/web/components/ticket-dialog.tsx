@@ -1,7 +1,7 @@
 "use client"
 
 import { useLayoutEffect, useRef, useState, useTransition } from "react"
-import { convexAction } from "@convex-dev/react-query"
+import { convexAction, convexQuery } from "@convex-dev/react-query"
 import { useQuery } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
@@ -235,9 +235,11 @@ function TicketDescription({
 
 function OpenTicketActions({
   ticket,
+  isCodexConfigured,
   onStarted,
 }: {
   ticket: Doc<"tickets">
+  isCodexConfigured: boolean
   onStarted: () => void
 }) {
   const [isStarting, startTransition] = useTransition()
@@ -281,9 +283,14 @@ function OpenTicketActions({
             <HarnessIcon provider="claude-code" />
             Claude
           </SelectItem>
-          <SelectItem value="codex">
+          <SelectItem value="codex" disabled={!isCodexConfigured}>
             <HarnessIcon provider="codex" />
             Codex
+            {!isCodexConfigured && (
+              <span className="ml-auto text-muted-foreground">
+                Not configured
+              </span>
+            )}
           </SelectItem>
         </SelectContent>
       </Select>
@@ -340,6 +347,9 @@ export function TicketDialog({
   ticket: Doc<"tickets"> | null
   onOpenChange: (open: boolean) => void
 }) {
+  const { data: isCodexConfigured = false } = useQuery(
+    convexQuery(api.codexCredentials.isConfigured, {})
+  )
   const { data: details, isPending } = useQuery({
     ...convexAction(api.jira.issueDetails, {
       jiraKey: ticket?.jiraKey ?? "",
@@ -378,6 +388,7 @@ export function TicketDialog({
               {ticket.status === "open" ? (
                 <OpenTicketActions
                   ticket={ticket}
+                  isCodexConfigured={isCodexConfigured}
                   onStarted={() => onOpenChange(false)}
                 />
               ) : ticket.status === "queued" && ticket.latestRunId ? (

@@ -7,13 +7,15 @@ import { cn } from "@workspace/ui/lib/utils"
 const CHEVRON_DELAYS = Array.from({ length: 9 }, (_, index) => {
   const row = Math.floor(index / 3)
   const column = index % 3
-  return (column + Math.abs(row - 1)) * 90
+  return (column + Math.abs(row - 1)) * 140
 })
 
 function formatElapsed(deciseconds: number) {
   const totalSeconds = deciseconds / 10
   if (totalSeconds < 60) return `${totalSeconds.toFixed(1)}s`
-  return `${Math.floor(totalSeconds / 60)}m ${(totalSeconds % 60).toFixed(1)}s`
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = Math.floor(totalSeconds % 60)
+  return `${minutes}m ${String(seconds).padStart(2, "0")}s`
 }
 
 function ElapsedTimer({ startedAt }: { startedAt?: number | null }) {
@@ -60,7 +62,7 @@ function PixelLoader({
             className="pixel-loader__pixel size-[4px] rounded-[1px] bg-foreground"
             style={{
               opacity: 0.15,
-              animation: `pixel-on 650ms ease-in-out ${delay}ms infinite`,
+              animation: `pixel-on 1000ms ease-in-out ${delay}ms infinite`,
             }}
           />
         ))}

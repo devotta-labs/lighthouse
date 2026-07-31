@@ -137,6 +137,7 @@ export const cancelQueued = mutation({
       await ctx.db.patch(run.ticketId, {
         status: "open",
         statusSource: "agent",
+        latestRunId: undefined,
       })
     }
 

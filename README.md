@@ -53,11 +53,11 @@ CONVEX_URL=https://your-deployment.convex.cloud
 
 Configure the same values in the web deployment environment.
 
-`pnpm dev` runs the idempotent Convex development seed on startup. It creates the
-operator above, seeds sample tickets, and marks any run that predates workflow
-capability tokens as failed so it cannot stay stuck in `queued` or `running`.
-Production deployment does not invoke this seed. Run the reconciliation alone
-once after deploying:
+`pnpm dev` runs the idempotent Convex development setup on startup. It creates
+the operator above and marks any run that predates workflow capability tokens as
+failed so it cannot stay stuck in `queued` or `running`. It does not seed sample
+tickets. Production deployment does not invoke this setup. Run the
+reconciliation alone once after deploying:
 
 ```bash
 pnpm --dir packages/backend exec convex run migrations:failRunsWithoutCapability
