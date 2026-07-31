@@ -1,7 +1,6 @@
 import { v } from "convex/values"
 
 import { env, mutation, query } from "./_generated/server"
-import { requireAuthenticatedUser } from "./authHelpers"
 
 function authorize(secret: string): void {
   if (!env.CODEX_CREDENTIAL_POOL_SECRET) {
@@ -13,10 +12,9 @@ function authorize(secret: string): void {
 }
 
 export const isConfigured = query({
-  args: {},
-  handler: async (ctx) => {
-    await requireAuthenticatedUser(ctx)
-    if (!env.CODEX_CREDENTIAL_POOL_SECRET) return false
+  args: { secret: v.string() },
+  handler: async (ctx, args) => {
+    authorize(args.secret)
 
     const credentials = await ctx.db.query("codexCredentials").take(1)
     return credentials.length > 0

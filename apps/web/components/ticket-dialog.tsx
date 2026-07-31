@@ -1,7 +1,7 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState, useTransition } from "react"
-import { convexAction, convexQuery } from "@convex-dev/react-query"
+import { useId, useLayoutEffect, useRef, useState, useTransition } from "react"
+import { convexAction } from "@convex-dev/react-query"
 import { useQuery } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
@@ -244,6 +244,7 @@ function OpenTicketActions({
 }) {
   const [isStarting, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const codexAvailabilityDescriptionId = useId()
 
   const handleStart = (harness: ExecutionHarnessProvider) => {
     setError(null)
@@ -269,6 +270,9 @@ function OpenTicketActions({
         }}
       >
         <SelectTrigger
+          aria-describedby={
+            isCodexConfigured ? undefined : codexAvailabilityDescriptionId
+          }
           aria-label="Start triage with"
           className="mt-2 w-full border-transparent bg-primary text-primary-foreground hover:bg-primary/80 [&>svg:last-child]:text-primary-foreground/70"
           disabled={isStarting}
@@ -286,14 +290,14 @@ function OpenTicketActions({
           <SelectItem value="codex" disabled={!isCodexConfigured}>
             <HarnessIcon provider="codex" />
             Codex
-            {!isCodexConfigured && (
-              <span className="ml-auto text-muted-foreground">
-                Not configured
-              </span>
-            )}
           </SelectItem>
         </SelectContent>
       </Select>
+      {!isCodexConfigured && (
+        <span id={codexAvailabilityDescriptionId} className="sr-only">
+          Codex is unavailable because no credentials are configured.
+        </span>
+      )}
       {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
     </div>
   )
@@ -341,15 +345,14 @@ function QueuedTicketActions({
 }
 
 export function TicketDialog({
+  isCodexConfigured,
   ticket,
   onOpenChange,
 }: {
+  isCodexConfigured: boolean
   ticket: Doc<"tickets"> | null
   onOpenChange: (open: boolean) => void
 }) {
-  const { data: isCodexConfigured = false } = useQuery(
-    convexQuery(api.codexCredentials.isConfigured, {})
-  )
   const { data: details, isPending } = useQuery({
     ...convexAction(api.jira.issueDetails, {
       jiraKey: ticket?.jiraKey ?? "",

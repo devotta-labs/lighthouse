@@ -3,9 +3,12 @@ import { TrayArrowDownIcon } from "@phosphor-icons/react/dist/ssr"
 
 import { AppShell } from "@/components/app-shell"
 import { TriageBoard } from "@/components/triage-board"
+import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability"
 import { Button } from "@workspace/ui/components/button"
 
-export default function TriagePage() {
+export default async function TriagePage() {
+  const codexAvailability = await getExecutionHarnessAvailability("codex")
+
   return (
     <AppShell
       breadcrumbs={[
@@ -22,7 +25,7 @@ export default function TriagePage() {
           </Button>
         </div>
         <div className="min-h-0 flex-1">
-          <TriageBoard />
+          <TriageBoard isCodexConfigured={codexAvailability.available} />
         </div>
       </div>
     </AppShell>

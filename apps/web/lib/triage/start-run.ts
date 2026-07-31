@@ -4,11 +4,9 @@ import {
   buildTriagePrompt,
   createConvexRunSink,
   createRun,
-  ExecutionHarnessConfigurationError,
   type ExecutionHarnessProvider,
   fetchIssue,
   issueAttachments,
-  resolveExecutionHarnessConfig,
   ticketFields,
   ticketSnapshot,
 } from "@workspace/triage-agent"
@@ -17,6 +15,7 @@ import { start } from "workflow/api"
 
 import { getToken } from "@/lib/auth-server"
 import { authenticatedTriageConvexClient } from "@/lib/triage/convex"
+import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability"
 import { startHarborTriageRun } from "@/lib/triage/harbor"
 import { triageWorkflow } from "@/workflows/triage/workflow"
 
@@ -38,13 +37,9 @@ export async function startTriageRun(
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { ok: false, error: `Invalid ticket key: ${jiraKey}` }
   }
-  try {
-    resolveExecutionHarnessConfig(harness)
-  } catch (error) {
-    if (error instanceof ExecutionHarnessConfigurationError) {
-      return { ok: false, error: error.message }
-    }
-    throw error
+  const harnessAvailability = await getExecutionHarnessAvailability(harness)
+  if (!harnessAvailability.available) {
+    return { ok: false, error: harnessAvailability.error }
   }
   if (!process.env.VERCEL_OIDC_TOKEN) {
     return {

@@ -58,7 +58,7 @@ export function OnboardingFlow() {
   }
 
   const step: Step = steps[stepIndex] ?? "name"
-  const displayName = name ?? ""
+  const displayName = name ?? session.user.name ?? ""
 
   function goTo(nextIndex: number) {
     setError(undefined)
