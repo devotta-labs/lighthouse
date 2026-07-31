@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "codex:credential": "node scripts/put-codex-credential.mjs",
-    "dev": "convex dev --run seed:run",
+    "dev": "convex dev --run seed:development",
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
     "typecheck": "tsc --noEmit"

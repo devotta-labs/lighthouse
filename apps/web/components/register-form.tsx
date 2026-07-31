@@ -40,16 +40,6 @@ function validationMessage(error: unknown) {
   return "Check this field and try again."
 }
 
-function nameFromEmail(email: string) {
-  const localPart = email.split("@")[0] ?? ""
-  const cleaned = localPart.replace(/[._-]+/g, " ").trim()
-  if (!cleaned) return email
-  return cleaned
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ")
-}
-
 export function RegisterForm({
   className,
   ...props
@@ -68,7 +58,8 @@ export function RegisterForm({
         const signUpResult = await authClient.signUp.email({
           email: value.email,
           password: value.password,
-          name: nameFromEmail(value.email),
+          // Better Auth requires a name; onboarding collects the real value.
+          name: "",
         })
 
         if (signUpResult.error) {
