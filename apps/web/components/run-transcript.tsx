@@ -648,13 +648,12 @@ export function RunTranscript({
 }) {
   const [connection] = useState(createRunStreamConnection)
   const [workOpen, setWorkOpen] = useState(false)
-  const [loaderWord, setLoaderWord] = useState("Working")
+  const [loaderWord] = useState(
+    () =>
+      LOADER_WORDS[Math.floor(Math.random() * LOADER_WORDS.length)] ?? "Working"
+  )
 
   useEffect(() => connection.connect(), [connection])
-  useEffect(() => {
-    const index = Math.floor(Math.random() * LOADER_WORDS.length)
-    setLoaderWord(LOADER_WORDS[index] ?? "Working")
-  }, [])
 
   const { messages, status, error } = useChat<TriageUIMessage>({
     id: workflowRunId,
