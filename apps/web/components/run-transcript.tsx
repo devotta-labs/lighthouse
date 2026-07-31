@@ -652,11 +652,8 @@ export function RunTranscript({
 
   useEffect(() => connection.connect(), [connection])
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const index = Math.floor(Math.random() * LOADER_WORDS.length)
-      setLoaderWord(LOADER_WORDS[index] ?? "Working")
-    }, 0)
-    return () => window.clearTimeout(timer)
+    const index = Math.floor(Math.random() * LOADER_WORDS.length)
+    setLoaderWord(LOADER_WORDS[index] ?? "Working")
   }, [])
 
   const { messages, status, error } = useChat<TriageUIMessage>({
