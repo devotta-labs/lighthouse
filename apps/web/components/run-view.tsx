@@ -117,6 +117,7 @@ export function RunView({ runId }: { runId: string }) {
             workflowRunId={run.workflowRunId}
             runStatus={run.status}
             runError={run.error}
+            startedAt={run.startedAt}
             workedForMs={
               run.startedAt !== undefined && run.finishedAt !== undefined
                 ? run.finishedAt - run.startedAt

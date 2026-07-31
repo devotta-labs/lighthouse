@@ -47,6 +47,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@workspace/ui/components/message-scroller"
+import { PixelLoader } from "@workspace/ui/components/pixel-loader"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { formatDuration } from "@/lib/format-duration"
@@ -68,6 +69,15 @@ type ActivityItem =
 type Segment =
   | { kind: "text"; key: string; text: string }
   | { kind: "activity"; key: string; items: ActivityItem[] }
+
+const LOADER_WORDS = [
+  "Cooking",
+  "Vibing",
+  "Grinding",
+  "Working",
+  "Focusing",
+  "Building",
+]
 
 const PENDING_TOOL_STATES = new Set<ToolPartState>([
   "input-streaming",
@@ -595,21 +605,6 @@ function WorkedForHeader({
   )
 }
 
-function currentActivityLabel(messages: TriageUIMessage[]) {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-    if (!message || message.role === "user") continue
-    const resolved = resolveToolParts(message.parts)
-    for (let j = message.parts.length - 1; j >= 0; j--) {
-      const part = message.parts[j]
-      if (!part || !isToolUIPart(part)) continue
-      const current = resolved.get(part.toolCallId) ?? part
-      if (isPendingTool(current)) return describeToolPart(current).label
-    }
-  }
-  return "Working"
-}
-
 function createRunStreamConnection() {
   let controller: AbortController | null = null
 
@@ -640,6 +635,7 @@ export function RunTranscript({
   workflowRunId,
   runStatus,
   runError,
+  startedAt,
   workedForMs,
   onActivity,
   footer,
@@ -647,12 +643,17 @@ export function RunTranscript({
   workflowRunId: string
   runStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled"
   runError?: string
+  startedAt?: number
   workedForMs: number | null
   onActivity: (at: number) => void
   footer?: React.ReactNode
 }) {
   const [connection] = useState(createRunStreamConnection)
   const [workOpen, setWorkOpen] = useState(false)
+  const [loaderWord] = useState(
+    () =>
+      LOADER_WORDS[Math.floor(Math.random() * LOADER_WORDS.length)] ?? "Working"
+  )
 
   useEffect(() => connection.connect(), [connection])
 
@@ -668,7 +669,6 @@ export function RunTranscript({
   }, [messages, onActivity])
 
   const isStreaming = status === "submitted" || status === "streaming"
-  const liveLabel = useMemo(() => currentActivityLabel(messages), [messages])
   const collapsed =
     runStatus === "succeeded" && !isStreaming && messages.length > 0
   const finalResponse = useMemo(
@@ -715,7 +715,9 @@ export function RunTranscript({
             )}
             {isStreaming && (
               <Marker>
-                <MarkerContent className="shimmer">{liveLabel}…</MarkerContent>
+                <MarkerContent>
+                  <PixelLoader label={loaderWord} startedAt={startedAt} />
+                </MarkerContent>
               </Marker>
             )}
             {error && (
