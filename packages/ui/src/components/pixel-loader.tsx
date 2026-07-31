@@ -16,26 +16,31 @@ function formatElapsed(deciseconds: number) {
   return `${Math.floor(totalSeconds / 60)}m ${(totalSeconds % 60).toFixed(1)}s`
 }
 
-function ElapsedTimer() {
+function ElapsedTimer({ startedAt }: { startedAt?: number | null }) {
   const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {
     const start = Date.now()
     const timer = setInterval(
-      () => setElapsed(Math.round((Date.now() - start) / 100)),
+      () =>
+        setElapsed(
+          Math.max(0, Math.round((Date.now() - (startedAt ?? start)) / 100))
+        ),
       100
     )
     return () => clearInterval(timer)
-  }, [])
+  }, [startedAt])
 
   return <>{formatElapsed(elapsed)}</>
 }
 
 function PixelLoader({
   label = "Working",
+  startedAt,
   className,
 }: {
   label?: string
+  startedAt?: number | null
   className?: string
 }) {
   return (
@@ -71,7 +76,10 @@ function PixelLoader({
         {label}
       </span>
       <span className="shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">
-        <ElapsedTimer key={label} />
+        <ElapsedTimer
+          key={`${label}:${startedAt ?? ""}`}
+          startedAt={startedAt}
+        />
       </span>
     </span>
   )

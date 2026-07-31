@@ -635,6 +635,7 @@ export function RunTranscript({
   workflowRunId,
   runStatus,
   runError,
+  startedAt,
   workedForMs,
   onActivity,
   footer,
@@ -642,6 +643,7 @@ export function RunTranscript({
   workflowRunId: string
   runStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled"
   runError?: string
+  startedAt?: number
   workedForMs: number | null
   onActivity: (at: number) => void
   footer?: React.ReactNode
@@ -714,7 +716,7 @@ export function RunTranscript({
             {isStreaming && (
               <Marker>
                 <MarkerContent>
-                  <PixelLoader label={loaderWord} />
+                  <PixelLoader label={loaderWord} startedAt={startedAt} />
                 </MarkerContent>
               </Marker>
             )}
