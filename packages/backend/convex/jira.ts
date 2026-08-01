@@ -102,6 +102,41 @@ type JiraIssueResponse = {
   }
 }
 
+type JiraIssueMetadataResponse = {
+  fields: Pick<
+    JiraIssueResponse["fields"],
+    "created" | "status" | "issuetype" | "reporter" | "versions"
+  >
+}
+
+export const issueMetadata = action({
+  args: { jiraKey: v.string() },
+  handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
+    const url = new URL(
+      `${JIRA_BASE_URL}/rest/api/3/issue/${encodeURIComponent(clean(args.jiraKey))}`
+    )
+    url.searchParams.set("fields", "status,issuetype,versions,created,reporter")
+
+    const response = await fetch(url, { headers: JIRA_HEADERS })
+    if (!response.ok) {
+      throw new Error(`Jira issue fetch failed with status ${response.status}`)
+    }
+    const data = (await response.json()) as JiraIssueMetadataResponse
+
+    return {
+      status: data.fields.status?.name,
+      issueType: data.fields.issuetype?.name,
+      reporter: data.fields.reporter?.displayName,
+      createdAt: data.fields.created,
+      affectedVersions: (data.fields.versions ?? [])
+        .map((version) => version.name)
+        .filter((name): name is string => Boolean(name)),
+    }
+  },
+})
+
 export const issueDetails = action({
   args: { jiraKey: v.string() },
   handler: async (ctx, args) => {

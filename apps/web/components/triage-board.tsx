@@ -138,7 +138,11 @@ function BoardColumn({
   )
 }
 
-export function TriageBoard() {
+export function TriageBoard({
+  isCodexConfigured,
+}: {
+  isCodexConfigured: boolean
+}) {
   const { data: tickets, isPending } = useQuery(
     convexQuery(api.tickets.board, {})
   )
@@ -174,6 +178,7 @@ export function TriageBoard() {
         ))}
       </div>
       <TicketDialog
+        isCodexConfigured={isCodexConfigured}
         ticket={selectedTicket}
         onOpenChange={(open) => {
           if (!open) setSelectedTicketId(null)

@@ -1,6 +1,6 @@
 import { v } from "convex/values"
 
-import { env, mutation } from "./_generated/server"
+import { env, mutation, query } from "./_generated/server"
 
 function authorize(secret: string): void {
   if (!env.CODEX_CREDENTIAL_POOL_SECRET) {
@@ -10,6 +10,16 @@ function authorize(secret: string): void {
     throw new Error("Invalid credential pool secret")
   }
 }
+
+export const isConfigured = query({
+  args: { secret: v.string() },
+  handler: async (ctx, args) => {
+    authorize(args.secret)
+
+    const credentials = await ctx.db.query("codexCredentials").take(1)
+    return credentials.length > 0
+  },
+})
 
 export const put = mutation({
   args: {

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { convexQuery } from "@convex-dev/react-query"
+import { convexAction, convexQuery } from "@convex-dev/react-query"
 import { useQuery } from "@tanstack/react-query"
 import {
   ClockIcon,
@@ -19,10 +19,19 @@ import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon"
 import { formatDuration } from "@/lib/format-duration"
 import { RUN_STATUS_LABELS, RUN_STATUS_STYLES } from "@/lib/triage/status"
 
-const formatTime = (value: number) =>
-  new Date(value).toLocaleTimeString("en-GB", {
+const formatDateTime = (value: number) =>
+  new Date(value).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
     hour: "2-digit",
     minute: "2-digit",
+  })
+
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   })
 
 function useTicker(active: boolean) {
@@ -106,12 +115,55 @@ function ArtifactSection({ run }: { run: Doc<"triageRuns"> }) {
   )
 }
 
+function TicketRow({
+  label,
+  children,
+}: {
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-start gap-3 text-xs">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="ml-auto min-w-0 text-right font-medium">{children}</span>
+    </div>
+  )
+}
+
+function TicketSection({ jiraKey }: { jiraKey: string }) {
+  const { data: details } = useQuery({
+    ...convexAction(api.jira.issueMetadata, { jiraKey }),
+    staleTime: 5 * 60 * 1000,
+  })
+
+  return (
+    <div className="space-y-2 border-t px-3 py-2.5">
+      <div className="text-xs font-medium text-muted-foreground">Ticket</div>
+      <div className="space-y-1.5">
+        <TicketRow label="Reporter">{details?.reporter ?? "—"}</TicketRow>
+        <TicketRow label="Created">
+          {details?.createdAt ? formatDate(details.createdAt) : "—"}
+        </TicketRow>
+        <TicketRow label="Issue type">{details?.issueType ?? "—"}</TicketRow>
+        <TicketRow label="Jira status">{details?.status ?? "—"}</TicketRow>
+        <TicketRow label="Affected versions">
+          {details?.affectedVersions.join(", ") || "—"}
+        </TicketRow>
+      </div>
+    </div>
+  )
+}
+
 export function RunStatusWidget({
   run,
+  jiraKey,
   lastActivityAt,
+  className,
 }: {
   run: Doc<"triageRuns">
+  jiraKey: string | null
   lastActivityAt: number | null
+  className?: string
 }) {
   const isLive = run.status === "queued" || run.status === "running"
   const now = useTicker(isLive)
@@ -119,7 +171,13 @@ export function RunStatusWidget({
     run.startedAt === undefined ? null : (run.finishedAt ?? now) - run.startedAt
 
   return (
-    <div className="w-72 rounded-xl border bg-background/90 shadow-sm backdrop-blur">
+    <div
+      data-slot="run-status-widget"
+      className={cn(
+        "w-72 rounded-xl border bg-background/90 shadow-sm backdrop-blur",
+        className
+      )}
+    >
       <div className="flex items-center justify-between px-3 py-2.5">
         <span className="text-xs font-medium text-muted-foreground">Run</span>
         <span
@@ -148,12 +206,14 @@ export function RunStatusWidget({
           {elapsed === null ? "—" : formatDuration(elapsed)}
         </WidgetRow>
         <WidgetRow icon={<PlayIcon />} label="Started at">
-          {run.startedAt === undefined ? "—" : formatTime(run.startedAt)}
+          {run.startedAt === undefined ? "—" : formatDateTime(run.startedAt)}
         </WidgetRow>
         <WidgetRow icon={<PulseIcon />} label="Last activity at">
-          {lastActivityAt === null ? "—" : formatTime(lastActivityAt)}
+          {lastActivityAt === null ? "—" : formatDateTime(lastActivityAt)}
         </WidgetRow>
       </div>
+
+      {jiraKey !== null && <TicketSection jiraKey={jiraKey} />}
 
       {run.error !== undefined && (
         <div className="flex items-start gap-2 border-t px-3 py-2.5 text-xs text-red-600">

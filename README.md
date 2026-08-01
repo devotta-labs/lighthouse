@@ -31,17 +31,17 @@ pnpm --dir packages/backend exec convex env set BETTER_AUTH_SECRET "$(openssl ra
 pnpm --dir packages/backend exec convex env set SITE_URL http://localhost:3000
 ```
 
-The first operator account is created by the seed from deployment environment
-variables, so no credentials live in this repository. Choose your own values and
-set them on the deployment you develop against:
+When Convex starts through `pnpm dev`, its development seed creates this
+operator account automatically:
 
-```bash
-pnpm --dir packages/backend exec convex env set SEED_USER_EMAIL you@example.com
-pnpm --dir packages/backend exec convex env set SEED_USER_PASSWORD "$(openssl rand -base64 24)"
+```text
+Email: admin@dhis2.org
+Password: district
 ```
 
-When either variable is missing the seed skips operator creation and only seeds
-sample tickets.
+This works with both local and cloud development deployments. Production deploys
+do not run the development seed. Re-running it is safe; if the operator already
+exists it is left unchanged.
 
 Copy the URLs created by `convex dev` into `apps/web/.env.local`:
 
@@ -53,11 +53,11 @@ CONVEX_URL=https://your-deployment.convex.cloud
 
 Configure the same values in the web deployment environment.
 
-`pnpm dev` runs the idempotent Convex seed on startup. It creates the operator
-from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`, seeds sample tickets, and marks
-any run that predates workflow capability tokens as failed so it cannot stay
-stuck in `queued` or `running`. On deployments that are not seeded, run that
-reconciliation once after deploying:
+`pnpm dev` runs the idempotent Convex development setup on startup. It creates
+the operator above and marks any run that predates workflow capability tokens as
+failed so it cannot stay stuck in `queued` or `running`. It does not seed sample
+tickets. Production deployment does not invoke this setup. Run the
+reconciliation alone once after deploying:
 
 ```bash
 pnpm --dir packages/backend exec convex run migrations:failRunsWithoutCapability
@@ -73,7 +73,7 @@ Better Auth:
 curl -c /tmp/factory-auth-cookies \
   -H 'origin: http://localhost:3000' \
   -H 'content-type: application/json' \
-  -d "{\"email\":\"$SEED_USER_EMAIL\",\"password\":\"$SEED_USER_PASSWORD\"}" \
+  -d '{"email":"admin@dhis2.org","password":"district"}' \
   http://localhost:3000/api/auth/sign-in/email
 
 curl -b /tmp/factory-auth-cookies \

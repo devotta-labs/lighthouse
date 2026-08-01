@@ -1,32 +1,59 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { convexQuery } from "@convex-dev/react-query"
 import { useQuery } from "@tanstack/react-query"
 import {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
+  InfoIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { api } from "@workspace/backend/convex/_generated/api"
 import type { Id } from "@workspace/backend/convex/_generated/dataModel"
 import { Button } from "@workspace/ui/components/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@workspace/ui/components/popover"
 import { Skeleton } from "@workspace/ui/components/skeleton"
-import { cn } from "@workspace/ui/lib/utils"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip"
 
 import { RunResultCard } from "@/components/run-result-card"
 import { RunStatusWidget } from "@/components/run-status-widget"
 import { RunTranscript } from "@/components/run-transcript"
-import {
-  RUN_STATUS_LABELS,
-  RUN_STATUS_STYLES,
-  TICKET_STATUS_LABELS,
-} from "@/lib/triage/status"
+import { TICKET_STATUS_LABELS } from "@/lib/triage/status"
+
+const WIDE_RUN_LAYOUT_QUERY = "(min-width: 1536px)"
+
+function subscribeToWideRunLayout(onChange: () => void) {
+  const mediaQuery = window.matchMedia(WIDE_RUN_LAYOUT_QUERY)
+  mediaQuery.addEventListener("change", onChange)
+  return () => mediaQuery.removeEventListener("change", onChange)
+}
+
+function getWideRunLayoutSnapshot() {
+  return window.matchMedia(WIDE_RUN_LAYOUT_QUERY).matches
+}
+
+function useWideRunLayout() {
+  return useSyncExternalStore(
+    subscribeToWideRunLayout,
+    getWideRunLayoutSnapshot,
+    () => false
+  )
+}
 
 export function RunView({ runId }: { runId: string }) {
   const [lastActivityAt, setLastActivityAt] = useState<number | null>(null)
   const onActivity = useCallback((at: number) => setLastActivityAt(at), [])
+  const isWideRunLayout = useWideRunLayout()
 
   const { data, isPending, isError } = useQuery(
     convexQuery(api.runs.watch, { runId: runId as Id<"triageRuns"> })
@@ -76,11 +103,29 @@ export function RunView({ runId }: { runId: string }) {
           <ArrowLeftIcon className="size-3.5" />
           Board
         </Link>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 lg:ml-5">
           <span className="shrink-0 font-mono text-xs text-muted-foreground">
             {ticket?.jiraKey ?? "Unknown ticket"}
           </span>
-          <h1 className="truncate text-sm font-medium">{summary}</h1>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <h1
+                  tabIndex={0}
+                  className="max-w-2xl truncate text-sm font-medium"
+                >
+                  {summary}
+                </h1>
+              }
+            />
+            <TooltipContent
+              side="bottom"
+              align="start"
+              className="max-w-sm leading-relaxed"
+            >
+              {summary}
+            </TooltipContent>
+          </Tooltip>
           {ticket && (
             <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               {TICKET_STATUS_LABELS[ticket.status]}
@@ -88,14 +133,28 @@ export function RunView({ runId }: { runId: string }) {
           )}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-3">
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5 text-xs font-medium lg:hidden",
-              RUN_STATUS_STYLES[run.status]
-            )}
-          >
-            {RUN_STATUS_LABELS[run.status]}
-          </span>
+          {!isWideRunLayout && (
+            <Popover>
+              <PopoverTrigger
+                aria-label="Show run details"
+                render={<Button variant="ghost" size="icon-sm" />}
+              >
+                <InfoIcon />
+              </PopoverTrigger>
+              <PopoverContent
+                aria-label="Run details"
+                align="end"
+                className="w-72 p-0"
+              >
+                <RunStatusWidget
+                  run={run}
+                  jiraKey={ticket?.jiraKey ?? null}
+                  lastActivityAt={lastActivityAt}
+                  className="w-full border-0 shadow-none"
+                />
+              </PopoverContent>
+            </Popover>
+          )}
           {ticket && (
             <a
               href={ticket.jiraUrl}
@@ -137,9 +196,15 @@ export function RunView({ runId }: { runId: string }) {
             </p>
           </div>
         )}
-        <div className="absolute top-4 right-4 z-10 hidden lg:block">
-          <RunStatusWidget run={run} lastActivityAt={lastActivityAt} />
-        </div>
+        {isWideRunLayout && (
+          <div className="absolute top-4 right-4 z-10">
+            <RunStatusWidget
+              run={run}
+              jiraKey={ticket?.jiraKey ?? null}
+              lastActivityAt={lastActivityAt}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

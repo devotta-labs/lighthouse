@@ -10,6 +10,7 @@ import {
   type DynamicToolUIPart,
   type ToolUIPart,
 } from "ai"
+import { AnimatePresence, MotionConfig, motion } from "motion/react"
 import type { TriageUIMessage, TriageUITools } from "@workspace/triage-agent"
 import { z } from "zod"
 import {
@@ -84,6 +85,16 @@ const PENDING_TOOL_STATES = new Set<ToolPartState>([
   "input-available",
   "approval-requested",
 ])
+
+const DISCLOSURE_TRANSITION = {
+  duration: 0.24,
+  ease: [0.32, 0.72, 0, 1] as const,
+}
+
+const LAYOUT_TRANSITION = {
+  duration: 0.22,
+  ease: [0.32, 0.72, 0, 1] as const,
+}
 
 const isPendingTool = (part: TriageToolPart) =>
   PENDING_TOOL_STATES.has(part.state)
@@ -404,15 +415,60 @@ function ToolDetail({ part }: { part: TriageToolPart }) {
   )
 }
 
+function AnimatedDisclosure({
+  open,
+  children,
+}: {
+  open: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          className="overflow-hidden"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={DISCLOSURE_TRANSITION}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+function DisclosureCaret({ open }: { open: boolean }) {
+  return (
+    <motion.span
+      className="flex size-3 shrink-0"
+      initial={false}
+      animate={{ rotate: open ? 90 : 0 }}
+      transition={LAYOUT_TRANSITION}
+    >
+      <CaretRightIcon className="size-3" />
+    </motion.span>
+  )
+}
+
 function ToolRow({ part }: { part: TriageToolPart }) {
   const [open, setOpen] = useState(false)
   const { icon: RowIcon, label } = describeToolPart(part)
   const pending = isPendingTool(part)
   const failed = isFailedTool(part)
   return (
-    <div className="min-w-0">
+    <motion.div
+      layout="position"
+      className="min-w-0"
+      initial={{ opacity: 0, y: -3 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -3 }}
+      transition={LAYOUT_TRANSITION}
+    >
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className="flex w-full min-w-0 items-center gap-2 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
@@ -430,8 +486,10 @@ function ToolRow({ part }: { part: TriageToolPart }) {
           <WarningCircleIcon className="size-3.5 shrink-0 text-red-500" />
         )}
       </button>
-      {open && <ToolDetail part={part} />}
-    </div>
+      <AnimatedDisclosure open={open}>
+        <ToolDetail part={part} />
+      </AnimatedDisclosure>
+    </motion.div>
   )
 }
 
@@ -439,21 +497,29 @@ function ReasoningRow({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   const firstLine = text.trim().split("\n")[0] ?? ""
   return (
-    <div className="min-w-0">
+    <motion.div
+      layout="position"
+      className="min-w-0"
+      initial={{ opacity: 0, y: -3 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -3 }}
+      transition={LAYOUT_TRANSITION}
+    >
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className="flex w-full min-w-0 items-center gap-2 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <BrainIcon className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate italic">{firstLine}</span>
       </button>
-      {open && (
+      <AnimatedDisclosure open={open}>
         <p className="mt-1 mb-2 rounded-md border border-dashed bg-muted/30 p-2 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground italic">
           {text}
         </p>
-      )}
-    </div>
+      </AnimatedDisclosure>
+    </motion.div>
   )
 }
 
@@ -467,36 +533,34 @@ function ActivityGroup({ items }: { items: ActivityItem[] }) {
   const [toggled, setToggled] = useState<boolean | null>(null)
   const open = toggled ?? live
   return (
-    <div>
+    <motion.div layout="position" transition={LAYOUT_TRANSITION}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setToggled(!open)}
         className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
-        <CaretRightIcon
-          className={cn(
-            "size-3 shrink-0 transition-transform",
-            open && "rotate-90"
-          )}
-        />
+        <DisclosureCaret open={open} />
         <span className={cn(live && "shimmer")}>{groupSummary(items)}</span>
         <span className="text-muted-foreground/60 tabular-nums">
           {items.length}
         </span>
         {failed && <WarningCircleIcon className="size-3.5 text-red-500" />}
       </button>
-      {open && (
+      <AnimatedDisclosure open={open}>
         <div className="mt-2 ml-[5px] space-y-0.5 border-l pl-4">
-          {items.map((item) =>
-            item.kind === "tool" ? (
-              <ToolRow key={item.key} part={item.part} />
-            ) : (
-              <ReasoningRow key={item.key} text={item.text} />
-            )
-          )}
+          <AnimatePresence initial={false}>
+            {items.map((item) =>
+              item.kind === "tool" ? (
+                <ToolRow key={item.key} part={item.part} />
+              ) : (
+                <ReasoningRow key={item.key} text={item.text} />
+              )
+            )}
+          </AnimatePresence>
         </div>
-      )}
-    </div>
+      </AnimatedDisclosure>
+    </motion.div>
   )
 }
 
@@ -549,20 +613,32 @@ function TranscriptMessage({
   const segments = segmentParts(message.id, message.parts)
   if (segments.length === 0) return null
   return (
-    <div className="flex flex-col gap-4">
-      {segments.map((segment, index) =>
-        segment.kind === "text" ? (
-          <Response
-            key={segment.key}
-            isAnimating={streaming && index === segments.length - 1}
-          >
-            {segment.text}
-          </Response>
-        ) : (
-          <ActivityGroup key={segment.key} items={segment.items} />
-        )
-      )}
-    </div>
+    <MotionConfig reducedMotion="user">
+      <motion.div layout="position" className="flex flex-col gap-4">
+        <AnimatePresence initial={false}>
+          {segments.map((segment, index) => (
+            <motion.div
+              layout="position"
+              key={segment.key}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={LAYOUT_TRANSITION}
+            >
+              {segment.kind === "text" ? (
+                <Response
+                  isAnimating={streaming && index === segments.length - 1}
+                >
+                  {segment.text}
+                </Response>
+              ) : (
+                <ActivityGroup items={segment.items} />
+              )}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </motion.div>
+    </MotionConfig>
   )
 }
 

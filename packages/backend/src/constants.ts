@@ -17,4 +17,8 @@ export const ALLOWED_ARTIFACT_TYPES = [
 
 export type AllowedArtifactType = (typeof ALLOWED_ARTIFACT_TYPES)[number]
 
-export const SEED_USER_NAME = "Factory Operator"
+export const DEVELOPMENT_SEED_USER = {
+  name: "Admin",
+  email: "admin@dhis2.org",
+  password: "district",
+} as const

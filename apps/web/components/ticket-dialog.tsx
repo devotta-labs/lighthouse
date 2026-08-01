@@ -1,6 +1,6 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState, useTransition } from "react"
+import { useId, useLayoutEffect, useRef, useState, useTransition } from "react"
 import { convexAction } from "@convex-dev/react-query"
 import { useQuery } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
@@ -235,13 +235,16 @@ function TicketDescription({
 
 function OpenTicketActions({
   ticket,
+  isCodexConfigured,
   onStarted,
 }: {
   ticket: Doc<"tickets">
+  isCodexConfigured: boolean
   onStarted: () => void
 }) {
   const [isStarting, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const codexAvailabilityDescriptionId = useId()
 
   const handleStart = (harness: ExecutionHarnessProvider) => {
     setError(null)
@@ -267,6 +270,9 @@ function OpenTicketActions({
         }}
       >
         <SelectTrigger
+          aria-describedby={
+            isCodexConfigured ? undefined : codexAvailabilityDescriptionId
+          }
           aria-label="Start triage with"
           className="mt-2 w-full border-transparent bg-primary text-primary-foreground hover:bg-primary/80 [&>svg:last-child]:text-primary-foreground/70"
           disabled={isStarting}
@@ -281,12 +287,17 @@ function OpenTicketActions({
             <HarnessIcon provider="claude-code" />
             Claude
           </SelectItem>
-          <SelectItem value="codex">
+          <SelectItem value="codex" disabled={!isCodexConfigured}>
             <HarnessIcon provider="codex" />
             Codex
           </SelectItem>
         </SelectContent>
       </Select>
+      {!isCodexConfigured && (
+        <span id={codexAvailabilityDescriptionId} className="sr-only">
+          Codex is unavailable because no credentials are configured.
+        </span>
+      )}
       {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
     </div>
   )
@@ -334,9 +345,11 @@ function QueuedTicketActions({
 }
 
 export function TicketDialog({
+  isCodexConfigured,
   ticket,
   onOpenChange,
 }: {
+  isCodexConfigured: boolean
   ticket: Doc<"tickets"> | null
   onOpenChange: (open: boolean) => void
 }) {
@@ -378,6 +391,7 @@ export function TicketDialog({
               {ticket.status === "open" ? (
                 <OpenTicketActions
                   ticket={ticket}
+                  isCodexConfigured={isCodexConfigured}
                   onStarted={() => onOpenChange(false)}
                 />
               ) : ticket.status === "queued" && ticket.latestRunId ? (
