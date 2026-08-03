@@ -37,6 +37,8 @@ export async function startTriage(
 
 export type CancelTriageResult = { ok: true } | { ok: false; error: string }
 
+const MAX_FINALIZATION_BATCHES = 100
+
 export async function cancelTriage(
   convexRunId: string
 ): Promise<CancelTriageResult> {
@@ -62,14 +64,15 @@ export async function cancelTriage(
       destroySandbox: destroyTriageSandbox,
       stopExternalSandbox: stopExternalTriageSandbox,
     })
-    let finalized = false
-    while (!finalized) {
+    for (let attempt = 0; attempt < MAX_FINALIZATION_BATCHES; attempt++) {
       const result = await client.mutation(api.runs.finalizeCancellation, {
         runId,
       })
-      finalized = result.done
+      if (result.done) return { ok: true }
     }
-    return { ok: true }
+    throw new Error(
+      "Cancellation cleanup exceeded the maximum number of batches."
+    )
   } catch (error) {
     return { ok: false, error: String(error) }
   }

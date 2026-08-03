@@ -118,6 +118,35 @@ test("tolerates structured missing-resource errors but not configuration errors"
   )
 })
 
+test("checks all missing-resource signals", async () => {
+  await teardownTriageRun(
+    "run-1",
+    { workflowRunId: "workflow-1", externalSandboxName: null, started: true },
+    {
+      cancelWorkflow: async () => {
+        const error = new Error("unexpected status")
+        error.name = "WorkflowRunNotFoundError"
+        Object.assign(error, { status: 500 })
+        throw error
+      },
+      destroySandbox: async () => {},
+      stopExternalSandbox: async () => {},
+    }
+  )
+
+  await teardownTriageRun(
+    "run-1",
+    { workflowRunId: null, externalSandboxName: null, started: true },
+    {
+      cancelWorkflow: async () => {},
+      destroySandbox: async () => {
+        throw Object.assign(new Error("resource not found"), { code: "other" })
+      },
+      stopExternalSandbox: async () => {},
+    }
+  )
+})
+
 test("propagates real teardown failures", async () => {
   await assert.rejects(
     teardownTriageRun(

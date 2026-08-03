@@ -41,23 +41,19 @@ function nameOf(error: unknown): string | undefined {
 
 function isMissingResource(error: unknown): boolean {
   const status = statusOf(error)
-  if (status !== undefined) return status === 404 || status === 410
   const name = nameOf(error)
-  if (
-    name === "WorkflowRunNotFoundError" ||
-    name === "WorkflowRunCancelledError"
-  ) {
-    return true
-  }
   const code = codeOf(error)
-  if (code !== undefined) {
-    return (
-      code === "WORKFLOW_RUN_NOT_FOUND" || code === "workflow_run_not_found"
-    )
-  }
   const message = error instanceof Error ? error.message : String(error)
-  return /\b404\b|not found|does not exist|already (?:deleted|stopped|cancelled)/i.test(
-    message
+  return (
+    status === 404 ||
+    status === 410 ||
+    name === "WorkflowRunNotFoundError" ||
+    name === "WorkflowRunCancelledError" ||
+    code === "WORKFLOW_RUN_NOT_FOUND" ||
+    code === "workflow_run_not_found" ||
+    /\b404\b|not found|does not exist|already (?:deleted|stopped|cancelled)/i.test(
+      message
+    )
   )
 }
 
