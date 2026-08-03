@@ -34,9 +34,9 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
       await sleep("10s")
     }
 
-    while (state.status === "running" || state.status === "timed_out") {
+    do {
       state = await runTriageSlice({ state, input })
-    }
+    } while (state.status === "ready_for_next_step")
   } catch (error) {
     await failTriageRun({
       convexRunId: input.convexRunId,

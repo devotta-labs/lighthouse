@@ -14,14 +14,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/harness": "^1.0.43",
-    "@ai-sdk/harness-claude-code": "^1.0.44",
-    "@ai-sdk/harness-codex": "^1.0.45",
-    "@ai-sdk/sandbox-vercel": "^1.0.43",
-    "@ai-sdk/workflow": "^1.0.37",
+    "@ai-sdk/harness": "^1.0.54",
+    "@ai-sdk/harness-claude-code": "^1.0.55",
+    "@ai-sdk/harness-codex": "^1.0.56",
+    "@ai-sdk/sandbox-vercel": "^1.0.54",
+    "@ai-sdk/workflow": "^1.0.48",
     "@vercel/sandbox": "^2.8.0",
     "@workspace/backend": "workspace:*",
-    "ai": "^7.0.37",
+    "ai": "^7.0.48",
     "convex": "^1.42.3",
     "zod": "^4.4.3"
   },
