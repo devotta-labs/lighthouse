@@ -7,15 +7,13 @@ import { Input } from "@workspace/ui/components/input"
 import { StepFooter, StepHeader, StepItem } from "./step-primitives"
 
 export function NameStep({
-  initialName,
   saving,
   onContinue,
 }: {
-  initialName: string
   saving: boolean
   onContinue: (name: string) => void
 }) {
-  const [name, setName] = useState(initialName)
+  const [name, setName] = useState("")
   const trimmed = name.trim()
 
   return (

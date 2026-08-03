@@ -108,40 +108,97 @@ export const attachWorkflow = mutation({
     runId: v.id("triageRuns"),
     workflowRunId: v.string(),
     workflowToken: v.string(),
+    externalSandboxName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await requireRunCapability(ctx, args.runId, args.workflowToken)
-    await ctx.db.patch(args.runId, { workflowRunId: args.workflowRunId })
+    await ctx.db.patch(args.runId, {
+      workflowRunId: args.workflowRunId,
+      ...(args.externalSandboxName
+        ? { externalSandboxName: args.externalSandboxName }
+        : {}),
+    })
   },
 })
 
-export const cancelQueued = mutation({
+export const requestCancellation = mutation({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
     await requireAuthenticatedUser(ctx)
 
     const run = await ctx.db.get(args.runId)
-    if (!run || run.status !== "queued") return null
+    if (!run) return { status: "already_deleted" as const }
+    if (run.status === "succeeded" || run.status === "failed") {
+      return { status: "finished" as const }
+    }
+    if (run.status === "queued" || run.status === "running") {
+      await ctx.db.patch(args.runId, { status: "cancelling" })
+    }
+    return {
+      status: "claimed" as const,
+      workflowRunId: run.workflowRunId ?? null,
+      externalSandboxName: run.externalSandboxName ?? null,
+      started: run.startedAt !== undefined,
+    }
+  },
+})
 
-    await ctx.db.patch(args.runId, {
-      status: "cancelled",
-      finishedAt: Date.now(),
-    })
+const CANCELLATION_BATCH_SIZE = 50
+
+export const finalizeCancellation = mutation({
+  args: { runId: v.id("triageRuns") },
+  handler: async (ctx, args) => {
+    await requireAuthenticatedUser(ctx)
+
+    const run = await ctx.db.get(args.runId)
+    if (!run) return { done: true as const }
+    if (run.status !== "cancelling") {
+      throw new Error(`Run is ${run.status}, expected cancelling`)
+    }
+
+    const artifacts = await ctx.db
+      .query("artifacts")
+      .withIndex("by_runId", (q) => q.eq("runId", args.runId))
+      .take(CANCELLATION_BATCH_SIZE + 1)
+    const artifactsToDelete = artifacts.slice(0, CANCELLATION_BATCH_SIZE)
+    for (const artifact of artifactsToDelete) {
+      await ctx.storage.delete(artifact.storageId)
+      await ctx.db.delete(artifact._id)
+    }
+    if (artifacts.length > CANCELLATION_BATCH_SIZE) {
+      return { done: false as const }
+    }
+
+    const remainingBatchSize =
+      CANCELLATION_BATCH_SIZE - artifactsToDelete.length
+    const feedback = await ctx.db
+      .query("harnessFeedback")
+      .withIndex("by_runId", (q) => q.eq("runId", args.runId))
+      .take(remainingBatchSize + 1)
+    const feedbackToDelete = feedback.slice(0, remainingBatchSize)
+    for (const row of feedbackToDelete) await ctx.db.delete(row._id)
+    if (feedback.length > remainingBatchSize) {
+      return { done: false as const }
+    }
+
+    const leases = await ctx.db
+      .query("codexCredentials")
+      .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", args.runId))
+      .collect()
+    for (const lease of leases) {
+      await ctx.db.patch(lease._id, { leasedByRunId: undefined })
+    }
 
     const ticket = await ctx.db.get(run.ticketId)
-    if (
-      ticket?.latestRunId === args.runId &&
-      ticket.status === "queued" &&
-      ticket.statusSource !== "human"
-    ) {
+    if (ticket?.latestRunId === args.runId) {
       await ctx.db.patch(run.ticketId, {
         status: "open",
         statusSource: "agent",
         latestRunId: undefined,
       })
     }
-
-    return { workflowRunId: run.workflowRunId ?? null }
+    await ctx.db.delete(args.runId)
+    return { done: true as const }
   },
 })
 
@@ -162,7 +219,16 @@ export const claim = mutation({
         q.eq("harness", run.harness).eq("status", "running")
       )
       .take(MAX_CONCURRENT_RUNS[run.harness])
-    if (activeRuns.length >= MAX_CONCURRENT_RUNS[run.harness]) {
+    const cancellingRuns = await ctx.db
+      .query("triageRuns")
+      .withIndex("by_harness_and_status", (q) =>
+        q.eq("harness", run.harness).eq("status", "cancelling")
+      )
+      .take(MAX_CONCURRENT_RUNS[run.harness])
+    if (
+      activeRuns.length + cancellingRuns.length >=
+      MAX_CONCURRENT_RUNS[run.harness]
+    ) {
       return "at_capacity"
     }
 

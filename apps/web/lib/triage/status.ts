@@ -14,17 +14,17 @@ export const TICKET_STATUS_LABELS: Record<Doc<"tickets">["status"], string> = {
 export const RUN_STATUS_LABELS: Record<Doc<"triageRuns">["status"], string> = {
   queued: "Queued",
   running: "Running",
+  cancelling: "Cancelling",
   succeeded: "Succeeded",
   failed: "Failed",
-  cancelled: "Cancelled",
 }
 
 export const RUN_STATUS_STYLES: Record<Doc<"triageRuns">["status"], string> = {
   queued: "bg-muted text-muted-foreground",
   running: "bg-blue-500/10 text-blue-600",
+  cancelling: "bg-muted text-muted-foreground",
   succeeded: "bg-emerald-500/10 text-emerald-600",
   failed: "bg-red-500/10 text-red-600",
-  cancelled: "bg-muted text-muted-foreground",
 }
 
 export type RunResult = NonNullable<Doc<"triageRuns">["result"]>

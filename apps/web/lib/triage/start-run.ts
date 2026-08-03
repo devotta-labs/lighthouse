@@ -10,6 +10,7 @@ import {
   issueAttachments,
   ticketFields,
   ticketSnapshot,
+  triageSessionId,
 } from "@workspace/triage-agent"
 import { api } from "@workspace/backend/convex/_generated/api"
 import { start } from "workflow/api"
@@ -78,7 +79,7 @@ export async function startTriageRun(
           harness,
           prompt: buildTriagePrompt(issue),
           convexRunId: runId,
-          sessionId: `triage-${runId}`,
+          sessionId: triageSessionId(runId),
           attachments: issueAttachments(issue),
           workflowToken,
           ...(options.sandboxName ? { sandboxName: options.sandboxName } : {}),
@@ -88,6 +89,9 @@ export async function startTriageRun(
         runId,
         workflowRunId: run.runId,
         workflowToken,
+        ...(options.sandboxName
+          ? { externalSandboxName: options.sandboxName }
+          : {}),
       })
 
       return {

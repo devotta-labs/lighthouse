@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 import "@workspace/ui/globals.css"
 import { ConvexClientProvider } from "@/components/convex-client-provider"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@workspace/ui/components/sonner"
 import { getToken } from "@/lib/auth-server"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -33,6 +34,7 @@ export default async function RootLayout({
     >
       <body>
         <ThemeProvider>
+          <Toaster />
           <ConvexClientProvider initialToken={initialToken}>
             {children}
           </ConvexClientProvider>

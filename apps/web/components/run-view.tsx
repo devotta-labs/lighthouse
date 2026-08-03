@@ -7,12 +7,20 @@ import { useQuery } from "@tanstack/react-query"
 import {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
-  InfoIcon,
+  DotsThreeIcon,
+  ListMagnifyingGlassIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { api } from "@workspace/backend/convex/_generated/api"
 import type { Id } from "@workspace/backend/convex/_generated/dataModel"
 import { Button } from "@workspace/ui/components/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu"
 import {
   Popover,
   PopoverContent,
@@ -28,6 +36,10 @@ import {
 import { RunResultCard } from "@/components/run-result-card"
 import { RunStatusWidget } from "@/components/run-status-widget"
 import { RunTranscript } from "@/components/run-transcript"
+import {
+  CancelRunDialog,
+  useCancelTriage,
+} from "@/components/cancel-run-dialog"
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status"
 
 const WIDE_RUN_LAYOUT_QUERY = "(min-width: 1536px)"
@@ -54,12 +66,14 @@ export function RunView({ runId }: { runId: string }) {
   const [lastActivityAt, setLastActivityAt] = useState<number | null>(null)
   const onActivity = useCallback((at: number) => setLastActivityAt(at), [])
   const isWideRunLayout = useWideRunLayout()
+  const [isConfirming, setIsConfirming] = useState(false)
 
   const { data, isPending, isError } = useQuery(
     convexQuery(api.runs.watch, { runId: runId as Id<"triageRuns"> })
   )
 
   const run = data?.run
+  const cancel = useCancelTriage(runId, () => setIsConfirming(false))
 
   if (isPending) {
     return (
@@ -92,6 +106,10 @@ export function RunView({ runId }: { runId: string }) {
 
   const ticket = data.ticket
   const summary = ticket?.summary ?? run.ticketSnapshot.summary
+  const isCancellable =
+    run.status === "queued" ||
+    run.status === "running" ||
+    run.status === "cancelling"
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -139,7 +157,7 @@ export function RunView({ runId }: { runId: string }) {
                 aria-label="Show run details"
                 render={<Button variant="ghost" size="icon-sm" />}
               >
-                <InfoIcon />
+                <ListMagnifyingGlassIcon />
               </PopoverTrigger>
               <PopoverContent
                 aria-label="Run details"
@@ -155,21 +173,61 @@ export function RunView({ runId }: { runId: string }) {
               </PopoverContent>
             </Popover>
           )}
-          {ticket && (
-            <a
-              href={ticket.jiraUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ArrowSquareOutIcon className="size-3.5" />
-              Jira
-            </a>
-          )}
+          {ticket || isCancellable ? (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="icon-sm" />}
+                  aria-label="Run actions"
+                  disabled={cancel.isPending}
+                >
+                  <DotsThreeIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {ticket && (
+                    <DropdownMenuItem
+                      render={
+                        <a
+                          href={ticket.jiraUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        />
+                      }
+                    >
+                      <ArrowSquareOutIcon />
+                      Open in Jira
+                    </DropdownMenuItem>
+                  )}
+                  {ticket && isCancellable && <DropdownMenuSeparator />}
+                  {isCancellable && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setIsConfirming(true)}
+                    >
+                      Cancel
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {isCancellable && (
+                <CancelRunDialog
+                  open={isConfirming}
+                  onOpenChange={setIsConfirming}
+                  onConfirm={cancel.requestCancel}
+                  isPending={cancel.isPending}
+                />
+              )}
+            </>
+          ) : null}
         </div>
       </header>
 
       <div className="relative min-h-0 flex-1">
+        {run.status === "cancelling" && (
+          <p className="border-b px-6 py-2 text-xs text-muted-foreground">
+            Cancelling this run and cleaning up its data…
+          </p>
+        )}
         {run.workflowRunId ? (
           <RunTranscript
             key={run.workflowRunId}

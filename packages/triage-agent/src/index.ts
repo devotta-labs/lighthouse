@@ -65,7 +65,10 @@ export {
   bootstrapTriageSandbox,
   createTriageSandboxProvider,
   getTriageSandbox,
+  destroyTriageSandbox,
+  stopExternalTriageSandbox,
   TRIAGE_SANDBOX_PORTS,
   TRIAGE_SANDBOX_TIMEOUT_MS,
   TRIAGE_SANDBOX_VCPUS,
 } from "./sandbox/provider.ts"
+export { triageSessionId } from "./runs/session-id.ts"

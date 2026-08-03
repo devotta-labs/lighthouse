@@ -1,7 +1,11 @@
 "use server"
 
 import { api } from "@workspace/backend/convex/_generated/api"
-import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
+import {
+  destroyTriageSandbox,
+  stopExternalTriageSandbox,
+  type ExecutionHarnessProvider,
+} from "@workspace/triage-agent"
 import { getRun } from "workflow/api"
 
 import { getToken } from "@/lib/auth-server"
@@ -10,6 +14,7 @@ import {
   triageRunId,
 } from "@/lib/triage/convex"
 import { startTriageRun } from "@/lib/triage/start-run"
+import { teardownTriageRun } from "@/lib/triage/cancel-run"
 
 export type StartTriageResult =
   | { ok: true; runId: string; workflowRunId: string }
@@ -32,6 +37,8 @@ export async function startTriage(
 
 export type CancelTriageResult = { ok: true } | { ok: false; error: string }
 
+const MAX_FINALIZATION_BATCHES = 100
+
 export async function cancelTriage(
   convexRunId: string
 ): Promise<CancelTriageResult> {
@@ -41,18 +48,31 @@ export async function cancelTriage(
       return { ok: false, error: "Not authenticated" }
     }
 
-    const cancelled = await authenticatedTriageConvexClient(authToken).mutation(
-      api.runs.cancelQueued,
-      { runId: triageRunId(convexRunId) }
+    const client = authenticatedTriageConvexClient(authToken)
+    const runId = triageRunId(convexRunId)
+    const claim = await client.mutation(api.runs.requestCancellation, { runId })
+    if (claim.status === "already_deleted") {
+      return { ok: true }
+    }
+    if (claim.status === "finished") {
+      return { ok: false, error: "This run already finished." }
+    }
+    await teardownTriageRun(convexRunId, claim, {
+      cancelWorkflow: async (workflowRunId) => {
+        await getRun(workflowRunId).cancel()
+      },
+      destroySandbox: destroyTriageSandbox,
+      stopExternalSandbox: stopExternalTriageSandbox,
+    })
+    for (let attempt = 0; attempt < MAX_FINALIZATION_BATCHES; attempt++) {
+      const result = await client.mutation(api.runs.finalizeCancellation, {
+        runId,
+      })
+      if (result.done) return { ok: true }
+    }
+    throw new Error(
+      "Cancellation cleanup exceeded the maximum number of batches."
     )
-    if (!cancelled) {
-      return { ok: false, error: "This run is no longer queued." }
-    }
-
-    if (cancelled.workflowRunId) {
-      await getRun(cancelled.workflowRunId).cancel()
-    }
-    return { ok: true }
   } catch (error) {
     return { ok: false, error: String(error) }
   }

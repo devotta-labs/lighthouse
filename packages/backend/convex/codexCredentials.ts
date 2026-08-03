@@ -83,11 +83,7 @@ export const acquire = mutation({
       for (const credential of credentials) {
         if (credential.leasedByRunId === undefined) continue
         const leaseholder = await ctx.db.get(credential.leasedByRunId)
-        if (
-          !leaseholder ||
-          leaseholder.status === "failed" ||
-          leaseholder.status === "cancelled"
-        ) {
+        if (!leaseholder || leaseholder.status === "failed") {
           available = credential
           break
         }

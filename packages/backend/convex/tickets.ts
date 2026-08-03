@@ -61,27 +61,3 @@ export const importFromJira = mutation({
     })
   },
 })
-
-export const markReproduced = mutation({
-  args: { ticketId: v.id("tickets") },
-  handler: async (ctx, args) => {
-    await requireAuthenticatedUser(ctx)
-
-    await ctx.db.patch(args.ticketId, {
-      status: "reproduced",
-      statusSource: "human",
-    })
-  },
-})
-
-export const close = mutation({
-  args: { ticketId: v.id("tickets") },
-  handler: async (ctx, args) => {
-    await requireAuthenticatedUser(ctx)
-
-    await ctx.db.patch(args.ticketId, {
-      status: "closed",
-      statusSource: "human",
-    })
-  },
-})
