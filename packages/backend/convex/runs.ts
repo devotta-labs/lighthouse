@@ -138,9 +138,12 @@ export const requestCancellation = mutation({
       status: "claimed" as const,
       workflowRunId: run.workflowRunId ?? null,
       externalSandboxName: run.externalSandboxName ?? null,
+      started: run.startedAt !== undefined,
     }
   },
 })
+
+const CANCELLATION_BATCH_SIZE = 50
 
 export const finalizeCancellation = mutation({
   args: { runId: v.id("triageRuns") },
@@ -148,7 +151,7 @@ export const finalizeCancellation = mutation({
     await requireAuthenticatedUser(ctx)
 
     const run = await ctx.db.get(args.runId)
-    if (!run) return
+    if (!run) return { done: true as const }
     if (run.status !== "cancelling") {
       throw new Error(`Run is ${run.status}, expected cancelling`)
     }
@@ -156,16 +159,27 @@ export const finalizeCancellation = mutation({
     const artifacts = await ctx.db
       .query("artifacts")
       .withIndex("by_runId", (q) => q.eq("runId", args.runId))
-      .collect()
-    for (const artifact of artifacts) {
+      .take(CANCELLATION_BATCH_SIZE + 1)
+    const artifactsToDelete = artifacts.slice(0, CANCELLATION_BATCH_SIZE)
+    for (const artifact of artifactsToDelete) {
       await ctx.storage.delete(artifact.storageId)
       await ctx.db.delete(artifact._id)
     }
+    if (artifacts.length > CANCELLATION_BATCH_SIZE) {
+      return { done: false as const }
+    }
+
+    const remainingBatchSize =
+      CANCELLATION_BATCH_SIZE - artifactsToDelete.length
     const feedback = await ctx.db
       .query("harnessFeedback")
       .withIndex("by_runId", (q) => q.eq("runId", args.runId))
-      .collect()
-    for (const row of feedback) await ctx.db.delete(row._id)
+      .take(remainingBatchSize + 1)
+    const feedbackToDelete = feedback.slice(0, remainingBatchSize)
+    for (const row of feedbackToDelete) await ctx.db.delete(row._id)
+    if (feedback.length > remainingBatchSize) {
+      return { done: false as const }
+    }
 
     const leases = await ctx.db
       .query("codexCredentials")
@@ -184,6 +198,7 @@ export const finalizeCancellation = mutation({
       })
     }
     await ctx.db.delete(args.runId)
+    return { done: true as const }
   },
 })
 

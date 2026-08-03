@@ -85,9 +85,10 @@ export function getTriageSandbox(name: string): Promise<Sandbox> {
 
 export async function destroyTriageSandbox(sessionId: string): Promise<void> {
   const provider = createTriageSandboxProvider()
-  const resumeSession = provider.resumeSession
-  if (!resumeSession) throw new Error("Sandbox provider cannot resume sessions")
-  const session = await resumeSession({ sessionId })
+  if (!provider.resumeSession) {
+    throw new Error("Sandbox provider cannot resume sessions")
+  }
+  const session = await provider.resumeSession({ sessionId })
   if (!session.destroy) throw new Error("Sandbox session cannot be destroyed")
   await session.destroy()
 }

@@ -62,7 +62,13 @@ export async function cancelTriage(
       destroySandbox: destroyTriageSandbox,
       stopExternalSandbox: stopExternalTriageSandbox,
     })
-    await client.mutation(api.runs.finalizeCancellation, { runId })
+    let finalized = false
+    while (!finalized) {
+      const result = await client.mutation(api.runs.finalizeCancellation, {
+        runId,
+      })
+      finalized = result.done
+    }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: String(error) }

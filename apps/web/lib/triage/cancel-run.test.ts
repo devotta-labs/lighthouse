@@ -7,7 +7,7 @@ test("tears down workflow before sandbox", async () => {
   const calls: string[] = []
   await teardownTriageRun(
     "run-1",
-    { workflowRunId: "workflow-1", externalSandboxName: null },
+    { workflowRunId: "workflow-1", externalSandboxName: null, started: true },
     {
       cancelWorkflow: async () => {
         calls.push("workflow")
@@ -26,7 +26,11 @@ test("tears down workflow before sandbox", async () => {
 test("tolerates already-gone resources", async () => {
   await teardownTriageRun(
     "run-1",
-    { workflowRunId: "workflow-1", externalSandboxName: "sandbox-1" },
+    {
+      workflowRunId: "workflow-1",
+      externalSandboxName: "sandbox-1",
+      started: true,
+    },
     {
       cancelWorkflow: async () => {
         throw new Error("404 not found")
@@ -45,7 +49,7 @@ test("stops externally owned sandboxes without destroying them", async () => {
   const calls: string[] = []
   await teardownTriageRun(
     "run-1",
-    { workflowRunId: null, externalSandboxName: "sandbox-1" },
+    { workflowRunId: null, externalSandboxName: "sandbox-1", started: false },
     {
       cancelWorkflow: async () => {
         calls.push("workflow")
@@ -61,11 +65,64 @@ test("stops externally owned sandboxes without destroying them", async () => {
   assert.deepEqual(calls, ["stop:sandbox-1"])
 })
 
+test("does not destroy an app sandbox for a never-started run", async () => {
+  const calls: string[] = []
+  await teardownTriageRun(
+    "run-1",
+    { workflowRunId: null, externalSandboxName: null, started: false },
+    {
+      cancelWorkflow: async () => {
+        calls.push("workflow")
+      },
+      destroySandbox: async () => {
+        calls.push("destroy")
+      },
+      stopExternalSandbox: async () => {
+        calls.push("external")
+      },
+    }
+  )
+  assert.deepEqual(calls, [])
+})
+
+test("tolerates structured missing-resource errors but not configuration errors", async () => {
+  await teardownTriageRun(
+    "run-1",
+    { workflowRunId: "workflow-1", externalSandboxName: null, started: true },
+    {
+      cancelWorkflow: async () => {
+        const error = new Error("workflow run missing")
+        error.name = "WorkflowRunNotFoundError"
+        throw error
+      },
+      destroySandbox: async () => {},
+      stopExternalSandbox: async () => {},
+    }
+  )
+
+  await assert.rejects(
+    teardownTriageRun(
+      "run-1",
+      { workflowRunId: null, externalSandboxName: null, started: true },
+      {
+        cancelWorkflow: async () => {},
+        destroySandbox: async () => {
+          const error = new Error("Could not get credentials from OIDC context")
+          error.name = "LocalOidcContextError"
+          throw error
+        },
+        stopExternalSandbox: async () => {},
+      }
+    ),
+    /Could not get credentials/
+  )
+})
+
 test("propagates real teardown failures", async () => {
   await assert.rejects(
     teardownTriageRun(
       "run-1",
-      { workflowRunId: "workflow-1", externalSandboxName: null },
+      { workflowRunId: "workflow-1", externalSandboxName: null, started: true },
       {
         cancelWorkflow: async () => {
           throw new Error("permission denied")
