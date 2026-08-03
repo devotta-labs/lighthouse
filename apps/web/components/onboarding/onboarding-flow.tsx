@@ -58,7 +58,7 @@ export function OnboardingFlow() {
   }
 
   const step: Step = steps[stepIndex] ?? "name"
-  const displayName = name ?? session.user.name ?? ""
+  const displayName = name ?? ""
 
   function goTo(nextIndex: number) {
     setError(undefined)
@@ -141,11 +141,7 @@ export function OnboardingFlow() {
               transition={{ duration: 0.35, ease: EASE }}
             >
               {step === "name" && (
-                <NameStep
-                  initialName={displayName}
-                  saving={savingName}
-                  onContinue={handleNameContinue}
-                />
+                <NameStep saving={savingName} onContinue={handleNameContinue} />
               )}
               {step === "appearance" && (
                 <AppearanceStep

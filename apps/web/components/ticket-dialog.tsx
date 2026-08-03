@@ -312,11 +312,9 @@ function OpenTicketActions({
 }
 
 function TicketRunActions({
-  ticket,
   runId,
   onCancelled,
 }: {
-  ticket: Doc<"tickets">
   runId: Id<"triageRuns">
   onCancelled: () => void
 }) {
@@ -344,7 +342,7 @@ function TicketRunActions({
               <Button
                 variant="secondary"
                 size="icon"
-                className="rounded-l-none border-l"
+                className="-ml-px rounded-l-none border-l border-l-secondary-foreground/15"
               />
             }
             aria-label="Run actions"
@@ -367,7 +365,6 @@ function TicketRunActions({
         onOpenChange={setIsConfirming}
         onConfirm={cancel.requestCancel}
         isPending={cancel.isPending}
-        summary={ticket.summary}
       />
     </div>
   )
@@ -427,7 +424,6 @@ export function TicketDialog({
                   ticket.status === "triaging") &&
                 ticket.latestRunId ? (
                 <TicketRunActions
-                  ticket={ticket}
                   runId={ticket.latestRunId}
                   onCancelled={() => onOpenChange(false)}
                 />

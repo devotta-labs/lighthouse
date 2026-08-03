@@ -6,13 +6,14 @@ import { toast } from "sonner"
 import { XCircleIcon } from "@phosphor-icons/react"
 import { Button } from "@workspace/ui/components/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@workspace/ui/components/dialog"
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog"
 
 import { cancelTriage } from "@/app/triage/actions"
 
@@ -47,32 +48,24 @@ export function CancelRunDialog({
   onOpenChange,
   onConfirm,
   isPending,
-  summary,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
   isPending: boolean
-  summary: string
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Cancel triage run?</DialogTitle>
-          <DialogDescription>
-            The run for “{summary}” and all its data will be permanently
-            deleted.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={isPending}
-          >
-            Keep run
-          </Button>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Cancel triage run?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This permanently deletes the triage run and all of its data. This
+            action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isPending}>Keep run</AlertDialogCancel>
           <Button
             variant="destructive"
             onClick={onConfirm}
@@ -81,8 +74,8 @@ export function CancelRunDialog({
             <XCircleIcon />
             {isPending ? "Cancelling…" : "Cancel run"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

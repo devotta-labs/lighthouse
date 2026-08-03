@@ -8,7 +8,7 @@ import {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
   DotsThreeIcon,
-  InfoIcon,
+  ListMagnifyingGlassIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { api } from "@workspace/backend/convex/_generated/api"
@@ -18,6 +18,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
 import {
@@ -105,6 +106,10 @@ export function RunView({ runId }: { runId: string }) {
 
   const ticket = data.ticket
   const summary = ticket?.summary ?? run.ticketSnapshot.summary
+  const isCancellable =
+    run.status === "queued" ||
+    run.status === "running" ||
+    run.status === "cancelling"
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -152,7 +157,7 @@ export function RunView({ runId }: { runId: string }) {
                 aria-label="Show run details"
                 render={<Button variant="ghost" size="icon-sm" />}
               >
-                <InfoIcon />
+                <ListMagnifyingGlassIcon />
               </PopoverTrigger>
               <PopoverContent
                 aria-label="Run details"
@@ -168,20 +173,7 @@ export function RunView({ runId }: { runId: string }) {
               </PopoverContent>
             </Popover>
           )}
-          {ticket && (
-            <a
-              href={ticket.jiraUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ArrowSquareOutIcon className="size-3.5" />
-              Jira
-            </a>
-          )}
-          {run.status === "queued" ||
-          run.status === "running" ||
-          run.status === "cancelling" ? (
+          {ticket || isCancellable ? (
             <>
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -192,21 +184,39 @@ export function RunView({ runId }: { runId: string }) {
                   <DotsThreeIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => setIsConfirming(true)}
-                  >
-                    Cancel
-                  </DropdownMenuItem>
+                  {ticket && (
+                    <DropdownMenuItem
+                      render={
+                        <a
+                          href={ticket.jiraUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        />
+                      }
+                    >
+                      <ArrowSquareOutIcon />
+                      Open in Jira
+                    </DropdownMenuItem>
+                  )}
+                  {ticket && isCancellable && <DropdownMenuSeparator />}
+                  {isCancellable && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setIsConfirming(true)}
+                    >
+                      Cancel
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <CancelRunDialog
-                open={isConfirming}
-                onOpenChange={setIsConfirming}
-                onConfirm={cancel.requestCancel}
-                isPending={cancel.isPending}
-                summary={summary}
-              />
+              {isCancellable && (
+                <CancelRunDialog
+                  open={isConfirming}
+                  onOpenChange={setIsConfirming}
+                  onConfirm={cancel.requestCancel}
+                  isPending={cancel.isPending}
+                />
+              )}
             </>
           ) : null}
         </div>
