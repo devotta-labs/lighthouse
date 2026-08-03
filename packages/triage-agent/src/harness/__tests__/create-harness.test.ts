@@ -1,59 +1,57 @@
-import assert from "node:assert/strict"
-import test from "node:test"
+import assert from "node:assert/strict";
+import test from "node:test";
 
 import type {
   HarnessAgentAdapter,
   HarnessAgentAdapterSession,
   HarnessAgentStreamPart,
-} from "@ai-sdk/harness/agent"
+} from "@ai-sdk/harness/agent";
 
 import {
   createExecutionHarnessAdapter,
-  ExecutionHarnessConfigurationError,
   type ExecutionHarnessAdapter,
+  ExecutionHarnessConfigurationError,
   type ExecutionHarnessProvider,
   resolveExecutionHarnessConfig,
   toClaudeCodeHarnessSettings,
   toCodexHarnessSettings,
-} from "../index.ts"
+} from "../index.ts";
 
 test("resolves the Claude Code configuration", () => {
   const config = resolveExecutionHarnessConfig("claude-code", {
     CLAUDE_CODE_OAUTH_TOKEN: "claude-test-token",
-  })
+  });
 
   assert.deepEqual(config, {
-    provider: "claude-code",
     oauthToken: "claude-test-token",
+    provider: "claude-code",
     reasoningEffort: "medium",
-  })
+  });
   assert.deepEqual(
     config.provider === "claude-code"
       ? toClaudeCodeHarnessSettings(config)
       : undefined,
     {
-      model: "claude-opus-5",
       auth: { anthropic: {} },
+      model: "claude-opus-5",
     }
-  )
-})
+  );
+});
 
 test("selects Codex and translates model, effort, auth, and skills", () => {
   const config = resolveExecutionHarnessConfig("codex", {
     TRIAGE_HARNESS_MODEL: "codex-test-model",
     TRIAGE_HARNESS_REASONING_EFFORT: "high",
-  })
+  });
 
   assert.deepEqual(config, {
-    provider: "codex",
     model: "codex-test-model",
+    provider: "codex",
     reasoningEffort: "high",
-  })
+  });
   assert.deepEqual(
     config.provider === "codex" ? toCodexHarnessSettings(config) : undefined,
     {
-      model: "codex-test-model",
-      reasoningEffort: "high",
       auth: {
         openai: {
           apiKey: "",
@@ -62,18 +60,20 @@ test("selects Codex and translates model, effort, auth, and skills", () => {
           project: "",
         },
       },
+      model: "codex-test-model",
+      reasoningEffort: "high",
     }
-  )
+  );
 
-  const adapter = createExecutionHarnessAdapter(config)
-  assert.equal(adapter.provider, "codex")
-  assert.equal(adapter.harness.harnessId, "codex")
-  assert.deepEqual(adapter.sandboxEnvironment, {})
+  const adapter = createExecutionHarnessAdapter(config);
+  assert.equal(adapter.provider, "codex");
+  assert.equal(adapter.harness.harnessId, "codex");
+  assert.deepEqual(adapter.sandboxEnvironment, {});
   assert.deepEqual(
     adapter.additionalSkills?.map((skill) => skill.name),
     ["agent-browser"]
-  )
-})
+  );
+});
 
 test("the pinned Codex resolver cannot forward host API or Gateway auth", async () => {
   const environmentNames = [
@@ -84,69 +84,69 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
     "OPENAI_PROJECT",
     "AI_GATEWAY_API_KEY",
     "CODEX_ACCESS_TOKEN",
-  ] as const
+  ] as const;
   const previousEnvironment = Object.fromEntries(
     environmentNames.map((name) => [name, process.env[name]])
-  )
+  );
   for (const name of environmentNames) {
-    process.env[name] = `must-not-reach-codex-${name}`
+    process.env[name] = `must-not-reach-codex-${name}`;
   }
 
-  let bridgeEnvironment: Record<string, string> | undefined
-  const stopBeforeBridgeStart = new Error("captured bridge environment")
+  let bridgeEnvironment: Record<string, string> | undefined;
+  const stopBeforeBridgeStart = new Error("captured bridge environment");
   const fakeSandbox = {
-    id: "codex-auth-resolver-test",
     defaultWorkingDirectory: "/tmp/codex-auth-resolver-test",
+    id: "codex-auth-resolver-test",
     ports: [4000],
     restricted() {
-      return this
+      return this;
     },
     async run() {
-      return { exitCode: 0, stdout: "", stderr: "" }
+      return { exitCode: 0, stderr: "", stdout: "" };
+    },
+    async spawn({ env }: { env?: Record<string, string> }) {
+      bridgeEnvironment = env;
+      throw stopBeforeBridgeStart;
     },
     async writeTextFile() {},
-    async spawn({ env }: { env?: Record<string, string> }) {
-      bridgeEnvironment = env
-      throw stopBeforeBridgeStart
-    },
-  }
+  };
 
   try {
     const adapter = createExecutionHarnessAdapter({
       provider: "codex",
       reasoningEffort: "medium",
-    })
+    });
 
     await assert.rejects(
       Promise.resolve(
         adapter.harness.doStart({
-          sessionId: "codex-auth-resolver-test",
           sandboxSession: fakeSandbox,
+          sessionId: "codex-auth-resolver-test",
           sessionWorkDir: "/tmp/codex-auth-resolver-test/work",
         } as never)
       ),
       (error: unknown) => error === stopBeforeBridgeStart
-    )
+    );
 
-    assert.ok(bridgeEnvironment)
+    assert.ok(bridgeEnvironment);
     for (const name of environmentNames) {
       assert.equal(
         bridgeEnvironment[name],
         undefined,
         `${name} reached the Codex bridge`
-      )
+      );
     }
   } finally {
     for (const name of environmentNames) {
-      const previous = previousEnvironment[name]
-      if (previous == null) {
-        delete process.env[name]
+      const previous = previousEnvironment[name];
+      if (previous === null || previous === undefined) {
+        delete process.env[name];
       } else {
-        process.env[name] = previous
+        process.env[name] = previous;
       }
     }
   }
-})
+});
 
 test("rejects unknown providers", () => {
   assert.throws(
@@ -155,8 +155,8 @@ test("rejects unknown providers", () => {
     (error: unknown) =>
       error instanceof ExecutionHarnessConfigurationError &&
       /Unsupported execution harness/.test(error.message)
-  )
-})
+  );
+});
 
 for (const apiKeyName of [
   "OPENAI_API_KEY",
@@ -173,108 +173,108 @@ for (const apiKeyName of [
         error instanceof ExecutionHarnessConfigurationError &&
         error.message.includes(`refuses ${apiKeyName}`) &&
         !error.message.includes("must-not-be-used")
-    )
-  })
+    );
+  });
 }
 
 test("the adapter contract preserves request, stream, and cancellation semantics", async () => {
-  const streamed: HarnessAgentStreamPart[] = []
-  let receivedPrompt: unknown
-  let receivedStartSignal: AbortSignal | undefined
+  const streamed: HarnessAgentStreamPart[] = [];
+  let receivedPrompt: unknown;
+  let receivedStartSignal: AbortSignal | undefined;
 
   const session: HarnessAgentAdapterSession = {
-    sessionId: "contract-test",
-    isResume: false,
+    async doCompact() {},
+    async doContinueTurn() {
+      throw new Error("not used");
+    },
+    async doDestroy() {},
+    async doDetach() {
+      return {
+        data: {},
+        harnessId: "contract-test",
+        specificationVersion: "harness-v1",
+        type: "resume-session",
+      };
+    },
     async doPromptTurn({ prompt, emit, abortSignal }) {
-      receivedPrompt = prompt
-      emit({ type: "text-start", id: "answer" })
-      emit({ type: "text-delta", id: "answer", delta: "translated" })
-      emit({ type: "text-end", id: "answer" })
+      receivedPrompt = prompt;
+      emit({ id: "answer", type: "text-start" });
+      emit({ delta: "translated", id: "answer", type: "text-delta" });
+      emit({ id: "answer", type: "text-end" });
 
       const done = new Promise<void>((resolve, reject) => {
         if (!abortSignal) {
-          resolve()
-          return
+          resolve();
+          return;
         }
         const rejectAbort = () =>
-          reject(abortSignal.reason ?? new Error("cancelled"))
+          reject(abortSignal.reason ?? new Error("cancelled"));
         if (abortSignal.aborted) {
-          rejectAbort()
+          rejectAbort();
         } else {
-          abortSignal.addEventListener("abort", rejectAbort, { once: true })
+          abortSignal.addEventListener("abort", rejectAbort, { once: true });
         }
-      })
+      });
 
       return {
-        async submitToolResult() {},
         done,
-      }
-    },
-    async doContinueTurn() {
-      throw new Error("not used")
-    },
-    async doCompact() {},
-    async doSuspendTurn() {
-      return {
-        type: "continue-turn",
-        harnessId: "contract-test",
-        specificationVersion: "harness-v1",
-        data: {},
-      }
-    },
-    async doDetach() {
-      return {
-        type: "resume-session",
-        harnessId: "contract-test",
-        specificationVersion: "harness-v1",
-        data: {},
-      }
+        async submitToolResult() {},
+      };
     },
     async doStop() {
       return {
-        type: "resume-session",
+        data: {},
         harnessId: "contract-test",
         specificationVersion: "harness-v1",
-        data: {},
-      }
+        type: "resume-session",
+      };
     },
-    async doDestroy() {},
-  }
+    async doSuspendTurn() {
+      return {
+        data: {},
+        harnessId: "contract-test",
+        specificationVersion: "harness-v1",
+        type: "continue-turn",
+      };
+    },
+    isResume: false,
+    sessionId: "contract-test",
+  };
 
   const harness: HarnessAgentAdapter = {
-    specificationVersion: "harness-v1",
-    harnessId: "contract-test",
     builtinTools: {},
     async doStart({ abortSignal }) {
-      receivedStartSignal = abortSignal
-      return session
+      receivedStartSignal = abortSignal;
+      return session;
     },
-  }
+    harnessId: "contract-test",
+    specificationVersion: "harness-v1",
+  };
   const adapter: ExecutionHarnessAdapter = {
-    provider: "contract-test",
     harness,
+    provider: "contract-test",
     sandboxEnvironment: {},
-  }
+  };
 
-  const startController = new AbortController()
+  const startController = new AbortController();
   const started = await adapter.harness.doStart({
     abortSignal: startController.signal,
-  } as never)
-  assert.equal(receivedStartSignal, startController.signal)
+  } as never);
+  assert.equal(receivedStartSignal, startController.signal);
 
-  const turnController = new AbortController()
+  const turnController = new AbortController();
   const control = await started.doPromptTurn({
-    prompt: "common request",
     abortSignal: turnController.signal,
     emit: (part) => streamed.push(part),
-  })
-  turnController.abort(new Error("cancelled by caller"))
+    prompt: "common request",
+  });
+  turnController.abort(new Error("cancelled by caller"));
 
-  await assert.rejects(Promise.resolve(control.done), /cancelled by caller/)
-  assert.equal(receivedPrompt, "common request")
+  await assert.rejects(Promise.resolve(control.done), /cancelled by caller/);
+  assert.equal(receivedPrompt, "common request");
   assert.deepEqual(streamed, [
-    { type: "text-start", id: "answer" },
-    { type: "text-delta", id: "answer", delta: "translated" },
-    { type: "text-end", id: "answer" },
-  ])
-})
+    { id: "answer", type: "text-start" },
+    { delta: "translated", id: "answer", type: "text-delta" },
+    { id: "answer", type: "text-end" },
+  ]);
+});

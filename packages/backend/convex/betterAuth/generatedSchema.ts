@@ -10,28 +10,63 @@
  * https://labs.convex.dev/better-auth/features/local-install#adding-custom-indexes.
  */
 
-import { defineSchema, defineTable } from "convex/server"
-import { v } from "convex/values"
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
 
 export const tables = {
-  user: defineTable({
-    name: v.string(),
-    email: v.string(),
-    emailVerified: v.boolean(),
-    image: v.optional(v.union(v.null(), v.string())),
+  account: defineTable({
+    accessToken: v.optional(v.union(v.null(), v.string())),
+    accessTokenExpiresAt: v.optional(v.union(v.null(), v.number())),
+    accountId: v.string(),
     createdAt: v.number(),
+    idToken: v.optional(v.union(v.null(), v.string())),
+    password: v.optional(v.union(v.null(), v.string())),
+    providerId: v.string(),
+    refreshToken: v.optional(v.union(v.null(), v.string())),
+    refreshTokenExpiresAt: v.optional(v.union(v.null(), v.number())),
+    scope: v.optional(v.union(v.null(), v.string())),
     updatedAt: v.number(),
-    userId: v.optional(v.union(v.null(), v.string())),
+    userId: v.string(),
   })
-    .index("email_name", ["email", "name"])
-    .index("name", ["name"])
+    .index("accountId", ["accountId"])
+    .index("accountId_providerId", ["accountId", "providerId"])
+    .index("providerId_userId", ["providerId", "userId"])
     .index("userId", ["userId"]),
-  session: defineTable({
-    expiresAt: v.number(),
-    token: v.string(),
+  apikey: defineTable({
+    configId: v.string(),
     createdAt: v.number(),
+    enabled: v.optional(v.union(v.null(), v.boolean())),
+    expiresAt: v.optional(v.union(v.null(), v.number())),
+    key: v.string(),
+    lastRefillAt: v.optional(v.union(v.null(), v.number())),
+    lastRequest: v.optional(v.union(v.null(), v.number())),
+    metadata: v.optional(v.union(v.null(), v.string())),
+    name: v.optional(v.union(v.null(), v.string())),
+    permissions: v.optional(v.union(v.null(), v.string())),
+    prefix: v.optional(v.union(v.null(), v.string())),
+    rateLimitEnabled: v.optional(v.union(v.null(), v.boolean())),
+    rateLimitMax: v.optional(v.union(v.null(), v.number())),
+    rateLimitTimeWindow: v.optional(v.union(v.null(), v.number())),
+    referenceId: v.string(),
+    refillAmount: v.optional(v.union(v.null(), v.number())),
+    refillInterval: v.optional(v.union(v.null(), v.number())),
+    remaining: v.optional(v.union(v.null(), v.number())),
+    requestCount: v.optional(v.union(v.null(), v.number())),
+    start: v.optional(v.union(v.null(), v.string())),
     updatedAt: v.number(),
+  }),
+  jwks: defineTable({
+    createdAt: v.number(),
+    expiresAt: v.optional(v.union(v.null(), v.number())),
+    privateKey: v.string(),
+    publicKey: v.string(),
+  }),
+  session: defineTable({
+    createdAt: v.number(),
+    expiresAt: v.number(),
     ipAddress: v.optional(v.union(v.null(), v.string())),
+    token: v.string(),
+    updatedAt: v.number(),
     userAgent: v.optional(v.union(v.null(), v.string())),
     userId: v.string(),
   })
@@ -39,64 +74,29 @@ export const tables = {
     .index("expiresAt_userId", ["expiresAt", "userId"])
     .index("token", ["token"])
     .index("userId", ["userId"]),
-  account: defineTable({
-    accountId: v.string(),
-    providerId: v.string(),
-    userId: v.string(),
-    accessToken: v.optional(v.union(v.null(), v.string())),
-    refreshToken: v.optional(v.union(v.null(), v.string())),
-    idToken: v.optional(v.union(v.null(), v.string())),
-    accessTokenExpiresAt: v.optional(v.union(v.null(), v.number())),
-    refreshTokenExpiresAt: v.optional(v.union(v.null(), v.number())),
-    scope: v.optional(v.union(v.null(), v.string())),
-    password: v.optional(v.union(v.null(), v.string())),
+  user: defineTable({
     createdAt: v.number(),
+    email: v.string(),
+    emailVerified: v.boolean(),
+    image: v.optional(v.union(v.null(), v.string())),
+    name: v.string(),
     updatedAt: v.number(),
+    userId: v.optional(v.union(v.null(), v.string())),
   })
-    .index("accountId", ["accountId"])
-    .index("accountId_providerId", ["accountId", "providerId"])
-    .index("providerId_userId", ["providerId", "userId"])
+    .index("email_name", ["email", "name"])
+    .index("name", ["name"])
     .index("userId", ["userId"]),
   verification: defineTable({
-    identifier: v.string(),
-    value: v.string(),
-    expiresAt: v.number(),
     createdAt: v.number(),
+    expiresAt: v.number(),
+    identifier: v.string(),
     updatedAt: v.number(),
+    value: v.string(),
   })
     .index("expiresAt", ["expiresAt"])
     .index("identifier", ["identifier"]),
-  apikey: defineTable({
-    configId: v.string(),
-    name: v.optional(v.union(v.null(), v.string())),
-    start: v.optional(v.union(v.null(), v.string())),
-    referenceId: v.string(),
-    prefix: v.optional(v.union(v.null(), v.string())),
-    key: v.string(),
-    refillInterval: v.optional(v.union(v.null(), v.number())),
-    refillAmount: v.optional(v.union(v.null(), v.number())),
-    lastRefillAt: v.optional(v.union(v.null(), v.number())),
-    enabled: v.optional(v.union(v.null(), v.boolean())),
-    rateLimitEnabled: v.optional(v.union(v.null(), v.boolean())),
-    rateLimitTimeWindow: v.optional(v.union(v.null(), v.number())),
-    rateLimitMax: v.optional(v.union(v.null(), v.number())),
-    requestCount: v.optional(v.union(v.null(), v.number())),
-    remaining: v.optional(v.union(v.null(), v.number())),
-    lastRequest: v.optional(v.union(v.null(), v.number())),
-    expiresAt: v.optional(v.union(v.null(), v.number())),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-    permissions: v.optional(v.union(v.null(), v.string())),
-    metadata: v.optional(v.union(v.null(), v.string())),
-  }),
-  jwks: defineTable({
-    publicKey: v.string(),
-    privateKey: v.string(),
-    createdAt: v.number(),
-    expiresAt: v.optional(v.union(v.null(), v.number())),
-  }),
-}
+};
 
-const schema = defineSchema(tables)
+const schema = defineSchema(tables);
 
-export default schema
+export default schema;

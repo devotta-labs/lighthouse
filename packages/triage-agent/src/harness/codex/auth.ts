@@ -1,25 +1,25 @@
 import type {
   HarnessV1NetworkSandboxSession,
   HarnessV1SandboxProvider,
-} from "@ai-sdk/harness"
-import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent"
-import { resolveSandboxHomeDir } from "@ai-sdk/harness/utils"
+} from "@ai-sdk/harness";
+import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
+import { resolveSandboxHomeDir } from "@ai-sdk/harness/utils";
 
-const AUTH_FILE = ".codex/auth.json"
+const AUTH_FILE = ".codex/auth.json";
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
->[0]["session"]
+>[0]["session"];
 
 async function authFilePath(
   session: SandboxSession,
   abortSignal?: AbortSignal
 ): Promise<string> {
   const homeDir = await resolveSandboxHomeDir({
-    sandbox: session,
     abortSignal,
-  })
-  return `${homeDir}/${AUTH_FILE}`
+    sandbox: session,
+  });
+  return `${homeDir}/${AUTH_FILE}`;
 }
 
 export async function provisionCodexAuth({
@@ -27,27 +27,32 @@ export async function provisionCodexAuth({
   authJson,
   abortSignal,
 }: {
-  session: SandboxSession
-  authJson: string
-  abortSignal?: AbortSignal
+  session: SandboxSession;
+  authJson: string;
+  abortSignal?: AbortSignal;
 }): Promise<void> {
-  const path = await authFilePath(session, abortSignal)
-  if ((await session.readTextFile({ path, abortSignal })) != null) return
+  const path = await authFilePath(session, abortSignal);
+  const existingAuth = await session.readTextFile({ abortSignal, path });
+  if (existingAuth !== null && existingAuth !== undefined) {
+    return;
+  }
 
-  await session.writeTextFile({ path, content: authJson, abortSignal })
+  await session.writeTextFile({ abortSignal, content: authJson, path });
   await session.run({
-    command: `chmod 600 ${JSON.stringify(path)}`,
     abortSignal,
-  })
+    command: `chmod 600 ${JSON.stringify(path)}`,
+  });
 }
 
 async function readCodexAuth(
   session: HarnessV1NetworkSandboxSession
 ): Promise<string> {
-  const path = await authFilePath(session)
-  const authJson = await session.readTextFile({ path })
-  if (authJson == null) throw new Error("Codex auth.json is missing")
-  return authJson
+  const path = await authFilePath(session);
+  const authJson = await session.readTextFile({ path });
+  if (authJson === null || authJson === undefined) {
+    throw new Error("Codex auth.json is missing");
+  }
+  return authJson;
 }
 
 function wrapSession(
@@ -60,23 +65,23 @@ function wrapSession(
       if (property === "destroy") {
         return async () => {
           try {
-            await checkpoint(await readCodexAuth(target))
+            await checkpoint(await readCodexAuth(target));
           } catch (error) {
             if (!preserveSandbox) {
-              await Promise.resolve(target.stop()).catch(() => {})
+              await Promise.resolve(target.stop()).catch(() => {});
             }
-            throw error
+            throw error;
           }
           if (!preserveSandbox) {
-            await Promise.resolve(target.destroy?.() ?? target.stop())
+            await Promise.resolve(target.destroy?.() ?? target.stop());
           }
-        }
+        };
       }
 
-      const value = Reflect.get(target, property, target)
-      return typeof value === "function" ? value.bind(target) : value
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
     },
-  })
+  });
 }
 
 export function withCodexAuthCheckpoint(
@@ -84,9 +89,11 @@ export function withCodexAuthCheckpoint(
   checkpoint: (authJson: string) => Promise<void>,
   { preserveSandbox = false }: { preserveSandbox?: boolean } = {}
 ): HarnessV1SandboxProvider {
+  const resumeSession = provider.resumeSession;
+
   return {
-    specificationVersion: provider.specificationVersion,
     providerId: provider.providerId,
+    specificationVersion: provider.specificationVersion,
     ...(provider.bridgePorts ? { bridgePorts: provider.bridgePorts } : {}),
     createSession: async (options) =>
       wrapSession(
@@ -94,15 +101,15 @@ export function withCodexAuthCheckpoint(
         checkpoint,
         preserveSandbox
       ),
-    ...(provider.resumeSession
+    ...(resumeSession
       ? {
           resumeSession: async (options) =>
             wrapSession(
-              await provider.resumeSession!(options),
+              await resumeSession(options),
               checkpoint,
               preserveSandbox
             ),
         }
       : {}),
-  }
+  };
 }

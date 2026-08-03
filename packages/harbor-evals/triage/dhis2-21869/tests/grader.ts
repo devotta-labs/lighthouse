@@ -5,8 +5,8 @@ import {
   requiredArtifacts,
   versionMatrix,
   workflowCompleted,
-} from "../../../src/graders/index.ts"
-import { runTaskSuiteCli } from "../../../src/task-grader.ts"
+} from "../../../src/graders/index.ts";
+import { runTaskSuiteCli } from "../../../src/task-grader.ts";
 
 await runTaskSuiteCli(
   defineSuite([
@@ -16,4 +16,4 @@ await runTaskSuiteCli(
     requiredArtifacts(),
     globalShell(),
   ])
-)
+);

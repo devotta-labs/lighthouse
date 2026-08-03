@@ -1,15 +1,15 @@
 import type {
   ExecutionHarnessProvider,
   TriageAttachment,
-} from "@workspace/triage-agent"
+} from "@workspace/triage-agent";
 
-export type TriageWorkflowInput = {
-  jiraKey: string
-  harness: ExecutionHarnessProvider
-  prompt: string
-  convexRunId: string
-  workflowToken: string
-  sessionId: string
-  attachments: TriageAttachment[]
-  sandboxName?: string
+export interface TriageWorkflowInput {
+  attachments: TriageAttachment[];
+  convexRunId: string;
+  harness: ExecutionHarnessProvider;
+  jiraKey: string;
+  prompt: string;
+  sandboxName?: string;
+  sessionId: string;
+  workflowToken: string;
 }

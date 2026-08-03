@@ -1,32 +1,32 @@
-import assert from "node:assert/strict"
-import test from "node:test"
+import assert from "node:assert/strict";
+import test from "node:test";
 
-import { evaluateGlobalShellProcess } from "../global-shell.ts"
+import { evaluateGlobalShellProcess } from "../global-shell.ts";
 
 const expectation = {
-  modernVersions: ["2.42"],
   legacyVersions: ["2.41"],
-}
+  modernVersions: ["2.42"],
+};
 
 function transcript(
   ...commands: Array<string | { command: string; stdout: string }>
 ) {
   return commands.map((entry, index) => {
     const { command, stdout } =
-      typeof entry === "string" ? { command: entry, stdout: "" } : entry
+      typeof entry === "string" ? { command: entry, stdout: "" } : entry;
     return {
       id: String(index),
-      role: "assistant",
       parts: [
         {
-          type: "tool-bash",
-          state: "output-available",
           input: { command },
           output: { exitCode: 0, stdout },
+          state: "output-available",
+          type: "tool-bash",
         },
       ],
-    }
-  })
+      role: "assistant",
+    };
+  });
 }
 
 test("passes Claude output when the app iframe is discovered and selected", () => {
@@ -39,20 +39,17 @@ test("passes Claude output when the app iframe is discovered and selected", () =
       "agent-browser frame @e12",
       'agent-browser find role button --name "New" click'
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-  assert.equal(comparison.hardChecks, 2)
-})
+  assert.equal(comparison.hardMismatches, 0);
+  assert.equal(comparison.hardChecks, 2);
+});
 
 test("passes Codex output wrapped in a bash login-shell command", () => {
   const comparison = evaluateGlobalShellProcess(expectation, [
     {
-      role: "assistant",
       parts: [
         {
-          type: "tool-bash",
-          state: "output-available",
           input: {
             command:
               '/bin/bash -lc "DHIS2_IMAGE=dhis2/core:2.42 sudo docker compose up -d"',
@@ -61,10 +58,10 @@ test("passes Codex output wrapped in a bash login-shell command", () => {
             exitCode: 0,
             output: '{"version":"2.42.5.1"}',
           },
+          state: "output-available",
+          type: "tool-bash",
         },
         {
-          type: "tool-bash",
-          state: "output-available",
           input: {
             command:
               "/bin/bash -lc \"agent-browser open 'http://localhost:8080/apps/capture' && agent-browser wait --load networkidle && agent-browser snapshot -i\"",
@@ -73,10 +70,10 @@ test("passes Codex output wrapped in a bash login-shell command", () => {
             exitCode: 0,
             output: "- Iframe [ref=e2]\n  - button [ref=e3]",
           },
+          state: "output-available",
+          type: "tool-bash",
         },
         {
-          type: "tool-bash",
-          state: "output-available",
           input: {
             command:
               "/bin/bash -lc 'agent-browser frame @e2 && agent-browser snapshot -i'",
@@ -85,14 +82,17 @@ test("passes Codex output wrapped in a bash login-shell command", () => {
             exitCode: 0,
             output: "✓ Done\n- button [ref=e3]",
           },
+          state: "output-available",
+          type: "tool-bash",
         },
       ],
+      role: "assistant",
     },
-  ])
+  ]);
 
-  assert.equal(comparison.hardMismatches, 0)
-  assert.equal(comparison.hardChecks, 2)
-})
+  assert.equal(comparison.hardMismatches, 0);
+  assert.equal(comparison.hardChecks, 2);
+});
 
 test("fails when redirect=false bypasses the shell", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -101,11 +101,11 @@ test("fails when redirect=false bypasses the shell", () => {
       "sed -i 's|DHIS2_IMAGE=.*|DHIS2_IMAGE=dhis2/core:2.42|' .env",
       'agent-browser open "http://localhost:8080/api/apps/capture/index.html?redirect=false"'
     )
-  )
+  );
 
-  assert.ok(comparison.hardMismatches > 0)
-  assert.match(comparison.rows.join("\n"), /redirect=false used/)
-})
+  assert.ok(comparison.hardMismatches > 0);
+  assert.match(comparison.rows.join("\n"), /redirect=false used/);
+});
 
 test("fails when app interaction happens before selecting the iframe", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -116,11 +116,11 @@ test("fails when app interaction happens before selecting the iframe", () => {
       "agent-browser snapshot -i",
       'agent-browser find role button --name "New" click'
     )
-  )
+  );
 
-  assert.ok(comparison.hardMismatches > 0)
-  assert.match(comparison.rows.join("\n"), /before selecting the app iframe/)
-})
+  assert.ok(comparison.hardMismatches > 0);
+  assert.match(comparison.rows.join("\n"), /before selecting the app iframe/);
+});
 
 test("allows a read-only find before selecting the iframe", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -132,10 +132,10 @@ test("allows a read-only find before selecting the iframe", () => {
       'agent-browser find role heading text --name "Software Factory"',
       "agent-browser frame @e12"
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-})
+  assert.equal(comparison.hardMismatches, 0);
+});
 
 test("does not require iframe selection for 2.41", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -149,11 +149,11 @@ test("does not require iframe selection for 2.41", () => {
       "agent-browser snapshot -i",
       "agent-browser frame @e12"
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-  assert.match(comparison.rows.join("\n"), /2\.41: exempt/)
-})
+  assert.equal(comparison.hardMismatches, 0);
+  assert.match(comparison.rows.join("\n"), /2\.41: exempt/);
+});
 
 test("allows the service-worker cache reset between open and frame", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -166,10 +166,10 @@ test("allows the service-worker cache reset between open and frame", () => {
       "agent-browser frame @e12",
       'agent-browser find role button --name "New" click'
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-})
+  assert.equal(comparison.hardMismatches, 0);
+});
 
 test("still fails when eval pierces the app iframe from the main frame", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -180,11 +180,11 @@ test("still fails when eval pierces the app iframe from the main frame", () => {
       "agent-browser snapshot -i",
       "agent-browser eval \"document.querySelector('iframe').contentDocument.querySelector('button').click()\""
     )
-  )
+  );
 
-  assert.ok(comparison.hardMismatches > 0)
-  assert.match(comparison.rows.join("\n"), /ran eval before selecting/)
-})
+  assert.ok(comparison.hardMismatches > 0);
+  assert.match(comparison.rows.join("\n"), /ran eval before selecting/);
+});
 
 test("allows logging in on the main document when the app open lands on the login page", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -205,10 +205,10 @@ test("allows logging in on the main document when the app open lands on the logi
       "agent-browser frame @e2",
       'agent-browser find role button --name "Open menu" click'
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-})
+  assert.equal(comparison.hardMismatches, 0);
+});
 
 test("allows re-entering the app iframe after frame main", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -223,10 +223,10 @@ test("allows re-entering the app iframe after frame main", () => {
       "agent-browser frame @e12",
       'agent-browser find role button --name "Save" click'
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-})
+  assert.equal(comparison.hardMismatches, 0);
+});
 
 test("allows re-opening the app before entering the iframe", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -238,10 +238,10 @@ test("allows re-opening the app before entering the iframe", () => {
       "agent-browser frame @e12",
       'agent-browser find role button --name "New" click'
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-})
+  assert.equal(comparison.hardMismatches, 0);
+});
 
 test("allows a read-only fetch eval before selecting the iframe", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -253,10 +253,10 @@ test("allows a read-only fetch eval before selecting the iframe", () => {
       "cat <<'EOF2' | agent-browser eval --stdin\n(async()=>{const r=await fetch('/dhis-web-capture/manifest.webapp');return (await r.json()).version})()\nEOF2",
       "agent-browser frame @e12"
     )
-  )
+  );
 
-  assert.equal(comparison.hardMismatches, 0)
-})
+  assert.equal(comparison.hardMismatches, 0);
+});
 
 test("fails when a heredoc eval pierces the iframe before selecting it", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -266,8 +266,8 @@ test("fails when a heredoc eval pierces the iframe before selecting it", () => {
       'agent-browser open "http://localhost:8080/apps/capture"',
       "cat <<'EOF2' | agent-browser eval --stdin\ndocument.querySelector('iframe').contentDocument.querySelector('button').click()\nEOF2"
     )
-  )
+  );
 
-  assert.ok(comparison.hardMismatches > 0)
-  assert.match(comparison.rows.join("\n"), /ran eval before selecting/)
-})
+  assert.ok(comparison.hardMismatches > 0);
+  assert.match(comparison.rows.join("\n"), /ran eval before selecting/);
+});

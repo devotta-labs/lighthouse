@@ -1,6 +1,6 @@
-import { defineSchema } from "convex/server"
+import { defineSchema } from "convex/server";
 
-import { tables as generatedTables } from "./generatedSchema"
+import { tables as generatedTables } from "./generatedSchema";
 
 export const tables = {
   ...generatedTables,
@@ -8,6 +8,6 @@ export const tables = {
     .index("key", ["key"])
     .index("expiresAt", ["expiresAt"])
     .index("referenceId", ["referenceId"]),
-}
+};
 
-export default defineSchema(tables)
+export default defineSchema(tables);

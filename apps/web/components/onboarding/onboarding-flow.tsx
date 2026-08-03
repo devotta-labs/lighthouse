@@ -1,103 +1,102 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import Image from "next/image"
-import { useRouter } from "next/navigation"
-import { useConvexMutation } from "@convex-dev/react-query"
-import { useMutation } from "@tanstack/react-query"
-import { api } from "@workspace/backend/convex/_generated/api"
-import { AnimatePresence, motion } from "motion/react"
+import { useConvexMutation } from "@convex-dev/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { api } from "@workspace/backend/convex/_generated/api";
+import { FieldError } from "@workspace/ui/components/field";
+import { cn } from "@workspace/ui/lib/utils";
+import { AnimatePresence, motion } from "motion/react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
 
-import { authClient } from "@/lib/auth-client"
-import { FieldError } from "@workspace/ui/components/field"
-import { cn } from "@workspace/ui/lib/utils"
+import { AppearanceStep } from "./appearance-step";
+import { FinishStep } from "./finish-step";
+import { NameStep } from "./name-step";
+import { TourStep } from "./tour-step";
 
-import { AppearanceStep } from "./appearance-step"
-import { FinishStep } from "./finish-step"
-import { NameStep } from "./name-step"
-import { TourStep } from "./tour-step"
+const steps = ["name", "appearance", "tour", "finish"] as const;
+type Step = (typeof steps)[number];
 
-const steps = ["name", "appearance", "tour", "finish"] as const
-type Step = (typeof steps)[number]
-
-const EASE = [0.22, 1, 0.36, 1] as const
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 const stepVariants = {
-  initial: (direction: number) => ({
-    opacity: 0,
-    x: direction * 40,
-    filter: "blur(4px)",
-  }),
   animate: {
+    filter: "blur(0px)",
     opacity: 1,
     x: 0,
-    filter: "blur(0px)",
   },
   exit: (direction: number) => ({
+    filter: "blur(4px)",
     opacity: 0,
     x: direction * -40,
-    filter: "blur(4px)",
   }),
-}
+  initial: (direction: number) => ({
+    filter: "blur(4px)",
+    opacity: 0,
+    x: direction * 40,
+  }),
+};
 
 export function OnboardingFlow() {
-  const router = useRouter()
-  const { data: session, isPending: sessionPending } = authClient.useSession()
-  const [stepIndex, setStepIndex] = useState(0)
-  const [direction, setDirection] = useState(1)
-  const [name, setName] = useState<string>()
-  const [savingName, setSavingName] = useState(false)
-  const [error, setError] = useState<string>()
+  const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const [stepIndex, setStepIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [name, setName] = useState<string>();
+  const [savingName, setSavingName] = useState(false);
+  const [error, setError] = useState<string>();
 
   const complete = useMutation({
     mutationFn: useConvexMutation(api.onboarding.complete),
-  })
+  });
 
   if (sessionPending || !session) {
-    return null
+    return null;
   }
 
-  const step: Step = steps[stepIndex] ?? "name"
-  const displayName = name ?? ""
+  const step: Step = steps[stepIndex] ?? "name";
+  const displayName = name ?? "";
 
   function goTo(nextIndex: number) {
-    setError(undefined)
-    setDirection(nextIndex > stepIndex ? 1 : -1)
-    setStepIndex(Math.min(Math.max(nextIndex, 0), steps.length - 1))
+    setError(undefined);
+    setDirection(nextIndex > stepIndex ? 1 : -1);
+    setStepIndex(Math.min(Math.max(nextIndex, 0), steps.length - 1));
   }
 
   async function handleNameContinue(value: string) {
-    setName(value)
+    setName(value);
     if (value !== session?.user.name) {
-      setSavingName(true)
+      setSavingName(true);
       try {
-        const result = await authClient.updateUser({ name: value })
+        const result = await authClient.updateUser({ name: value });
         if (result.error) {
-          setError("We couldn’t save your name. Please try again.")
-          return
+          setError("We couldn’t save your name. Please try again.");
+          return;
         }
       } catch {
         setError(
           "We couldn’t save your name. Check your connection and try again."
-        )
-        return
+        );
+        return;
       } finally {
-        setSavingName(false)
+        setSavingName(false);
       }
     }
-    goTo(stepIndex + 1)
+    goTo(stepIndex + 1);
   }
 
   async function handleFinish() {
-    setError(undefined)
+    setError(undefined);
     try {
-      await complete.mutateAsync({})
+      await complete.mutateAsync({});
     } catch {
-      setError("We couldn’t finish setting up your board. Please try again.")
-      return
+      setError("We couldn’t finish setting up your board. Please try again.");
+      return;
     }
-    router.replace("/triage")
-    router.refresh()
+    router.replace("/triage");
+    router.refresh();
   }
 
   return (
@@ -105,12 +104,12 @@ export function OnboardingFlow() {
       <div className="flex justify-center md:justify-start">
         <div className="flex items-center gap-2.5 font-medium">
           <Image
-            src="/dhis2-logo.svg"
             alt=""
-            width={200}
-            height={182}
             className="h-auto w-7"
+            height={182}
             priority
+            src="/dhis2-logo.svg"
+            width={200}
           />
           Factory
         </div>
@@ -120,28 +119,28 @@ export function OnboardingFlow() {
           <div className="mb-12 flex items-center justify-center gap-1.5">
             {steps.map((label, index) => (
               <motion.div
-                key={label}
+                animate={{ width: index === stepIndex ? 20 : 6 }}
                 className={cn(
                   "h-1.5 rounded-full",
                   index <= stepIndex ? "bg-foreground" : "bg-border"
                 )}
-                animate={{ width: index === stepIndex ? 20 : 6 }}
+                key={label}
                 transition={{ duration: 0.35, ease: EASE }}
               />
             ))}
           </div>
-          <AnimatePresence mode="wait" custom={direction}>
+          <AnimatePresence custom={direction} mode="wait">
             <motion.div
-              key={step}
-              custom={direction}
-              variants={stepVariants}
-              initial="initial"
               animate="animate"
+              custom={direction}
               exit="exit"
+              initial="initial"
+              key={step}
               transition={{ duration: 0.35, ease: EASE }}
+              variants={stepVariants}
             >
               {step === "name" && (
-                <NameStep saving={savingName} onContinue={handleNameContinue} />
+                <NameStep onContinue={handleNameContinue} saving={savingName} />
               )}
               {step === "appearance" && (
                 <AppearanceStep
@@ -157,8 +156,8 @@ export function OnboardingFlow() {
               )}
               {step === "finish" && (
                 <FinishStep
-                  firstName={displayName.split(" ")[0]}
                   finishing={complete.isPending}
+                  firstName={displayName.split(" ")[0]}
                   onFinish={handleFinish}
                 />
               )}
@@ -172,5 +171,5 @@ export function OnboardingFlow() {
         </div>
       </div>
     </main>
-  )
+  );
 }

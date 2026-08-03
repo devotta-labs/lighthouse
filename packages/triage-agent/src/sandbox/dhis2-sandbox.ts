@@ -1,46 +1,46 @@
-import { existsSync, readFileSync } from "node:fs"
-import { readdir, readFile } from "node:fs/promises"
-import { dirname, join, posix, relative, sep } from "node:path"
+import { existsSync, readFileSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, join, posix, relative, sep } from "node:path";
 
-import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent"
+import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
 
-import { provisionCodexAuth } from "../harness/codex/auth.ts"
-import { provisionAttachments, type TriageAttachment } from "./attachments.ts"
+import { provisionCodexAuth } from "../harness/codex/auth.ts";
+import { provisionAttachments, type TriageAttachment } from "./attachments.ts";
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
->[0]["session"]
+>[0]["session"];
 
-type SessionStep = {
-  session: SandboxSession
-  abortSignal?: AbortSignal
+interface SessionStep {
+  abortSignal?: AbortSignal;
+  session: SandboxSession;
 }
 
-type ProjectStep = SessionStep & { workDir: string }
+type ProjectStep = SessionStep & { workDir: string };
 
-const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-5"
+const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-5";
 
-const TEMPLATE_DIR_NAME = "dhis2"
+const TEMPLATE_DIR_NAME = "dhis2";
 
 function findPackageDir(): string {
-  let dir = process.cwd()
+  let dir = process.cwd();
   for (;;) {
     if (existsSync(join(dir, "pnpm-workspace.yaml"))) {
-      return join(dir, "packages", "triage-agent")
+      return join(dir, "packages", "triage-agent");
     }
-    const parent = dirname(dir)
+    const parent = dirname(dir);
     if (parent === dir) {
       throw new Error(
         "Could not locate the workspace root (pnpm-workspace.yaml) to resolve triage-agent sandbox assets."
-      )
+      );
     }
-    dir = parent
+    dir = parent;
   }
 }
 
-const PACKAGE_DIR = findPackageDir()
+const PACKAGE_DIR = findPackageDir();
 
-const TEMPLATE_SOURCE_DIR = join(PACKAGE_DIR, TEMPLATE_DIR_NAME)
+const TEMPLATE_SOURCE_DIR = join(PACKAGE_DIR, TEMPLATE_DIR_NAME);
 
 type BootstrapScript =
   | "add-skills"
@@ -48,41 +48,44 @@ type BootstrapScript =
   | "install-compose"
   | "install-packages"
   | "start-dockerd"
-  | "upgrade-agent-browser"
+  | "upgrade-agent-browser";
 
 function bootstrapScript(name: BootstrapScript): string {
   return readFileSync(
     join(PACKAGE_DIR, "bootstrap", `${name}.sh`),
     "utf8"
-  ).replace(/\r\n/g, "\n")
+  ).replace(/\r\n/g, "\n");
 }
 
-const INSTALL_PACKAGES = bootstrapScript("install-packages")
-const INSTALL_COMPOSE = bootstrapScript("install-compose")
-const START_DOCKERD = bootstrapScript("start-dockerd")
-const INSTALL_AGENT_BROWSER = bootstrapScript("install-agent-browser")
-const UPGRADE_AGENT_BROWSER = bootstrapScript("upgrade-agent-browser")
-const ADD_SKILLS = bootstrapScript("add-skills")
+const INSTALL_PACKAGES = bootstrapScript("install-packages");
+const INSTALL_COMPOSE = bootstrapScript("install-compose");
+const START_DOCKERD = bootstrapScript("start-dockerd");
+const INSTALL_AGENT_BROWSER = bootstrapScript("install-agent-browser");
+const UPGRADE_AGENT_BROWSER = bootstrapScript("upgrade-agent-browser");
+const ADD_SKILLS = bootstrapScript("add-skills");
 
-type TemplateFile = { readonly path: string; readonly content: string }
+interface TemplateFile {
+  readonly content: string;
+  readonly path: string;
+}
 
 async function readTemplate(): Promise<readonly TemplateFile[]> {
   const entries = await readdir(TEMPLATE_SOURCE_DIR, {
     recursive: true,
     withFileTypes: true,
-  })
+  });
 
   return Promise.all(
     entries
       .filter((entry) => entry.isFile())
       .map(async (entry) => {
-        const absolute = join(entry.parentPath, entry.name)
+        const absolute = join(entry.parentPath, entry.name);
         return {
-          path: relative(TEMPLATE_SOURCE_DIR, absolute).split(sep).join("/"),
           content: await readFile(absolute, "utf8"),
-        }
+          path: relative(TEMPLATE_SOURCE_DIR, absolute).split(sep).join("/"),
+        };
       })
-  )
+  );
 }
 
 async function runOrThrow({
@@ -92,15 +95,15 @@ async function runOrThrow({
   what,
   abortSignal,
 }: SessionStep & {
-  command: string
-  env?: Record<string, string>
-  what: string
+  command: string;
+  env?: Record<string, string>;
+  what: string;
 }): Promise<void> {
-  const result = await session.run({ command, env, abortSignal })
+  const result = await session.run({ abortSignal, command, env });
   if (result.exitCode !== 0) {
     throw new Error(
       `Failed to ${what} (exit ${result.exitCode}): ${result.stderr || result.stdout}`
-    )
+    );
   }
 }
 
@@ -109,26 +112,26 @@ async function materializeTemplate({
   workDir,
   abortSignal,
 }: ProjectStep): Promise<void> {
-  const templateDir = posix.join(workDir, TEMPLATE_DIR_NAME)
-  const files = await readTemplate()
+  const templateDir = posix.join(workDir, TEMPLATE_DIR_NAME);
+  const files = await readTemplate();
 
   await Promise.all(
     files.map((file) =>
       session.writeTextFile({
-        path: posix.join(templateDir, file.path),
-        content: file.content,
         abortSignal,
+        content: file.content,
+        path: posix.join(templateDir, file.path),
       })
     )
-  )
+  );
 
   await runOrThrow({
-    session,
+    abortSignal,
     command: 'chmod +x "$TEMPLATE_DIR"/initdb/*.sh',
     env: { TEMPLATE_DIR: templateDir },
+    session,
     what: "mark the DHIS2 initdb scripts executable",
-    abortSignal,
-  })
+  });
 }
 
 async function provisionSkills({
@@ -137,74 +140,74 @@ async function provisionSkills({
   abortSignal,
 }: ProjectStep): Promise<void> {
   await runOrThrow({
-    session,
+    abortSignal,
     command: ADD_SKILLS,
     env: { PROJECT_DIR: workDir },
+    session,
     what: "install the agent-browser skill in the session project",
-    abortSignal,
-  })
-  await session.run({ command: UPGRADE_AGENT_BROWSER, abortSignal })
+  });
+  await session.run({ abortSignal, command: UPGRADE_AGENT_BROWSER });
 }
 
 export function createDhis2SandboxConfig({
   attachments = [],
   codexAuthJson,
 }: {
-  attachments?: readonly TriageAttachment[]
-  codexAuthJson?: string
+  attachments?: readonly TriageAttachment[];
+  codexAuthJson?: string;
 } = {}): HarnessAgentSandboxConfig {
   return {
     bootstrapHash: DHIS2_BOOTSTRAP_HASH,
 
     onBootstrap: async ({ session, abortSignal }) => {
       await runOrThrow({
-        session,
-        command: INSTALL_PACKAGES,
-        what: "install the Docker and Chromium system packages in the sandbox",
         abortSignal,
-      })
+        command: INSTALL_PACKAGES,
+        session,
+        what: "install the Docker and Chromium system packages in the sandbox",
+      });
       await Promise.all([
         runOrThrow({
-          session,
-          command: INSTALL_COMPOSE,
-          what: "install the Docker Compose plugin in the sandbox",
           abortSignal,
+          command: INSTALL_COMPOSE,
+          session,
+          what: "install the Docker Compose plugin in the sandbox",
         }),
         runOrThrow({
-          session,
-          command: INSTALL_AGENT_BROWSER,
-          what: "install agent-browser and Chrome in the sandbox",
           abortSignal,
+          command: INSTALL_AGENT_BROWSER,
+          session,
+          what: "install agent-browser and Chrome in the sandbox",
         }),
-      ])
+      ]);
     },
 
     onSession: async ({ session, sessionWorkDir, abortSignal }) => {
       await Promise.all([
-        materializeTemplate({ session, workDir: sessionWorkDir, abortSignal }),
+        materializeTemplate({ abortSignal, session, workDir: sessionWorkDir }),
         runOrThrow({
-          session,
-          command: START_DOCKERD,
-          what: "start dockerd in the sandbox",
           abortSignal,
+          command: START_DOCKERD,
+          session,
+          what: "start dockerd in the sandbox",
         }),
-        provisionSkills({ session, workDir: sessionWorkDir, abortSignal }),
+        provisionSkills({ abortSignal, session, workDir: sessionWorkDir }),
         provisionAttachments({
+          abortSignal,
+          attachments,
           session,
           sessionWorkDir,
-          attachments,
-          abortSignal,
         }),
         ...(codexAuthJson
           ? [
               provisionCodexAuth({
-                session,
-                authJson: codexAuthJson,
                 abortSignal,
+                authJson: codexAuthJson,
+                session,
               }),
             ]
           : []),
-      ])
+      ]);
     },
-  }
+  };
 }

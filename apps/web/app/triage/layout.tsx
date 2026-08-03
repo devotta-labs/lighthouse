@@ -1,10 +1,10 @@
-import { requireTriagePageAuthentication } from "@/lib/triage/auth"
+import { requireTriagePageAuthentication } from "@/lib/triage/auth";
 
 export default async function TriageLayout({
   children,
 }: {
-  children: React.ReactNode
+  children: React.ReactNode;
 }) {
-  await requireTriagePageAuthentication()
-  return children
+  await requireTriagePageAuthentication();
+  return children;
 }

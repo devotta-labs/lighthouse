@@ -1,20 +1,20 @@
-import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
+import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 
-import { authorizeTriageRequest } from "@/lib/triage/auth"
-import { startTriageRun } from "@/lib/triage/start-run"
+import { authorizeTriageRequest } from "@/lib/triage/auth";
+import { startTriageRun } from "@/lib/triage/start-run";
 
 function isExecutionHarnessProvider(
   value: unknown
 ): value is ExecutionHarnessProvider {
-  return value === "claude-code" || value === "codex"
+  return value === "claude-code" || value === "codex";
 }
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
-    jiraKey?: unknown
-    harness?: unknown
-    sandboxName?: unknown
-  } | null
+    jiraKey?: unknown;
+    harness?: unknown;
+    sandboxName?: unknown;
+  } | null;
 
   if (
     typeof body?.jiraKey !== "string" ||
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
           "Request body must include a jiraKey and a claude-code or codex harness.",
       },
       { status: 400 }
-    )
+    );
   }
 
   if (
@@ -37,26 +37,26 @@ export async function POST(request: Request) {
     return Response.json(
       { error: "Invalid Harbor sandbox name." },
       { status: 400 }
-    )
+    );
   }
 
-  const principal = await authorizeTriageRequest(request, "start")
+  const principal = await authorizeTriageRequest(request, "start");
   if (!principal) {
-    return Response.json({ error: "Not authenticated" }, { status: 401 })
+    return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
   if (body.sandboxName && principal.kind !== "harbor") {
     return Response.json(
       { error: "Harbor sandbox handoff requires a Harbor API key." },
       { status: 403 }
-    )
+    );
   }
 
   const started = await startTriageRun(body.jiraKey, body.harness, {
-    sandboxName: body.sandboxName,
     harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
-  })
+    sandboxName: body.sandboxName,
+  });
   if (!started.ok) {
-    return Response.json({ error: started.error }, { status: 400 })
+    return Response.json({ error: started.error }, { status: 400 });
   }
 
   return Response.json(
@@ -65,5 +65,5 @@ export async function POST(request: Request) {
       workflowRunId: started.workflowRunId,
     },
     { headers: { "x-workflow-run-id": started.workflowRunId } }
-  )
+  );
 }

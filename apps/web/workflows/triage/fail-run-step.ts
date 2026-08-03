@@ -1,19 +1,19 @@
-import type { HarnessWorkflowChunk } from "@ai-sdk/workflow-harness"
-import { getWritable } from "workflow"
+import type { HarnessWorkflowChunk } from "@ai-sdk/workflow-harness";
+import { getWritable } from "workflow";
 
-import { triageRunSink } from "@/lib/triage/convex"
+import { triageRunSink } from "@/lib/triage/convex";
 
 async function terminateStream(error: string): Promise<void> {
-  const writer = getWritable<HarnessWorkflowChunk>().getWriter()
+  const writer = getWritable<HarnessWorkflowChunk>().getWriter();
   try {
-    await writer.write({ type: "error", errorText: error })
-    await writer.write({ type: "finish" })
-    await writer.close()
+    await writer.write({ errorText: error, type: "error" });
+    await writer.write({ type: "finish" });
+    await writer.close();
   } catch (cause) {
-    await writer.abort(cause).catch(() => {})
+    await writer.abort(cause).catch(() => {});
   } finally {
     try {
-      writer.releaseLock()
+      writer.releaseLock();
     } catch {
       // The stream implementation already released the writer lock.
     }
@@ -25,22 +25,24 @@ export async function failTriageRun({
   workflowToken,
   error,
 }: {
-  convexRunId: string
-  workflowToken: string
-  error: string
+  convexRunId: string;
+  workflowToken: string;
+  error: string;
 }): Promise<void> {
-  "use step"
+  "use step";
 
-  let reportError: unknown
+  let reportError: unknown;
   try {
-    await triageRunSink(convexRunId, workflowToken).reportFailure(error)
+    await triageRunSink(convexRunId, workflowToken).reportFailure(error);
   } catch (cause) {
-    reportError = cause
+    reportError = cause;
   } finally {
-    await terminateStream(error)
+    await terminateStream(error);
   }
 
-  if (reportError) throw reportError
+  if (reportError) {
+    throw reportError;
+  }
 }
 
 export async function ensureTriageRunReported({
@@ -48,13 +50,13 @@ export async function ensureTriageRunReported({
   workflowToken,
   jiraKey,
 }: {
-  convexRunId: string
-  workflowToken: string
-  jiraKey: string
+  convexRunId: string;
+  workflowToken: string;
+  jiraKey: string;
 }): Promise<void> {
-  "use step"
+  "use step";
 
   await triageRunSink(convexRunId, workflowToken).reportFailure(
     `Triage agent for ${jiraKey} finished without submitting a result.`
-  )
+  );
 }

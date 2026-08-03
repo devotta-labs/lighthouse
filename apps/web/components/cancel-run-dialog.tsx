@@ -1,10 +1,6 @@
-"use client"
+"use client";
 
-import { useTransition } from "react"
-import { useRouter } from "next/navigation"
-import { toast } from "sonner"
-import { XCircleIcon } from "@phosphor-icons/react"
-import { Button } from "@workspace/ui/components/button"
+import { XCircleIcon } from "@phosphor-icons/react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -13,34 +9,38 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@workspace/ui/components/alert-dialog"
+} from "@workspace/ui/components/alert-dialog";
+import { Button } from "@workspace/ui/components/button";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { toast } from "sonner";
 
-import { cancelTriage } from "@/app/triage/actions"
+import { cancelTriage } from "@/app/triage/actions";
 
 export function useCancelTriage(
   runId: string,
   onSuccess?: () => void
 ): {
-  isPending: boolean
-  requestCancel: () => void
+  isPending: boolean;
+  requestCancel: () => void;
 } {
-  const [isPending, startTransition] = useTransition()
-  const router = useRouter()
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
 
   const requestCancel = () => {
     startTransition(async () => {
-      const result = await cancelTriage(runId)
+      const result = await cancelTriage(runId);
       if (result.ok) {
-        toast.success("Run canceled")
-        onSuccess?.()
-        router.push("/triage")
+        toast.success("Run canceled");
+        onSuccess?.();
+        router.push("/triage");
       } else {
-        toast.error(result.error)
+        toast.error(result.error);
       }
-    })
-  }
+    });
+  };
 
-  return { isPending, requestCancel }
+  return { isPending, requestCancel };
 }
 
 export function CancelRunDialog({
@@ -49,13 +49,13 @@ export function CancelRunDialog({
   onConfirm,
   isPending,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onConfirm: () => void
-  isPending: boolean
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+  isPending: boolean;
 }) {
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent overlayProps={{ forceRender: true }}>
         <AlertDialogHeader>
           <AlertDialogTitle>Cancel triage run?</AlertDialogTitle>
@@ -67,9 +67,9 @@ export function CancelRunDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>Keep run</AlertDialogCancel>
           <Button
-            variant="destructive"
-            onClick={onConfirm}
             disabled={isPending}
+            onClick={onConfirm}
+            variant="destructive"
           >
             <XCircleIcon />
             {isPending ? "Cancelling…" : "Cancel run"}
@@ -77,5 +77,5 @@ export function CancelRunDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
+  );
 }

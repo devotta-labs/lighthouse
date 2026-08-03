@@ -1,6 +1,11 @@
-export const SUPPORTED_DHIS2_VERSIONS = ["dev", "2.43", "2.42", "2.41"] as const
+export const SUPPORTED_DHIS2_VERSIONS = [
+  "dev",
+  "2.43",
+  "2.42",
+  "2.41",
+] as const;
 
-export type SupportedDhis2Version = (typeof SUPPORTED_DHIS2_VERSIONS)[number]
+export type SupportedDhis2Version = (typeof SUPPORTED_DHIS2_VERSIONS)[number];
 
 export const ALLOWED_ARTIFACT_TYPES = [
   "image/png",
@@ -13,12 +18,12 @@ export const ALLOWED_ARTIFACT_TYPES = [
   "application/pdf",
   "text/html",
   "text/markdown",
-] as const
+] as const;
 
-export type AllowedArtifactType = (typeof ALLOWED_ARTIFACT_TYPES)[number]
+export type AllowedArtifactType = (typeof ALLOWED_ARTIFACT_TYPES)[number];
 
 export const DEVELOPMENT_SEED_USER = {
-  name: "Admin",
   email: "admin@dhis2.org",
+  name: "Admin",
   password: "district",
-} as const
+} as const;

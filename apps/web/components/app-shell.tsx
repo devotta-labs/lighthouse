@@ -1,6 +1,3 @@
-import { Fragment } from "react"
-
-import { AppSidebar } from "@/components/app-sidebar"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -8,22 +5,24 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb"
-import { Separator } from "@workspace/ui/components/separator"
+} from "@workspace/ui/components/breadcrumb";
+import { Separator } from "@workspace/ui/components/separator";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
-} from "@workspace/ui/components/sidebar"
+} from "@workspace/ui/components/sidebar";
+import { Fragment } from "react";
+import { AppSidebar } from "@/components/app-sidebar";
 
 export function AppShell({
   breadcrumbs,
   children,
   flush = false,
 }: {
-  breadcrumbs: Array<{ label: string; href?: string }>
-  children: React.ReactNode
-  flush?: boolean
+  breadcrumbs: Array<{ label: string; href?: string }>;
+  children: React.ReactNode;
+  flush?: boolean;
 }) {
   return (
     <SidebarProvider>
@@ -31,7 +30,7 @@ export function AppShell({
       <SidebarInset className="h-svh min-w-0">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 !h-4" />
+          <Separator className="!h-4 mr-2" orientation="vertical" />
           <Breadcrumb>
             <BreadcrumbList>
               {breadcrumbs.map((crumb, index) => (
@@ -64,5 +63,5 @@ export function AppShell({
         </main>
       </SidebarInset>
     </SidebarProvider>
-  )
+  );
 }

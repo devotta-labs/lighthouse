@@ -37,13 +37,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pixel-loader__pixel {
-    animation: none !important;
     opacity: 0.15 !important;
+    animation: none !important;
   }
 
   .pixel-loader__label {
-    animation: none;
     background-position: 50% center;
+    animation: none;
   }
 }
 
