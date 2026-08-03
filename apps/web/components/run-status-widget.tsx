@@ -165,7 +165,10 @@ export function RunStatusWidget({
   lastActivityAt: number | null
   className?: string
 }) {
-  const isLive = run.status === "queued" || run.status === "running"
+  const isLive =
+    run.status === "queued" ||
+    run.status === "running" ||
+    run.status === "cancelling"
   const now = useTicker(isLive)
   const elapsed =
     run.startedAt === undefined ? null : (run.finishedAt ?? now) - run.startedAt

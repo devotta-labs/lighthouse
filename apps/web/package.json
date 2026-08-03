@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "test": "node --test workflows/triage/run-harness-time-slice.test.ts",
+    "test": "tsx --test $(find . -type f -name '*.test.ts' -not -path './node_modules/*' -print)",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
     "next-themes": "^0.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "sonner": "^2.0.7",
     "workflow": "4.6.2",
     "zod": "^4.4.3"
   },
@@ -47,6 +48,7 @@
     "@workspace/eslint-config": "workspace:^",
     "@workspace/typescript-config": "workspace:*",
     "eslint": "^9",
+    "tsx": "^4.23.1",
     "typescript": "^5"
   }
 }

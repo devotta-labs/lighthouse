@@ -717,7 +717,7 @@ export function RunTranscript({
   footer,
 }: {
   workflowRunId: string
-  runStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled"
+  runStatus: "queued" | "running" | "cancelling" | "succeeded" | "failed"
   runError?: string
   startedAt?: number
   workedForMs: number | null

@@ -3,6 +3,10 @@
 import { api } from "@workspace/backend/convex/_generated/api"
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
 import { getRun } from "workflow/api"
+import {
+  destroyTriageSandbox,
+  stopExternalTriageSandbox,
+} from "@workspace/triage-agent"
 
 import { getToken } from "@/lib/auth-server"
 import {
@@ -10,6 +14,7 @@ import {
   triageRunId,
 } from "@/lib/triage/convex"
 import { startTriageRun } from "@/lib/triage/start-run"
+import { teardownTriageRun } from "@/lib/triage/cancel-run"
 
 export type StartTriageResult =
   | { ok: true; runId: string; workflowRunId: string }
@@ -41,17 +46,27 @@ export async function cancelTriage(
       return { ok: false, error: "Not authenticated" }
     }
 
-    const cancelled = await authenticatedTriageConvexClient(authToken).mutation(
-      api.runs.cancelQueued,
+    const claim = await authenticatedTriageConvexClient(authToken).mutation(
+      api.runs.requestCancellation,
       { runId: triageRunId(convexRunId) }
     )
-    if (!cancelled) {
-      return { ok: false, error: "This run is no longer queued." }
+    if (claim.status === "already_deleted") {
+      return { ok: true }
     }
-
-    if (cancelled.workflowRunId) {
-      await getRun(cancelled.workflowRunId).cancel()
+    if (claim.status === "finished") {
+      return { ok: false, error: "This run already finished." }
     }
+    await teardownTriageRun(convexRunId, claim, {
+      cancelWorkflow: async (workflowRunId) => {
+        await getRun(workflowRunId).cancel()
+      },
+      destroySandbox: destroyTriageSandbox,
+      stopExternalSandbox: stopExternalTriageSandbox,
+    })
+    await authenticatedTriageConvexClient(authToken).mutation(
+      api.runs.finalizeCancellation,
+      { runId: triageRunId(convexRunId) }
+    )
     return { ok: true }
   } catch (error) {
     return { ok: false, error: String(error) }

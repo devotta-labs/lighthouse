@@ -82,3 +82,17 @@ export async function bootstrapTriageSandbox(sandbox: Sandbox): Promise<void> {
 export function getTriageSandbox(name: string): Promise<Sandbox> {
   return Sandbox.get({ name })
 }
+
+export async function destroyTriageSandbox(sessionId: string): Promise<void> {
+  const provider = createTriageSandboxProvider()
+  const resumeSession = provider.resumeSession
+  if (!resumeSession) throw new Error("Sandbox provider cannot resume sessions")
+  const session = await resumeSession({ sessionId })
+  if (!session.destroy) throw new Error("Sandbox session cannot be destroyed")
+  await session.destroy()
+}
+
+export async function stopExternalTriageSandbox(name: string): Promise<void> {
+  const sandbox = await getTriageSandbox(name)
+  await sandbox.stop()
+}

@@ -17,9 +17,9 @@ export const statusSource = v.union(v.literal("agent"), v.literal("human"))
 export const runStatus = v.union(
   v.literal("queued"),
   v.literal("running"),
+  v.literal("cancelling"),
   v.literal("succeeded"),
-  v.literal("failed"),
-  v.literal("cancelled")
+  v.literal("failed")
 )
 
 export const executionHarnessProvider = v.union(
@@ -95,6 +95,7 @@ export default defineSchema({
     ticketSnapshot,
     workflowCapabilityHash: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),
+    externalSandboxName: v.optional(v.string()),
     startedAt: v.optional(v.number()),
     finishedAt: v.optional(v.number()),
     error: v.optional(v.string()),

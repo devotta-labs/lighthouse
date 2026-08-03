@@ -14,6 +14,12 @@ import { api } from "@workspace/backend/convex/_generated/api"
 import type { Id } from "@workspace/backend/convex/_generated/dataModel"
 import { Button } from "@workspace/ui/components/button"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu"
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -28,6 +34,11 @@ import {
 import { RunResultCard } from "@/components/run-result-card"
 import { RunStatusWidget } from "@/components/run-status-widget"
 import { RunTranscript } from "@/components/run-transcript"
+import {
+  CancelRunDialog,
+  useCancelConfirmation,
+  useCancelTriage,
+} from "@/components/cancel-run-dialog"
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status"
 
 const WIDE_RUN_LAYOUT_QUERY = "(min-width: 1536px)"
@@ -60,6 +71,8 @@ export function RunView({ runId }: { runId: string }) {
   )
 
   const run = data?.run
+  const confirmation = useCancelConfirmation()
+  const cancel = useCancelTriage(runId, () => confirmation.setOpen(false))
 
   if (isPending) {
     return (
@@ -166,10 +179,43 @@ export function RunView({ runId }: { runId: string }) {
               Jira
             </a>
           )}
+          {run.status === "queued" || run.status === "running" ? (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="icon-sm" />}
+                  aria-label="Run actions"
+                  disabled={cancel.isPending}
+                >
+                  <span className="text-base">⋯</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => confirmation.setOpen(true)}
+                  >
+                    Cancel
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <CancelRunDialog
+                open={confirmation.open}
+                onOpenChange={confirmation.setOpen}
+                onConfirm={cancel.requestCancel}
+                isPending={cancel.isPending}
+                summary={summary}
+              />
+            </>
+          ) : null}
         </div>
       </header>
 
       <div className="relative min-h-0 flex-1">
+        {run.status === "cancelling" && (
+          <p className="border-b px-6 py-2 text-xs text-muted-foreground">
+            Cancelling this run and cleaning up its data…
+          </p>
+        )}
         {run.workflowRunId ? (
           <RunTranscript
             key={run.workflowRunId}

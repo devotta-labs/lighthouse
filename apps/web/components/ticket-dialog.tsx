@@ -8,11 +8,9 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react"
 import Link from "next/link"
 import {
   ArrowSquareOutIcon,
-  BroadcastIcon,
   CaretDownIcon,
   ClockCounterClockwiseIcon,
   PaperclipIcon,
-  XCircleIcon,
 } from "@phosphor-icons/react"
 import { api } from "@workspace/backend/convex/_generated/api"
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel"
@@ -30,10 +28,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { cancelTriage, startTriage } from "@/app/triage/actions"
+import { startTriage } from "@/app/triage/actions"
 import { HarnessIcon } from "@/components/harness-icon"
+import {
+  CancelRunDialog,
+  useCancelConfirmation,
+  useCancelTriage,
+} from "@/components/cancel-run-dialog"
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status"
 
 const COLLAPSED_DESCRIPTION_HEIGHT = 300
@@ -303,43 +312,58 @@ function OpenTicketActions({
   )
 }
 
-function QueuedTicketActions({
+function TicketRunActions({
   ticket,
   onCancelled,
 }: {
   ticket: Doc<"tickets">
   onCancelled: () => void
 }) {
-  const [isCancelling, startTransition] = useTransition()
-  const [error, setError] = useState<string | null>(null)
-
-  const handleCancel = () => {
-    const runId = ticket.latestRunId
-    if (!runId) return
-    setError(null)
-    startTransition(async () => {
-      const result = await cancelTriage(runId)
-      if (result.ok) {
-        onCancelled()
-      } else {
-        setError(result.error)
-      }
-    })
-  }
+  const confirmation = useCancelConfirmation()
+  const cancel = useCancelTriage(ticket.latestRunId!, onCancelled)
 
   return (
     <div>
       <h2 className="text-xs font-medium text-muted-foreground">Actions</h2>
-      <Button
-        className="mt-2 w-full justify-start"
-        variant="secondary"
-        disabled={isCancelling}
-        onClick={handleCancel}
-      >
-        <XCircleIcon />
-        {isCancelling ? "Cancelling…" : "Cancel queued run"}
-      </Button>
-      {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
+      <div className="mt-2 flex w-full">
+        <Button
+          className="min-w-0 flex-1 justify-start rounded-r-none"
+          render={<Link href={`/triage/runs/${ticket.latestRunId}`} />}
+          nativeButton={false}
+        >
+          View
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="secondary"
+                size="icon"
+                className="rounded-l-none border-l"
+              />
+            }
+            aria-label="Run actions"
+            disabled={cancel.isPending}
+          >
+            <CaretDownIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => confirmation.setOpen(true)}
+            >
+              Cancel
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <CancelRunDialog
+        open={confirmation.open}
+        onOpenChange={confirmation.setOpen}
+        onConfirm={cancel.requestCancel}
+        isPending={cancel.isPending}
+        summary={ticket.summary}
+      />
     </div>
   )
 }
@@ -394,27 +418,13 @@ export function TicketDialog({
                   isCodexConfigured={isCodexConfigured}
                   onStarted={() => onOpenChange(false)}
                 />
-              ) : ticket.status === "queued" && ticket.latestRunId ? (
-                <QueuedTicketActions
+              ) : (ticket.status === "queued" ||
+                  ticket.status === "triaging") &&
+                ticket.latestRunId ? (
+                <TicketRunActions
                   ticket={ticket}
                   onCancelled={() => onOpenChange(false)}
                 />
-              ) : ticket.status === "triaging" && ticket.latestRunId ? (
-                <div>
-                  <h2 className="text-xs font-medium text-muted-foreground">
-                    Actions
-                  </h2>
-                  <Button
-                    className="mt-2 w-full justify-start"
-                    render={
-                      <Link href={`/triage/runs/${ticket.latestRunId}`} />
-                    }
-                    nativeButton={false}
-                  >
-                    <BroadcastIcon />
-                    View live run
-                  </Button>
-                </div>
               ) : ticket.latestRunId ? (
                 <div>
                   <h2 className="text-xs font-medium text-muted-foreground">
