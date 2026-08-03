@@ -42,7 +42,6 @@ test("selects Codex and translates model, effort, auth, and skills", () => {
   const config = resolveExecutionHarnessConfig("codex", {
     TRIAGE_HARNESS_MODEL: "codex-test-model",
     TRIAGE_HARNESS_REASONING_EFFORT: "high",
-    VERCEL_OIDC_TOKEN: "sandbox-test-token",
   })
 
   assert.deepEqual(config, {
@@ -85,7 +84,6 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
     "OPENAI_PROJECT",
     "AI_GATEWAY_API_KEY",
     "CODEX_ACCESS_TOKEN",
-    "VERCEL_OIDC_TOKEN",
   ] as const
   const previousEnvironment = Object.fromEntries(
     environmentNames.map((name) => [name, process.env[name]])

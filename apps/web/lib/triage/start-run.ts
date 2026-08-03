@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 
 import {
+  assertVercelAuth,
   buildTriagePrompt,
   createConvexRunSink,
   createRun,
@@ -41,14 +42,8 @@ export async function startTriageRun(
   if (!harnessAvailability.available) {
     return { ok: false, error: harnessAvailability.error }
   }
-  if (!process.env.VERCEL_OIDC_TOKEN) {
-    return {
-      ok: false,
-      error: "VERCEL_OIDC_TOKEN is not configured on the server.",
-    }
-  }
-
   try {
+    assertVercelAuth()
     const authToken = await getToken()
     if (!authToken && !options.harborApiKey) {
       return { ok: false, error: "Not authenticated" }

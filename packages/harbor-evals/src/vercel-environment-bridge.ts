@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises"
 import {
   bootstrapTriageSandbox,
   createExecutionHarness,
+  getVercelAuth,
   TRIAGE_SANDBOX_PORTS,
   TRIAGE_SANDBOX_TIMEOUT_MS,
   TRIAGE_SANDBOX_VCPUS,
@@ -32,7 +33,11 @@ function stringRecord(value: unknown): Record<string, string> {
 }
 
 async function existingSandbox(name: string): Promise<Sandbox> {
-  return Sandbox.get({ name })
+  const auth = getVercelAuth()
+  return Sandbox.get({
+    ...auth,
+    name,
+  })
 }
 
 async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
@@ -41,7 +46,9 @@ async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
       const harness = createExecutionHarness(
         input.harnessProvider as ExecutionHarnessProvider
       )
+      const auth = getVercelAuth()
       const sandbox = await Sandbox.create({
+        ...auth,
         name: input.sandboxName,
         ports: Array.isArray(input.ports)
           ? (input.ports as number[])
