@@ -52,6 +52,9 @@ import { PixelLoader } from "@workspace/ui/components/pixel-loader"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { formatDuration } from "@/lib/format-duration"
+import { latestActivityAt } from "./latest-activity-at"
+
+export { latestActivityAt } from "./latest-activity-at"
 
 type Part = TriageUIMessage["parts"][number]
 type TriageToolPart = ToolUIPart<TriageUITools> | DynamicToolUIPart
@@ -740,9 +743,11 @@ export function RunTranscript({
     throttle: 100,
   })
 
+  const lastActivityAt = useMemo(() => latestActivityAt(messages), [messages])
+
   useEffect(() => {
-    if (messages.length > 0) onActivity(Date.now())
-  }, [messages, onActivity])
+    if (lastActivityAt !== null) onActivity(lastActivityAt)
+  }, [lastActivityAt, onActivity])
 
   const isStreaming = status === "submitted" || status === "streaming"
   const collapsed =

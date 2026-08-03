@@ -1,6 +1,7 @@
 export {
   createTriageAgent,
   type TriageAgent,
+  type TriageUIDataTypes,
   type TriageUIMessage,
   type TriageUITools,
 } from "./agent/triage-agent.ts"

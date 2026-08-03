@@ -1,6 +1,7 @@
 import {
   runHarnessAgentTimeSlice,
   type HarnessWorkflowAgent,
+  type HarnessWorkflowChunk,
   type HarnessWorkflowState,
   type HarnessWorkflowStreamResult,
   type HarnessWorkflowUsageSummary,
@@ -13,7 +14,10 @@ type UsageCompatibilityOptions = Omit<
 > & {
   agent: HarnessWorkflowAgent
   onNativeUsage?: () => void
+  activityNow?: () => number
 }
+
+const ACTIVITY_THROTTLE_MS = 5_000
 
 function finiteNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined
@@ -38,21 +42,60 @@ export function toWorkflowUsageSummary(
   }
 }
 
+export function addActivityTimestamps(
+  result: HarnessWorkflowStreamResult,
+  now: () => number
+): HarnessWorkflowStreamResult {
+  let lastEmittedAt = Number.NEGATIVE_INFINITY
+  let lastChunkAt = Number.NEGATIVE_INFINITY
+
+  return {
+    ...result,
+    toUIMessageStream: () =>
+      result.toUIMessageStream().pipeThrough(
+        new TransformStream<HarnessWorkflowChunk, HarnessWorkflowChunk>({
+          transform(chunk, controller) {
+            lastChunkAt = now()
+            controller.enqueue(chunk)
+            if (lastChunkAt - lastEmittedAt >= ACTIVITY_THROTTLE_MS) {
+              controller.enqueue({
+                type: "data-activity",
+                data: { at: lastChunkAt },
+              })
+              lastEmittedAt = lastChunkAt
+            }
+          },
+          flush(controller) {
+            if (lastChunkAt > lastEmittedAt) {
+              controller.enqueue({
+                type: "data-activity",
+                data: { at: lastChunkAt },
+              })
+            }
+          },
+        })
+      ),
+  }
+}
+
 function captureStreamResult(
   agent: HarnessWorkflowAgent,
-  capture: (result: HarnessWorkflowStreamResult) => void
+  capture: (result: HarnessWorkflowStreamResult) => void,
+  now: () => number
 ): HarnessWorkflowAgent {
   return {
     createSession: (options) => agent.createSession(options),
     stream: async (options) => {
       const result = await agent.stream(options)
-      capture(result)
-      return result
+      const wrapped = addActivityTimestamps(result, now)
+      capture(wrapped)
+      return wrapped
     },
     continueStream: async (options) => {
       const result = await agent.continueStream(options)
-      capture(result)
-      return result
+      const wrapped = addActivityTimestamps(result, now)
+      capture(wrapped)
+      return wrapped
     },
   }
 }
@@ -66,13 +109,22 @@ function captureStreamResult(
 export async function runHarnessTimeSlice(
   options: UsageCompatibilityOptions
 ): Promise<HarnessWorkflowState> {
-  const { agent, onNativeUsage, ...timeSliceOptions } = options
+  const {
+    agent,
+    onNativeUsage,
+    activityNow = Date.now,
+    ...timeSliceOptions
+  } = options
   let streamResult: HarnessWorkflowStreamResult | undefined
   const state = await runHarnessAgentTimeSlice({
     ...timeSliceOptions,
-    agent: captureStreamResult(agent, (result) => {
-      streamResult = result
-    }),
+    agent: captureStreamResult(
+      agent,
+      (result) => {
+        streamResult = result
+      },
+      activityNow
+    ),
   })
 
   if (state.status !== "finished" || state.finalResult == null) return state

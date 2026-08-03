@@ -4,7 +4,7 @@ import {
   type HarnessDiagnostic,
 } from "@ai-sdk/harness/agent"
 import type { Sandbox } from "@vercel/sandbox"
-import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai"
+import type { InferUITools, ToolSet, UIMessage } from "ai"
 
 import {
   createExecutionHarnessAdapter,
@@ -104,4 +104,14 @@ export type TriageAgent = HarnessAgent<
 
 export type TriageUITools = InferUITools<TriageAgent["tools"]>
 
-export type TriageUIMessage = UIMessage<unknown, UIDataTypes, TriageUITools>
+export type TriageUIDataTypes = {
+  activity: {
+    at: number
+  }
+}
+
+export type TriageUIMessage = UIMessage<
+  unknown,
+  TriageUIDataTypes,
+  TriageUITools
+>

@@ -11,6 +11,7 @@ import {
 } from "@ai-sdk/workflow-harness"
 
 import {
+  addActivityTimestamps,
   runHarnessTimeSlice,
   toWorkflowUsageSummary,
 } from "./run-harness-time-slice.ts"
@@ -119,7 +120,9 @@ test("continues an unfinished turn across time slices and destroys it on finish"
   assert.equal(destroyed, 1)
   assert.equal(closed, 1)
   assert.deepEqual(
-    chunks.map((chunk) => chunk.type),
+    chunks
+      .filter((chunk) => chunk.type !== "data-activity")
+      .map((chunk) => chunk.type),
     ["start", "finish"]
   )
   assert.deepEqual(createOptions, [
@@ -177,4 +180,68 @@ test("normalizes finite flat AI SDK usage only", () => {
     toWorkflowUsageSummary({ inputTokens: Number.POSITIVE_INFINITY }),
     undefined
   )
+})
+
+async function readChunks(
+  stream: ReadableStream<HarnessWorkflowChunk>
+): Promise<HarnessWorkflowChunk[]> {
+  const chunks: HarnessWorkflowChunk[] = []
+  const reader = stream.getReader()
+  while (true) {
+    const result = await reader.read()
+    if (result.done) break
+    chunks.push(result.value)
+  }
+  return chunks
+}
+
+test("injects activity after output and marks the final output", async () => {
+  const times = [100, 200]
+  const result = addActivityTimestamps(
+    streamResult(undefined),
+    () => times.shift() ?? 200
+  )
+
+  const chunks = await readChunks(result.toUIMessageStream())
+  assert.deepEqual(
+    chunks.map((chunk) => chunk.type),
+    ["start", "data-activity", "finish", "data-activity"]
+  )
+  assert.deepEqual(
+    chunks.filter((chunk) => chunk.type === "data-activity"),
+    [
+      { type: "data-activity", data: { at: 100 } },
+      { type: "data-activity", data: { at: 200 } },
+    ]
+  )
+})
+
+test("throttles activity chunks while preserving the final marker", async () => {
+  const times = [0, 100, 5_000, 5_100]
+  const result = addActivityTimestamps(
+    {
+      ...streamResult(undefined),
+      toUIMessageStream: () =>
+        new ReadableStream<HarnessWorkflowChunk>({
+          start(controller) {
+            controller.enqueue({ type: "output-1" })
+            controller.enqueue({ type: "output-2" })
+            controller.enqueue({ type: "output-3" })
+            controller.enqueue({ type: "output-4" })
+            controller.close()
+          },
+        }),
+    },
+    () => times.shift() ?? 5_100
+  )
+
+  assert.deepEqual(await readChunks(result.toUIMessageStream()), [
+    { type: "output-1" },
+    { type: "data-activity", data: { at: 0 } },
+    { type: "output-2" },
+    { type: "output-3" },
+    { type: "data-activity", data: { at: 5_000 } },
+    { type: "output-4" },
+    { type: "data-activity", data: { at: 5_100 } },
+  ])
 })

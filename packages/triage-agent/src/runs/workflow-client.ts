@@ -149,7 +149,7 @@ export async function tailWorkflowRun({
     throw new Error(`No stream available for workflow run ${workflowRunId}.`)
   }
 
-  return stream
+  return stream as ReadableStream<TriageUIMessageChunk>
 }
 
 export async function fetchWorkflowRunResult({
