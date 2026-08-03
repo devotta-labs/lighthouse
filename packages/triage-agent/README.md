@@ -33,13 +33,22 @@ Linked to the Vercel project `eirikh/dhis2-software-factory`.
 
 ```bash
 pnpm install
-vercel env pull .env.local     # writes VERCEL_OIDC_TOKEN
 # Configure provider authentication as described below.
 ```
 
-`.env.local` always needs `VERCEL_OIDC_TOKEN` for sandbox creation. The token
-expires, so re-run `vercel env pull` when sandbox creation starts failing. It is
-not forwarded to Codex model authentication.
+Vercel Sandbox requires explicit access-token authentication in every
+environment:
+
+```dotenv
+VERCEL_TOKEN=<Vercel access token>
+VERCEL_TEAM_ID=<Vercel team ID>
+VERCEL_PROJECT_ID=<Vercel project ID>
+```
+
+All three values are required. Configure them in `.env.local` for local
+development and in the Vercel project environment for deployments.
+
+Sandbox credentials are not forwarded to the coding-agent harness.
 
 ### Harness selection
 

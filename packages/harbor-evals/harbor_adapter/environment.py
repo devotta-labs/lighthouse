@@ -63,15 +63,12 @@ class VercelSandboxEnvironment(BaseEnvironment):
     @classmethod
     @override
     def preflight(cls) -> None:
-        has_oidc = bool(os.environ.get("VERCEL_OIDC_TOKEN"))
-        has_access_token = all(
-            os.environ.get(name)
-            for name in ("VERCEL_TOKEN", "VERCEL_TEAM_ID", "VERCEL_PROJECT_ID")
-        )
-        if not has_oidc and not has_access_token:
+        required = ("VERCEL_TOKEN", "VERCEL_TEAM_ID", "VERCEL_PROJECT_ID")
+        missing = [name for name in required if not os.environ.get(name)]
+        if missing:
             raise SystemExit(
-                "Vercel Sandbox requires VERCEL_OIDC_TOKEN or "
-                "VERCEL_TOKEN + VERCEL_TEAM_ID + VERCEL_PROJECT_ID."
+                "Vercel Sandbox access-token authentication is missing: "
+                + ", ".join(missing)
             )
 
     @classmethod

@@ -1,0 +1,45 @@
+import { z } from "zod"
+
+const requiredCredential = (name: string) => {
+  const error = `${name} is required for Vercel Sandbox access-token authentication.`
+  return z.string({ error }).trim().min(1, { error })
+}
+
+export const vercelAuthSchema = z
+  .object({
+    VERCEL_TOKEN: requiredCredential("VERCEL_TOKEN"),
+    VERCEL_TEAM_ID: requiredCredential("VERCEL_TEAM_ID"),
+    VERCEL_PROJECT_ID: requiredCredential("VERCEL_PROJECT_ID"),
+  })
+  .transform(({ VERCEL_TOKEN, VERCEL_TEAM_ID, VERCEL_PROJECT_ID }) => ({
+    token: VERCEL_TOKEN,
+    teamId: VERCEL_TEAM_ID,
+    projectId: VERCEL_PROJECT_ID,
+  }))
+
+export type VercelAuth = z.output<typeof vercelAuthSchema>
+
+type VercelSandboxEnvironment = Readonly<Record<string, string | undefined>>
+
+export class VercelAuthError extends Error {
+  constructor(messages: readonly string[]) {
+    super(messages.join(" "))
+    this.name = "VercelAuthError"
+  }
+}
+
+export function getVercelAuth(
+  env: VercelSandboxEnvironment = process.env
+): VercelAuth {
+  const result = vercelAuthSchema.safeParse(env)
+  if (!result.success) {
+    throw new VercelAuthError(result.error.issues.map((issue) => issue.message))
+  }
+  return result.data
+}
+
+export function assertVercelAuth(
+  env: VercelSandboxEnvironment = process.env
+): void {
+  getVercelAuth(env)
+}
