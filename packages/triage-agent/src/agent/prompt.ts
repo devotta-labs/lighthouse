@@ -14,7 +14,7 @@ Test the development build plus the three latest supported major versions:
 | 2.41       | dhis2/core:2.41        | latest patch on the line     |
 
 The stable line tags are rolling aliases, so pulling \`dhis2/core:2.42\`, for example, resolves to the latest released 2.42 patch and hotfix rather than DHIS2 2.42.0.
-When creating a database for a release line, use the newest available patch dump for that same line rather than defaulting to its \`.0\` dump. Resolve the image's exact patch and use the matching dump when available, or otherwise the newest earlier patch dump on that line; do not assume an older dump is safer simply because DHIS2 supports forward migrations.
+Use the latest available database dump for each DHIS2 release line you test. Match the dump's major and minor version to the Docker image.
 
 Run every check unless the ticket makes a version clearly irrelevant. DHIS2
 migrates a database forward but never backward, so the cheap path through the
