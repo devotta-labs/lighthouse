@@ -74,13 +74,7 @@ type Segment =
   | { kind: "text"; key: string; text: string }
   | { kind: "activity"; key: string; items: ActivityItem[] }
 
-const LOADER_WORDS = [
-  "Cooking",
-  "Vibing",
-  "Working",
-  "Focusing",
-  "Building",
-]
+const LOADER_WORDS = ["Cooking", "Vibing", "Working", "Focusing", "Building"]
 
 const PENDING_TOOL_STATES = new Set<ToolPartState>([
   "input-streaming",
