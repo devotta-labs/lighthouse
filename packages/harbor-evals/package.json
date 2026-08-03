@@ -17,7 +17,7 @@
     "@vercel/sandbox": "^2.8.0",
     "@workspace/backend": "workspace:*",
     "@workspace/triage-agent": "workspace:*",
-    "ai": "^7.0.37",
+    "ai": "^7.0.48",
     "zod": "^4.4.3"
   },
   "devDependencies": {

@@ -15,7 +15,6 @@ import type {
   ExecutionHarnessDefinition,
   ExecutionHarnessReasoningEffort,
 } from "../types.ts"
-import { transformHarnessUsageForWorkflow } from "../workflow-usage.ts"
 
 export const DEFAULT_CLAUDE_CODE_MODEL = "claude-opus-5"
 
@@ -71,8 +70,6 @@ export function createClaudeCodeHarnessAdapter(
       CLAUDE_CODE_OAUTH_TOKEN: config.oauthToken,
       CLAUDE_CODE_EFFORT_LEVEL: config.reasoningEffort,
     },
-    workflowUsageTransformer: (usage) =>
-      transformHarnessUsageForWorkflow(config.provider, usage),
   }
 }
 

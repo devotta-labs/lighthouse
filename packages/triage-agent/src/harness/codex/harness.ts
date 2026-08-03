@@ -13,7 +13,6 @@ import type {
   ExecutionHarnessDefinition,
   ExecutionHarnessReasoningEffort,
 } from "../types.ts"
-import { transformHarnessUsageForWorkflow } from "../workflow-usage.ts"
 
 export const DEFAULT_CODEX_MODEL = "gpt-5.6-sol"
 
@@ -83,8 +82,6 @@ export function createCodexHarnessAdapter(
     // The Codex harness does not discover project skills.
     // Inject the browser discovery stub through the typed harness contract.
     additionalSkills: [agentBrowserSkill],
-    workflowUsageTransformer: (usage) =>
-      transformHarnessUsageForWorkflow(config.provider, usage),
   }
 }
 
