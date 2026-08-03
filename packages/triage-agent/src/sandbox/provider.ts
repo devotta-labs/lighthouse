@@ -1,6 +1,7 @@
 import { createVercelSandbox } from "@ai-sdk/sandbox-vercel"
 import { Sandbox } from "@vercel/sandbox"
 
+import { getVercelAuth } from "./credentials.ts"
 import { createDhis2SandboxConfig } from "./dhis2-sandbox.ts"
 
 export const TRIAGE_SANDBOX_PORTS = [4000, 8080] as const
@@ -58,18 +59,22 @@ export function createTriageSandboxProvider({
   sandbox?: Sandbox
   env?: Readonly<Record<string, string>>
 } = {}) {
-  return sandbox
-    ? createVercelSandbox({
-        sandbox: withSandboxEnvironment(sandbox, env),
-        bridgePorts: [...TRIAGE_SANDBOX_PORTS],
-      })
-    : createVercelSandbox({
-        ports: [...TRIAGE_SANDBOX_PORTS],
-        runtime: "node24",
-        resources: { vcpus: TRIAGE_SANDBOX_VCPUS },
-        timeout: TRIAGE_SANDBOX_TIMEOUT_MS,
-        env: { ...env },
-      })
+  if (sandbox) {
+    return createVercelSandbox({
+      sandbox: withSandboxEnvironment(sandbox, env),
+      bridgePorts: [...TRIAGE_SANDBOX_PORTS],
+    })
+  }
+
+  const auth = getVercelAuth()
+  return createVercelSandbox({
+    ...auth,
+    ports: [...TRIAGE_SANDBOX_PORTS],
+    runtime: "node24",
+    resources: { vcpus: TRIAGE_SANDBOX_VCPUS },
+    timeout: TRIAGE_SANDBOX_TIMEOUT_MS,
+    env: { ...env },
+  })
 }
 
 export async function bootstrapTriageSandbox(sandbox: Sandbox): Promise<void> {
@@ -80,7 +85,11 @@ export async function bootstrapTriageSandbox(sandbox: Sandbox): Promise<void> {
 }
 
 export function getTriageSandbox(name: string): Promise<Sandbox> {
-  return Sandbox.get({ name })
+  const auth = getVercelAuth()
+  return Sandbox.get({
+    ...auth,
+    name,
+  })
 }
 
 export async function destroyTriageSandbox(sessionId: string): Promise<void> {

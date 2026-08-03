@@ -55,6 +55,13 @@ export {
 } from "./runs/workflow-client.ts"
 export { type TriageAttachment } from "./sandbox/attachments.ts"
 export {
+  assertVercelAuth,
+  getVercelAuth,
+  vercelAuthSchema,
+  type VercelAuth,
+  VercelAuthError,
+} from "./sandbox/credentials.ts"
+export {
   bootstrapTriageSandbox,
   createTriageSandboxProvider,
   getTriageSandbox,
