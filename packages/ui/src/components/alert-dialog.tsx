@@ -41,11 +41,14 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   children,
+  overlayProps,
   ...props
-}: AlertDialogPrimitive.Popup.Props) {
+}: AlertDialogPrimitive.Popup.Props & {
+  overlayProps?: AlertDialogPrimitive.Backdrop.Props
+}) {
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      <AlertDialogOverlay {...overlayProps} />
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
         className={cn(

@@ -56,7 +56,7 @@ export function CancelRunDialog({
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent overlayProps={{ forceRender: true }}>
         <AlertDialogHeader>
           <AlertDialogTitle>Cancel triage run?</AlertDialogTitle>
           <AlertDialogDescription>
