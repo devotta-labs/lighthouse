@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query"
 import {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
+  DotsThreeIcon,
   InfoIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
@@ -36,7 +37,6 @@ import { RunStatusWidget } from "@/components/run-status-widget"
 import { RunTranscript } from "@/components/run-transcript"
 import {
   CancelRunDialog,
-  useCancelConfirmation,
   useCancelTriage,
 } from "@/components/cancel-run-dialog"
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status"
@@ -65,14 +65,14 @@ export function RunView({ runId }: { runId: string }) {
   const [lastActivityAt, setLastActivityAt] = useState<number | null>(null)
   const onActivity = useCallback((at: number) => setLastActivityAt(at), [])
   const isWideRunLayout = useWideRunLayout()
+  const [isConfirming, setIsConfirming] = useState(false)
 
   const { data, isPending, isError } = useQuery(
     convexQuery(api.runs.watch, { runId: runId as Id<"triageRuns"> })
   )
 
   const run = data?.run
-  const confirmation = useCancelConfirmation()
-  const cancel = useCancelTriage(runId, () => confirmation.setOpen(false))
+  const cancel = useCancelTriage(runId, () => setIsConfirming(false))
 
   if (isPending) {
     return (
@@ -179,7 +179,9 @@ export function RunView({ runId }: { runId: string }) {
               Jira
             </a>
           )}
-          {run.status === "queued" || run.status === "running" ? (
+          {run.status === "queued" ||
+          run.status === "running" ||
+          run.status === "cancelling" ? (
             <>
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -187,20 +189,20 @@ export function RunView({ runId }: { runId: string }) {
                   aria-label="Run actions"
                   disabled={cancel.isPending}
                 >
-                  <span className="text-base">⋯</span>
+                  <DotsThreeIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={() => confirmation.setOpen(true)}
+                    onClick={() => setIsConfirming(true)}
                   >
                     Cancel
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <CancelRunDialog
-                open={confirmation.open}
-                onOpenChange={confirmation.setOpen}
+                open={isConfirming}
+                onOpenChange={setIsConfirming}
                 onConfirm={cancel.requestCancel}
                 isPending={cancel.isPending}
                 summary={summary}

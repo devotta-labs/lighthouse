@@ -1,12 +1,12 @@
 "use server"
 
 import { api } from "@workspace/backend/convex/_generated/api"
-import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
-import { getRun } from "workflow/api"
 import {
   destroyTriageSandbox,
   stopExternalTriageSandbox,
+  type ExecutionHarnessProvider,
 } from "@workspace/triage-agent"
+import { getRun } from "workflow/api"
 
 import { getToken } from "@/lib/auth-server"
 import {
@@ -46,10 +46,9 @@ export async function cancelTriage(
       return { ok: false, error: "Not authenticated" }
     }
 
-    const claim = await authenticatedTriageConvexClient(authToken).mutation(
-      api.runs.requestCancellation,
-      { runId: triageRunId(convexRunId) }
-    )
+    const client = authenticatedTriageConvexClient(authToken)
+    const runId = triageRunId(convexRunId)
+    const claim = await client.mutation(api.runs.requestCancellation, { runId })
     if (claim.status === "already_deleted") {
       return { ok: true }
     }
@@ -63,10 +62,7 @@ export async function cancelTriage(
       destroySandbox: destroyTriageSandbox,
       stopExternalSandbox: stopExternalTriageSandbox,
     })
-    await authenticatedTriageConvexClient(authToken).mutation(
-      api.runs.finalizeCancellation,
-      { runId: triageRunId(convexRunId) }
-    )
+    await client.mutation(api.runs.finalizeCancellation, { runId })
     return { ok: true }
   } catch (error) {
     return { ok: false, error: String(error) }

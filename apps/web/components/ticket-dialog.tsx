@@ -13,7 +13,7 @@ import {
   PaperclipIcon,
 } from "@phosphor-icons/react"
 import { api } from "@workspace/backend/convex/_generated/api"
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel"
+import type { Doc, Id } from "@workspace/backend/convex/_generated/dataModel"
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -40,7 +40,6 @@ import { startTriage } from "@/app/triage/actions"
 import { HarnessIcon } from "@/components/harness-icon"
 import {
   CancelRunDialog,
-  useCancelConfirmation,
   useCancelTriage,
 } from "@/components/cancel-run-dialog"
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status"
@@ -314,21 +313,27 @@ function OpenTicketActions({
 
 function TicketRunActions({
   ticket,
+  runId,
   onCancelled,
 }: {
   ticket: Doc<"tickets">
+  runId: Id<"triageRuns">
   onCancelled: () => void
 }) {
-  const confirmation = useCancelConfirmation()
-  const cancel = useCancelTriage(ticket.latestRunId!, onCancelled)
+  const [isConfirming, setIsConfirming] = useState(false)
+  const cancel = useCancelTriage(runId, () => {
+    setIsConfirming(false)
+    onCancelled()
+  })
 
   return (
     <div>
       <h2 className="text-xs font-medium text-muted-foreground">Actions</h2>
       <div className="mt-2 flex w-full">
         <Button
+          variant="secondary"
           className="min-w-0 flex-1 justify-start rounded-r-none"
-          render={<Link href={`/triage/runs/${ticket.latestRunId}`} />}
+          render={<Link href={`/triage/runs/${runId}`} />}
           nativeButton={false}
         >
           View
@@ -350,7 +355,7 @@ function TicketRunActions({
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               variant="destructive"
-              onClick={() => confirmation.setOpen(true)}
+              onClick={() => setIsConfirming(true)}
             >
               Cancel
             </DropdownMenuItem>
@@ -358,8 +363,8 @@ function TicketRunActions({
         </DropdownMenu>
       </div>
       <CancelRunDialog
-        open={confirmation.open}
-        onOpenChange={confirmation.setOpen}
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
         onConfirm={cancel.requestCancel}
         isPending={cancel.isPending}
         summary={ticket.summary}
@@ -423,6 +428,7 @@ export function TicketDialog({
                 ticket.latestRunId ? (
                 <TicketRunActions
                   ticket={ticket}
+                  runId={ticket.latestRunId}
                   onCancelled={() => onOpenChange(false)}
                 />
               ) : ticket.latestRunId ? (

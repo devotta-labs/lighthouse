@@ -31,14 +31,13 @@ export async function teardownTriageRun(
   claim: CancellationClaim,
   dependencies: CancellationDependencies
 ): Promise<void> {
-  if (claim.workflowRunId) {
-    await tolerateMissing(() =>
-      dependencies.cancelWorkflow(claim.workflowRunId!)
-    )
+  const { workflowRunId, externalSandboxName } = claim
+  if (workflowRunId) {
+    await tolerateMissing(() => dependencies.cancelWorkflow(workflowRunId))
   }
-  if (claim.externalSandboxName) {
+  if (externalSandboxName) {
     await tolerateMissing(() =>
-      dependencies.stopExternalSandbox(claim.externalSandboxName!)
+      dependencies.stopExternalSandbox(externalSandboxName)
     )
   } else {
     await tolerateMissing(() =>

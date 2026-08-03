@@ -133,8 +133,6 @@ export const requestCancellation = mutation({
     }
     if (run.status === "queued" || run.status === "running") {
       await ctx.db.patch(args.runId, { status: "cancelling" })
-    } else if (run.status !== "cancelling") {
-      throw new Error(`Run is ${run.status} and cannot be cancelled`)
     }
     return {
       status: "claimed" as const,
@@ -172,7 +170,7 @@ export const finalizeCancellation = mutation({
     const leases = await ctx.db
       .query("codexCredentials")
       .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", args.runId))
-      .take(100)
+      .collect()
     for (const lease of leases) {
       await ctx.db.patch(lease._id, { leasedByRunId: undefined })
     }
@@ -196,8 +194,7 @@ export const claim = mutation({
   },
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken)
-    if (run.status === "running" || run.status === "cancelling")
-      return run.status === "running" ? "claimed" : "not_queued"
+    if (run.status === "running") return "claimed"
     if (run.status !== "queued") return "not_queued"
     if (!run.harness) throw new Error("Run harness is missing")
 

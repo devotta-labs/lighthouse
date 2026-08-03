@@ -41,6 +41,26 @@ test("tolerates already-gone resources", async () => {
   )
 })
 
+test("stops externally owned sandboxes without destroying them", async () => {
+  const calls: string[] = []
+  await teardownTriageRun(
+    "run-1",
+    { workflowRunId: null, externalSandboxName: "sandbox-1" },
+    {
+      cancelWorkflow: async () => {
+        calls.push("workflow")
+      },
+      destroySandbox: async () => {
+        calls.push("destroy")
+      },
+      stopExternalSandbox: async (name) => {
+        calls.push(`stop:${name}`)
+      },
+    }
+  )
+  assert.deepEqual(calls, ["stop:sandbox-1"])
+})
+
 test("propagates real teardown failures", async () => {
   await assert.rejects(
     teardownTriageRun(

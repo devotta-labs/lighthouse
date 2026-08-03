@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { XCircleIcon } from "@phosphor-icons/react"
@@ -85,9 +85,4 @@ export function CancelRunDialog({
       </DialogContent>
     </Dialog>
   )
-}
-
-export function useCancelConfirmation() {
-  const [open, setOpen] = useState(false)
-  return { open, setOpen }
 }
