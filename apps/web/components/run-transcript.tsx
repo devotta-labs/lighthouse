@@ -54,8 +54,6 @@ import { cn } from "@workspace/ui/lib/utils"
 import { formatDuration } from "@/lib/format-duration"
 import { latestActivityAt } from "./latest-activity-at"
 
-export { latestActivityAt } from "./latest-activity-at"
-
 type Part = TriageUIMessage["parts"][number]
 type TriageToolPart = ToolUIPart<TriageUITools> | DynamicToolUIPart
 type ToolPartType = TriageToolPart["type"]
