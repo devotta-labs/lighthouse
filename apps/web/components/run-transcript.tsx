@@ -77,7 +77,6 @@ type Segment =
 const LOADER_WORDS = [
   "Cooking",
   "Vibing",
-  "Grinding",
   "Working",
   "Focusing",
   "Building",
