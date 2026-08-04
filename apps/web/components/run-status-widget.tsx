@@ -88,7 +88,7 @@ function ArtifactSection({ run }: { run: Doc<"triageRuns"> }) {
               className="block"
               href={artifact.url}
               key={artifact._id}
-              rel="noreferrer"
+              rel="noopener noreferrer"
               target="_blank"
             >
               <img
@@ -106,7 +106,7 @@ function ArtifactSection({ run }: { run: Doc<"triageRuns"> }) {
               download={artifact.fileName}
               href={artifact.url}
               key={artifact._id}
-              rel="noreferrer"
+              rel="noopener noreferrer"
               target="_blank"
             >
               <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />

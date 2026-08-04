@@ -200,7 +200,7 @@ function TicketDescription({
                           ? `/attachment?url=${encodeURIComponent(attachment.url)}&name=${encodeURIComponent(attachment.fileName)}`
                           : attachment.url
                       }
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       target="_blank"
                     >
                       <PaperclipIcon className="size-3.5 text-muted-foreground" />
@@ -461,7 +461,7 @@ export function TicketDialog({
               <a
                 className="mt-auto inline-flex items-center gap-1.5 text-muted-foreground text-xs hover:text-foreground"
                 href={ticket.jiraUrl}
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 target="_blank"
               >
                 <ArrowSquareOutIcon className="size-3.5" />

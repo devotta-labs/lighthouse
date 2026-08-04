@@ -117,7 +117,7 @@ function ArtifactStrip({ runId }: { runId: Id<"triageRuns"> }) {
               className="group w-40"
               href={artifact.url}
               key={artifact._id}
-              rel="noreferrer"
+              rel="noopener noreferrer"
               target="_blank"
             >
               <img
@@ -135,7 +135,7 @@ function ArtifactStrip({ runId }: { runId: Id<"triageRuns"> }) {
               download={artifact.fileName}
               href={artifact.url}
               key={artifact._id}
-              rel="noreferrer"
+              rel="noopener noreferrer"
               target="_blank"
             >
               <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />

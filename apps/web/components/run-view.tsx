@@ -185,7 +185,7 @@ export function RunView({ runId }: { runId: string }) {
                       render={
                         <a
                           href={ticket.jiraUrl}
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           target="_blank"
                         />
                       }
