@@ -1,59 +1,61 @@
-import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness"
+import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
 import {
   createExecutionHarness,
   createTriageAgent,
   createTriageTools,
   ExecutionHarnessConfigurationError,
   getTriageSandbox,
-} from "@workspace/triage-agent"
-import { FatalError } from "workflow"
+} from "@workspace/triage-agent";
+import { FatalError } from "workflow";
 
 import {
   triageCodexCredentialPool,
   triageRunId,
   triageRunSink,
-} from "@/lib/triage/convex"
-import type { TriageWorkflowInput } from "@/workflows/triage/input"
-import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice"
+} from "@/lib/triage/convex";
+import type { TriageWorkflowInput } from "@/workflows/triage/input";
+import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 
 export async function runTriageSlice({
   state,
   input,
 }: {
-  state: HarnessWorkflowState
-  input: TriageWorkflowInput
+  state: HarnessWorkflowState;
+  input: TriageWorkflowInput;
 }): Promise<HarnessWorkflowState> {
-  "use step"
+  "use step";
 
-  let executionHarness
+  let executionHarness: ReturnType<typeof createExecutionHarness>;
   try {
-    executionHarness = createExecutionHarness(input.harness)
+    executionHarness = createExecutionHarness(input.harness);
   } catch (error) {
     if (error instanceof ExecutionHarnessConfigurationError) {
-      throw new FatalError(error.message)
+      const fatalError = new FatalError(error.message);
+      fatalError.cause = error;
+      throw fatalError;
     }
-    throw error
+    throw error;
   }
 
-  const runId = triageRunId(input.convexRunId)
+  const runId = triageRunId(input.convexRunId);
   const credentialPool =
     executionHarness.provider === "codex"
       ? triageCodexCredentialPool()
-      : undefined
+      : undefined;
   const credential = credentialPool
     ? await credentialPool.acquire(runId)
-    : undefined
+    : undefined;
 
   if (executionHarness.provider === "codex" && !credential) {
-    throw new FatalError("The reserved Codex credential is unavailable.")
+    throw new FatalError("The reserved Codex credential is unavailable.");
   }
 
   const agent = createTriageAgent({
+    attachments: input.attachments,
     executionHarness,
     tools: createTriageTools(
       triageRunSink(input.convexRunId, input.workflowToken)
     ),
-    attachments: input.attachments,
     ...(input.sandboxName
       ? { sandbox: await getTriageSandbox(input.sandboxName) }
       : {}),
@@ -69,24 +71,24 @@ export async function runTriageSlice({
     onLog: (event) => {
       console.error(
         `[triage ${input.jiraKey}] ${event.level} ${event.subsystem}: ${event.message}`
-      )
+      );
     },
-  })
+  });
   try {
     return await runHarnessTimeSlice({
       agent,
-      state,
       destroyOnFinish: true,
       onNativeUsage: () => {
         console.error(
           `[triage ${input.jiraKey}] Workflow Harness now reports usage itself; remove the usage compatibility shim.`
-        )
+        );
       },
-    })
+      state,
+    });
   } catch (error) {
     if (credential && credentialPool) {
-      await credentialPool.release(runId, credential)
+      await credentialPool.release(runId, credential);
     }
-    throw error
+    throw error;
   }
 }

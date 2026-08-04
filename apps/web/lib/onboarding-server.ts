@@ -1,23 +1,23 @@
-import { fetchQuery } from "convex/nextjs"
-import { api } from "@workspace/backend/convex/_generated/api"
+import { api } from "@workspace/backend/convex/_generated/api";
+import { fetchQuery } from "convex/nextjs";
 
-import { getToken } from "@/lib/auth-server"
+import { getToken } from "@/lib/auth-server";
 
-const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL ?? "http://127.0.0.1:3210"
+const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL ?? "http://127.0.0.1:3210";
 
 export async function onboardingCompleted(): Promise<boolean | null> {
-  const token = await getToken()
+  const token = await getToken();
   if (!token) {
-    return null
+    return null;
   }
 
   const status = await fetchQuery(
     api.onboarding.status,
     {},
     { token, url: convexUrl }
-  )
+  );
   if (status === null) {
-    return null
+    return null;
   }
-  return status.completed
+  return status.completed;
 }

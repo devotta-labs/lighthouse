@@ -1,12 +1,12 @@
-import Image from "next/image"
-import { redirect } from "next/navigation"
+import Image from "next/image";
+import { redirect } from "next/navigation";
 
-import { LoginForm } from "@/components/login-form"
-import { isAuthenticated } from "@/lib/auth-server"
+import { LoginForm } from "@/components/login-form";
+import { isAuthenticated } from "@/lib/auth-server";
 
 export default async function LoginPage() {
   if (await isAuthenticated()) {
-    redirect("/triage")
+    redirect("/triage");
   }
 
   return (
@@ -15,12 +15,12 @@ export default async function LoginPage() {
         <div className="flex justify-center md:justify-start">
           <div className="flex items-center gap-2.5 font-medium">
             <Image
-              src="/dhis2-logo.svg"
               alt=""
-              width={200}
-              height={182}
               className="h-auto w-7"
+              height={182}
               priority
+              src="/dhis2-logo.svg"
+              width={200}
             />
             Factory
           </div>
@@ -34,14 +34,14 @@ export default async function LoginPage() {
       <div className="relative hidden overflow-hidden bg-primary lg:block">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,color-mix(in_oklab,var(--color-primary-foreground)_18%,transparent),transparent_42%),linear-gradient(145deg,color-mix(in_oklab,var(--color-primary)_82%,black),var(--color-primary))]" />
         <div className="relative flex h-full flex-col justify-end p-12 text-primary-foreground">
-          <p className="max-w-md text-3xl font-semibold tracking-tight text-balance">
+          <p className="max-w-md text-balance font-semibold text-3xl tracking-tight">
             Turn DHIS2 issues into answers.
           </p>
-          <p className="mt-3 max-w-md text-sm text-primary-foreground/70">
+          <p className="mt-3 max-w-md text-primary-foreground/70 text-sm">
             Investigate, reproduce, and resolve issues together in one place.
           </p>
         </div>
       </div>
     </main>
-  )
+  );
 }

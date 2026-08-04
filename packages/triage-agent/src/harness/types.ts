@@ -1,29 +1,31 @@
 import type {
   HarnessAgentAdapter,
   HarnessAgentSkill,
-} from "@ai-sdk/harness/agent"
+} from "@ai-sdk/harness/agent";
 
-export type ExecutionHarnessReasoningEffort = "low" | "medium" | "high"
+export type ExecutionHarnessReasoningEffort = "low" | "medium" | "high";
 
 export interface ExecutionHarnessAdapter<
   THarness extends HarnessAgentAdapter = HarnessAgentAdapter,
 > {
-  readonly provider: string
-  readonly harness: THarness
-  readonly sandboxEnvironment: Readonly<Record<string, string>>
-  readonly additionalSkills?: ReadonlyArray<HarnessAgentSkill>
+  readonly additionalSkills?: readonly HarnessAgentSkill[];
+  readonly harness: THarness;
+  readonly provider: string;
+  readonly sandboxEnvironment: Readonly<Record<string, string>>;
 }
 
 export interface ExecutionHarnessDefinition<
   TConfig,
   THarness extends HarnessAgentAdapter = HarnessAgentAdapter,
 > {
-  readonly resolveConfig: (environment: Environment) => TConfig
-  readonly createAdapter: (config: TConfig) => ExecutionHarnessAdapter<THarness>
+  readonly createAdapter: (
+    config: TConfig
+  ) => ExecutionHarnessAdapter<THarness>;
+  readonly resolveConfig: (environment: Environment) => TConfig;
 }
 
-export type Environment = Readonly<Record<string, string | undefined>>
+export type Environment = Readonly<Record<string, string | undefined>>;
 
 export class ExecutionHarnessConfigurationError extends Error {
-  override readonly name = "ExecutionHarnessConfigurationError"
+  override readonly name = "ExecutionHarnessConfigurationError";
 }

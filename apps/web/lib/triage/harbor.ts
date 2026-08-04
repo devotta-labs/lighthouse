@@ -1,16 +1,16 @@
-import type { Id } from "@workspace/backend/convex/_generated/dataModel"
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type {
   ExecutionHarnessProvider,
   TicketSnapshot,
   TriageRunRecord,
-} from "@workspace/triage-agent"
+} from "@workspace/triage-agent";
 
-const DEFAULT_CONVEX_SITE_URL = "http://127.0.0.1:3211"
+const DEFAULT_CONVEX_SITE_URL = "http://127.0.0.1:3211";
 
 function convexSiteUrl(): string {
   return (
     process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? DEFAULT_CONVEX_SITE_URL
-  ).replace(/\/+$/, "")
+  ).replace(/\/+$/, "");
 }
 
 async function harborServiceRequest(
@@ -25,14 +25,14 @@ async function harborServiceRequest(
       ...init.headers,
       "x-api-key": apiKey,
     },
-  })
+  });
 }
 
 async function responseError(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as {
-    error?: unknown
-  } | null
-  return typeof body?.error === "string" ? body.error : response.statusText
+    error?: unknown;
+  } | null;
+  return typeof body?.error === "string" ? body.error : response.statusText;
 }
 
 export async function authorizeHarborApiKey(
@@ -43,12 +43,12 @@ export async function authorizeHarborApiKey(
     "/service/triage/authorize",
     apiKey,
     {
-      method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ permission }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
     }
-  )
-  return response.ok
+  );
+  return response.ok;
 }
 
 export async function startHarborTriageRun({
@@ -58,36 +58,36 @@ export async function startHarborTriageRun({
   harness,
   workflowCapabilityHash,
 }: {
-  apiKey: string
+  apiKey: string;
   ticket: {
-    jiraKey: string
-    summary: string
-    jiraUrl: string
-    issueType?: string
-  }
-  ticketSnapshot: TicketSnapshot
-  harness: ExecutionHarnessProvider
-  workflowCapabilityHash: string
+    jiraKey: string;
+    summary: string;
+    jiraUrl: string;
+    issueType?: string;
+  };
+  ticketSnapshot: TicketSnapshot;
+  harness: ExecutionHarnessProvider;
+  workflowCapabilityHash: string;
 }): Promise<{ ticketId: Id<"tickets">; runId: Id<"triageRuns"> }> {
   const response = await harborServiceRequest("/service/triage/runs", apiKey, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
     body: JSON.stringify({
+      harness,
       ticket,
       ticketSnapshot,
-      harness,
       workflowCapabilityHash,
     }),
-  })
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
   if (!response.ok) {
     throw new Error(
       `Harbor authorization failed: ${await responseError(response)}`
-    )
+    );
   }
   return (await response.json()) as {
-    ticketId: Id<"tickets">
-    runId: Id<"triageRuns">
-  }
+    ticketId: Id<"tickets">;
+    runId: Id<"triageRuns">;
+  };
 }
 
 export async function getHarborTriageRun(
@@ -98,12 +98,14 @@ export async function getHarborTriageRun(
     `/service/triage/runs/${encodeURIComponent(runId)}`,
     apiKey,
     { method: "GET" }
-  )
-  if (response.status === 404) return null
+  );
+  if (response.status === 404) {
+    return null;
+  }
   if (!response.ok) {
     throw new Error(
       `Harbor authorization failed: ${await responseError(response)}`
-    )
+    );
   }
-  return (await response.json()) as TriageRunRecord
+  return (await response.json()) as TriageRunRecord;
 }

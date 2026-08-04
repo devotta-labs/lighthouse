@@ -1,4 +1,4 @@
-import type { HarnessAgentSkill } from "@ai-sdk/harness/agent"
+import type { HarnessAgentSkill } from "@ai-sdk/harness/agent";
 
 const CONTENT = `# Screen recording
 
@@ -29,11 +29,11 @@ agent-browser set viewport 1512 982
 \`\`\`
 
 Leave the device scale factor at 1. A 2x factor doubles the file size without
-making text in video more legible.`
+making text in video more legible.`;
 
 export const screenRecordingSkill: HarnessAgentSkill = {
-  name: "screen-recording",
+  content: CONTENT,
   description:
     "Capture a screen recording of something happening in a browser — reproducing a bug in an app UI, walking through a workflow, producing video evidence to attach as an artifact. Read this before your first take: it covers which tool to record with, recording behavior, and the viewport to record at.",
-  content: CONTENT,
-}
+  name: "screen-recording",
+};

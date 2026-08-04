@@ -1,28 +1,28 @@
-import { evaluateGlobalShellProcess } from "../global-shell.ts"
-import { comparisonResult } from "./result.ts"
-import type { Grader } from "./types.ts"
+import { evaluateGlobalShellProcess } from "../global-shell.ts";
+import { comparisonResult } from "./result.ts";
+import type { Grader } from "./types.ts";
 
 export function globalShell(): Grader {
   return ({ record, expected }) => {
-    const expectation = expected.expectedProcess?.globalShell
+    const expectation = expected.expectedProcess?.globalShell;
     if (!expectation) {
       return comparisonResult({
-        id: "global_shell",
-        total: 0,
         failed: 0,
-        rows: [],
+        id: "global_shell",
         requiredForPass: false,
-      })
+        rows: [],
+        total: 0,
+      });
     }
     const comparison = evaluateGlobalShellProcess(
       expectation,
       record.transcript ?? []
-    )
+    );
     return comparisonResult({
-      id: "global_shell",
-      total: comparison.hardChecks,
       failed: comparison.hardMismatches,
+      id: "global_shell",
       rows: comparison.rows,
-    })
-  }
+      total: comparison.hardChecks,
+    });
+  };
 }

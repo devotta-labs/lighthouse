@@ -1,49 +1,58 @@
-import { triageSessionId } from "@workspace/triage-agent"
+import { triageSessionId } from "@workspace/triage-agent";
 
-export type CancellationClaim = {
-  workflowRunId: string | null
-  externalSandboxName: string | null
-  started: boolean
+export interface CancellationClaim {
+  externalSandboxName: string | null;
+  started: boolean;
+  workflowRunId: string | null;
 }
 
-type CancellationDependencies = {
-  cancelWorkflow: (workflowRunId: string) => Promise<void>
-  destroySandbox: (sessionId: string) => Promise<void>
-  stopExternalSandbox: (name: string) => Promise<void>
+interface CancellationDependencies {
+  cancelWorkflow: (workflowRunId: string) => Promise<void>;
+  destroySandbox: (sessionId: string) => Promise<void>;
+  stopExternalSandbox: (name: string) => Promise<void>;
 }
 
 function statusOf(error: unknown): number | undefined {
-  if (typeof error !== "object" || error === null) return undefined
+  if (typeof error !== "object" || error === null) {
+    return;
+  }
   const value = error as {
-    status?: unknown
-    statusCode?: unknown
-    response?: { status?: unknown }
-  }
+    status?: unknown;
+    statusCode?: unknown;
+    response?: { status?: unknown };
+  };
   if (typeof value.response?.status === "number") {
-    return value.response.status
+    return value.response.status;
   }
-  if (typeof value.statusCode === "number") return value.statusCode
-  if (typeof value.status === "number") return value.status
-  return undefined
+  if (typeof value.statusCode === "number") {
+    return value.statusCode;
+  }
+  if (typeof value.status === "number") {
+    return value.status;
+  }
 }
 
 function codeOf(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined
-  const code = (error as { code?: unknown }).code
-  return typeof code === "string" ? code : undefined
+  if (typeof error !== "object" || error === null) {
+    return;
+  }
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : undefined;
 }
 
 function nameOf(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined
-  const name = (error as { name?: unknown }).name
-  return typeof name === "string" ? name : undefined
+  if (typeof error !== "object" || error === null) {
+    return;
+  }
+  const name = (error as { name?: unknown }).name;
+  return typeof name === "string" ? name : undefined;
 }
 
 function isMissingResource(error: unknown): boolean {
-  const status = statusOf(error)
-  const name = nameOf(error)
-  const code = codeOf(error)
-  const message = error instanceof Error ? error.message : String(error)
+  const status = statusOf(error);
+  const name = nameOf(error);
+  const code = codeOf(error);
+  const message = error instanceof Error ? error.message : String(error);
   return (
     status === 404 ||
     status === 410 ||
@@ -54,14 +63,16 @@ function isMissingResource(error: unknown): boolean {
     /\b404\b|not found|does not exist|already (?:deleted|stopped|cancelled)/i.test(
       message
     )
-  )
+  );
 }
 
 async function tolerateMissing(operation: () => Promise<void>): Promise<void> {
   try {
-    await operation()
+    await operation();
   } catch (error) {
-    if (!isMissingResource(error)) throw error
+    if (!isMissingResource(error)) {
+      throw error;
+    }
   }
 }
 
@@ -70,17 +81,17 @@ export async function teardownTriageRun(
   claim: CancellationClaim,
   dependencies: CancellationDependencies
 ): Promise<void> {
-  const { workflowRunId, externalSandboxName, started } = claim
+  const { workflowRunId, externalSandboxName, started } = claim;
   if (workflowRunId) {
-    await tolerateMissing(() => dependencies.cancelWorkflow(workflowRunId))
+    await tolerateMissing(() => dependencies.cancelWorkflow(workflowRunId));
   }
   if (externalSandboxName) {
     await tolerateMissing(() =>
       dependencies.stopExternalSandbox(externalSandboxName)
-    )
+    );
   } else if (started) {
     await tolerateMissing(() =>
       dependencies.destroySandbox(triageSessionId(runId))
-    )
+    );
   }
 }

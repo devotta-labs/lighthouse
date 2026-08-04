@@ -1,26 +1,26 @@
-import type { Id } from "@workspace/backend/convex/_generated/dataModel"
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import {
   createCodexCredentialPool,
   createConvexClient,
   createConvexRunSink,
   type TriageRunSink,
-} from "@workspace/triage-agent"
+} from "@workspace/triage-agent";
 
-const DEFAULT_CONVEX_URL = "http://127.0.0.1:3210"
+const DEFAULT_CONVEX_URL = "http://127.0.0.1:3210";
 
 export function triageConvexClient() {
-  return createConvexClient(process.env.CONVEX_URL ?? DEFAULT_CONVEX_URL)
+  return createConvexClient(process.env.CONVEX_URL ?? DEFAULT_CONVEX_URL);
 }
 
 export function authenticatedTriageConvexClient(authToken: string) {
   return createConvexClient(
     process.env.CONVEX_URL ?? DEFAULT_CONVEX_URL,
     authToken
-  )
+  );
 }
 
 export function triageRunId(convexRunId: string): Id<"triageRuns"> {
-  return convexRunId as Id<"triageRuns">
+  return convexRunId as Id<"triageRuns">;
 }
 
 export function triageRunSink(
@@ -31,13 +31,13 @@ export function triageRunSink(
     triageConvexClient(),
     triageRunId(convexRunId),
     workflowToken
-  )
+  );
 }
 
 export function triageCodexCredentialPool() {
-  const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET
+  const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET;
   if (!secret) {
-    throw new Error("CODEX_CREDENTIAL_POOL_SECRET is not configured")
+    throw new Error("CODEX_CREDENTIAL_POOL_SECRET is not configured");
   }
-  return createCodexCredentialPool(triageConvexClient(), secret)
+  return createCodexCredentialPool(triageConvexClient(), secret);
 }

@@ -1,5 +1,5 @@
-import { tool } from "ai"
-import { z } from "zod"
+import { tool } from "ai";
+import { z } from "zod";
 
 const checkSchema = z.object({
   dhis2Version: z
@@ -31,7 +31,7 @@ const checkSchema = z.object({
     .describe(
       "Concrete observations only: exact error messages, response codes, observed vs expected values, and the conditions under which they occurred. No speculation about causes."
     ),
-})
+});
 
 export const triageResultSchema = z.object({
   overallVerdict: z
@@ -47,9 +47,9 @@ export const triageResultSchema = z.object({
   checks: z
     .array(checkSchema)
     .describe("One entry per DHIS2 version tested, newest first."),
-})
+});
 
-export type TriageResult = z.infer<typeof triageResultSchema>
+export type TriageResult = z.infer<typeof triageResultSchema>;
 
 export const harnessFeedbackSchema = z.object({
   category: z
@@ -67,50 +67,86 @@ export const harnessFeedbackSchema = z.object({
     .describe(
       "What you were trying to do, what happened instead (exact commands, error messages, observed behavior), and the workaround you used if you found one."
     ),
-})
+});
 
-export type HarnessFeedback = z.infer<typeof harnessFeedbackSchema>
+export type HarnessFeedback = z.infer<typeof harnessFeedbackSchema>;
 
-export type TriageArtifact = {
-  displayName: string
-  fileName: string
-  fileType: string
-  data: Uint8Array
+export interface TriageArtifact {
+  data: Uint8Array;
+  displayName: string;
+  fileName: string;
+  fileType: string;
 }
 
-export type TriageRunSink = {
-  reportResult: (result: TriageResult) => Promise<void>
-  uploadArtifact: (artifact: TriageArtifact) => Promise<string>
-  reportFailure: (error: string) => Promise<void>
-  reportHarnessFeedback: (feedback: HarnessFeedback) => Promise<void>
+export interface TriageRunSink {
+  reportFailure: (error: string) => Promise<void>;
+  reportHarnessFeedback: (feedback: HarnessFeedback) => Promise<void>;
+  reportResult: (result: TriageResult) => Promise<void>;
+  uploadArtifact: (artifact: TriageArtifact) => Promise<string>;
 }
 
 const MIME_TYPES: Record<string, string> = {
-  webm: "video/webm",
-  mp4: "video/mp4",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  json: "application/json",
-  har: "application/json",
-  txt: "text/plain",
-  log: "text/plain",
   csv: "text/csv",
+  gif: "image/gif",
+  har: "application/json",
   html: "text/html",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  json: "application/json",
+  log: "text/plain",
+  mp4: "video/mp4",
   pdf: "application/pdf",
-}
+  png: "image/png",
+  txt: "text/plain",
+  webm: "video/webm",
+};
 
 function fileTypeFor(fileName: string): string {
-  const extension = fileName.split(".").pop()?.toLowerCase() ?? ""
-  return MIME_TYPES[extension] ?? "application/octet-stream"
+  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_TYPES[extension] ?? "application/octet-stream";
 }
 
 export function createTriageTools(sink: TriageRunSink) {
   return {
+    report_harness_feedback: tool({
+      description:
+        "Report a problem in your harness or environment to the people who maintain it: infrastructure that failed, a tool that was broken, missing, or inadequate, or instructions/skills that have drifted from how things actually behave. File only when the problem was outside your control and cost you real effort (you retried, worked around it, or degraded your approach); a hiccup one retry fixed does not qualify. One call per distinct problem, filed as soon as you have worked past it. This is a side channel: it never affects the triage verdict and never replaces report_result. Blockers caused by the ticket itself belong in a skipped check, not here.",
+      execute: async (feedback) => {
+        await sink.reportHarnessFeedback(feedback);
+        return { recorded: true };
+      },
+      inputSchema: harnessFeedbackSchema,
+    }),
+
+    report_result: tool({
+      description:
+        "Submit the final structured result of this triage run. Call this exactly once, after all version checks are done and any artifacts are uploaded. Report only what you directly observed: never infer a verdict for a version you did not test, and never speculate about causes.",
+      execute: async (result) => {
+        await sink.reportResult(result);
+        return { recorded: true };
+      },
+      inputSchema: triageResultSchema,
+    }),
     upload_artifact: tool({
       description:
         "Upload a file from the sandbox as an artifact of this triage run. Use sparingly: when the bug is reproduced in an app UI, upload exactly one screen recording of the reproduction on the newest version where it reproduces. For API-only bugs a small evidence file (API response, log excerpt) is enough, and zero artifacts is fine when the result details already carry the evidence.",
+      execute: async ({ path, displayName }, { experimental_sandbox }) => {
+        if (!experimental_sandbox) {
+          return { error: "No sandbox session available." };
+        }
+        const data = await experimental_sandbox.readBinaryFile({ path });
+        if (!data || data.length === 0) {
+          return { error: `File not found or empty: ${path}` };
+        }
+        const fileName = path.split("/").pop() ?? path;
+        const artifactId = await sink.uploadArtifact({
+          data,
+          displayName,
+          fileName,
+          fileType: fileTypeFor(fileName),
+        });
+        return { artifactId, bytes: data.length, uploaded: true };
+      },
       inputSchema: z.object({
         path: z
           .string()
@@ -121,43 +157,6 @@ export function createTriageTools(sink: TriageRunSink) {
             'Short human-readable name shown in the tracker, e.g. "Reproduction recording (2.44)".'
           ),
       }),
-      execute: async ({ path, displayName }, { experimental_sandbox }) => {
-        if (!experimental_sandbox) {
-          return { error: "No sandbox session available." }
-        }
-        const data = await experimental_sandbox.readBinaryFile({ path })
-        if (!data || data.length === 0) {
-          return { error: `File not found or empty: ${path}` }
-        }
-        const fileName = path.split("/").pop() ?? path
-        const artifactId = await sink.uploadArtifact({
-          displayName,
-          fileName,
-          fileType: fileTypeFor(fileName),
-          data,
-        })
-        return { uploaded: true, artifactId, bytes: data.length }
-      },
     }),
-
-    report_harness_feedback: tool({
-      description:
-        "Report a problem in your harness or environment to the people who maintain it: infrastructure that failed, a tool that was broken, missing, or inadequate, or instructions/skills that have drifted from how things actually behave. File only when the problem was outside your control and cost you real effort (you retried, worked around it, or degraded your approach); a hiccup one retry fixed does not qualify. One call per distinct problem, filed as soon as you have worked past it. This is a side channel: it never affects the triage verdict and never replaces report_result. Blockers caused by the ticket itself belong in a skipped check, not here.",
-      inputSchema: harnessFeedbackSchema,
-      execute: async (feedback) => {
-        await sink.reportHarnessFeedback(feedback)
-        return { recorded: true }
-      },
-    }),
-
-    report_result: tool({
-      description:
-        "Submit the final structured result of this triage run. Call this exactly once, after all version checks are done and any artifacts are uploaded. Report only what you directly observed: never infer a verdict for a version you did not test, and never speculate about causes.",
-      inputSchema: triageResultSchema,
-      execute: async (result) => {
-        await sink.reportResult(result)
-        return { recorded: true }
-      },
-    }),
-  }
+  };
 }

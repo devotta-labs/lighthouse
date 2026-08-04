@@ -24,8 +24,8 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
 
-  format:
-    name: format
+  check:
+    name: check
     needs: install
     runs-on: ubuntu-latest
 
@@ -45,32 +45,8 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
 
-      - name: format
-        run: pnpm exec prettier --check .
-
-  lint:
-    name: lint
-    needs: install
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: checkout
-        uses: actions/checkout@v4
-
-      - name: setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: install
-        run: pnpm install --frozen-lockfile
-
-      - name: lint
-        run: pnpm lint
+      - name: check
+        run: pnpm check
 
   typecheck:
     name: typecheck

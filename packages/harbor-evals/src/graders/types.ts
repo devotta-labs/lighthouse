@@ -1,64 +1,64 @@
-import type { TriageResult } from "@workspace/triage-agent"
+import type { TriageResult } from "@workspace/triage-agent";
 
-import type { GlobalShellExpectation } from "../global-shell.ts"
-import type { WorkflowRunRecord } from "../run-record.ts"
-import type { ServiceWorkerExpectation } from "../service-worker.ts"
-import type { SkillExpectation } from "../skills.ts"
+import type { GlobalShellExpectation } from "../global-shell.ts";
+import type { WorkflowRunRecord } from "../run-record.ts";
+import type { ServiceWorkerExpectation } from "../service-worker.ts";
+import type { SkillExpectation } from "../skills.ts";
 
-export type ExpectedCheck = {
-  dhis2Version: string
-  verdict: string
-  verdictSource: string
+export interface ExpectedCheck {
+  dhis2Version: string;
+  verdict: string;
+  verdictSource: string;
 }
 
-export type TaskExpectation = {
-  jiraKey: string
-  summary: string
-  expectedProcess?: {
-    globalShell?: GlobalShellExpectation
-    serviceWorker?: ServiceWorkerExpectation
-    skills?: SkillExpectation
-  }
-  expectedResult: {
-    overallVerdict: string
-    checks: ExpectedCheck[]
-  }
+export interface TaskExpectation {
   expectedArtifacts: Array<{
-    displayName: string
-    fileType: string
-    required?: boolean
-  }>
+    displayName: string;
+    fileType: string;
+    required?: boolean;
+  }>;
+  expectedProcess?: {
+    globalShell?: GlobalShellExpectation;
+    serviceWorker?: ServiceWorkerExpectation;
+    skills?: SkillExpectation;
+  };
+  expectedResult: {
+    overallVerdict: string;
+    checks: ExpectedCheck[];
+  };
+  jiraKey: string;
+  summary: string;
 }
 
-export type GraderContext = {
-  record: WorkflowRunRecord
-  expected: TaskExpectation
+export interface GraderContext {
+  expected: TaskExpectation;
+  record: WorkflowRunRecord;
 }
 
-export type GraderResult = {
-  id: string
-  score: number
-  weight: number
-  requiredForPass: boolean
-  gate: boolean
-  rows: string[]
+export interface GraderResult {
+  gate: boolean;
+  id: string;
+  requiredForPass: boolean;
+  rows: string[];
+  score: number;
+  weight: number;
 }
 
-export type Grader = (context: GraderContext) => GraderResult
+export type Grader = (context: GraderContext) => GraderResult;
 
-export type GraderSuite = {
-  graders: Grader[]
+export interface GraderSuite {
+  graders: Grader[];
 }
 
-export type SuiteGrade = {
-  jiraKey: string
-  passed: boolean
-  workflowCompleted: boolean
-  hardScore: number
-  hardChecks: number
-  hardMismatches: number
-  graders: GraderResult[]
-  rows: string[]
+export interface SuiteGrade {
+  graders: GraderResult[];
+  hardChecks: number;
+  hardMismatches: number;
+  hardScore: number;
+  jiraKey: string;
+  passed: boolean;
+  rows: string[];
+  workflowCompleted: boolean;
 }
 
-export type EvaluationResult = TriageResult
+export type EvaluationResult = TriageResult;

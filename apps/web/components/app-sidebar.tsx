@@ -1,11 +1,10 @@
-"use client"
+"use client";
 
-import Image from "next/image"
-import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { CaretUpDownIcon, KanbanIcon, SignOutIcon } from "@phosphor-icons/react"
-
-import { authClient } from "@/lib/auth-client"
+import {
+  CaretUpDownIcon,
+  KanbanIcon,
+  SignOutIcon,
+} from "@phosphor-icons/react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +13,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@workspace/ui/components/dropdown-menu"
+} from "@workspace/ui/components/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -27,18 +26,22 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@workspace/ui/components/sidebar"
+} from "@workspace/ui/components/sidebar";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 
 export function AppSidebar() {
-  const pathname = usePathname()
-  const router = useRouter()
-  const { isMobile } = useSidebar()
-  const { data: session } = authClient.useSession()
+  const pathname = usePathname();
+  const router = useRouter();
+  const { isMobile } = useSidebar();
+  const { data: session } = authClient.useSession();
 
   async function signOut() {
-    await authClient.signOut()
-    router.replace("/login")
-    router.refresh()
+    await authClient.signOut();
+    router.replace("/login");
+    router.refresh();
   }
 
   return (
@@ -46,13 +49,13 @@ export function AppSidebar() {
       <SidebarHeader>
         <div className="flex items-center gap-2 px-1 py-1.5">
           <Image
-            src="/dhis2-logo.svg"
             alt="DHIS2"
-            width={200}
-            height={182}
             className="h-auto w-7"
+            height={182}
+            src="/dhis2-logo.svg"
+            width={200}
           />
-          <span className="text-sm font-semibold">Factory</span>
+          <span className="font-semibold text-sm">Factory</span>
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -62,8 +65,8 @@ export function AppSidebar() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  render={<Link href="/triage" />}
                   isActive={pathname === "/triage"}
+                  render={<Link href="/triage" />}
                 >
                   <KanbanIcon />
                   <span>Triage</span>
@@ -78,9 +81,9 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<SidebarMenuButton size="lg" className="h-auto py-2" />}
+                render={<SidebarMenuButton className="h-auto py-2" size="lg" />}
               >
-                <div className="flex size-6 items-center justify-center bg-sidebar-accent text-[10px] font-semibold">
+                <div className="flex size-6 items-center justify-center bg-sidebar-accent font-semibold text-[10px]">
                   {session?.user.name?.slice(0, 1).toUpperCase() ?? "F"}
                 </div>
                 <div className="min-w-0 flex-1 text-left">
@@ -121,5 +124,5 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
-  )
+  );
 }

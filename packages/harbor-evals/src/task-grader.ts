@@ -1,15 +1,15 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { dirname } from "node:path"
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
-import { gradeSuite } from "./graders/suite.ts"
-import type { GraderSuite, TaskExpectation } from "./graders/types.ts"
-import { workflowRunRecordSchema } from "./run-record.ts"
+import { gradeSuite } from "./graders/suite.ts";
+import type { GraderSuite, TaskExpectation } from "./graders/types.ts";
+import { workflowRunRecordSchema } from "./run-record.ts";
 
-export type TaskGraderPaths = {
-  run: string
-  expected: string
-  reward: string
-  comparison: string
+export interface TaskGraderPaths {
+  comparison: string;
+  expected: string;
+  reward: string;
+  run: string;
 }
 
 export async function runTaskGrader(
@@ -23,36 +23,38 @@ export async function runTaskGrader(
     readFile(paths.expected, "utf8").then(
       (source) => JSON.parse(source) as TaskExpectation
     ),
-  ])
-  const grade = gradeSuite(record, expected, suite)
-  const hardReward = grade.hardScore / 100
+  ]);
+  const grade = gradeSuite(record, expected, suite);
+  const hardReward = grade.hardScore / 100;
   const rewards = {
+    hard_grader: hardReward,
     reward: grade.workflowCompleted ? hardReward : 0,
     workflow_completed: grade.workflowCompleted ? 1 : 0,
-    hard_grader: hardReward,
-  }
+  };
 
-  await mkdir(dirname(paths.reward), { recursive: true })
+  await mkdir(dirname(paths.reward), { recursive: true });
   await Promise.all([
     writeFile(paths.reward, `${JSON.stringify(rewards, null, 2)}\n`),
     writeFile(paths.comparison, `${JSON.stringify(grade, null, 2)}\n`),
-  ])
+  ]);
 
-  for (const row of grade.rows) console.log(row)
+  for (const row of grade.rows) {
+    console.log(row);
+  }
   console.log(
     `${grade.jiraKey}: ${grade.passed ? "PASS" : "FAIL"} ` +
       `(${grade.hardScore}% hard score; ` +
       `${grade.hardMismatches}/${grade.hardChecks} hard mismatches)`
-  )
+  );
 }
 
 export async function runTaskSuiteCli(suite: GraderSuite): Promise<void> {
-  const [run, expected, reward, comparison] = process.argv.slice(2)
-  if (!run || !expected || !reward || !comparison) {
+  const [run, expected, reward, comparison] = process.argv.slice(2);
+  if (!(run && expected && reward && comparison)) {
     throw new Error(
       "Usage: grader.mjs <run.json> <expected.json> " +
         "<reward.json> <comparison.json>"
-    )
+    );
   }
-  await runTaskGrader({ run, expected, reward, comparison }, suite)
+  await runTaskGrader({ comparison, expected, reward, run }, suite);
 }

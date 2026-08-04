@@ -2,48 +2,48 @@ import {
   HarnessAgent,
   type HarnessAgentAdapter,
   type HarnessDiagnostic,
-} from "@ai-sdk/harness/agent"
-import type { Sandbox } from "@vercel/sandbox"
-import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai"
+} from "@ai-sdk/harness/agent";
+import type { Sandbox } from "@vercel/sandbox";
+import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai";
 
 import {
-  createExecutionHarnessAdapter,
-  withCodexAuthCheckpoint,
   type ClaudeCodeHarness,
   type CodexHarness,
+  createExecutionHarnessAdapter,
   type ExecutionHarnessAdapter,
   type ExecutionHarnessReasoningEffort,
-} from "../harness/index.ts"
-import type { TriageAttachment } from "../sandbox/attachments.ts"
-import { createDhis2SandboxConfig } from "../sandbox/dhis2-sandbox.ts"
-import { createTriageSandboxProvider } from "../sandbox/provider.ts"
-import { TRIAGE_SKILLS } from "../skills/index.ts"
-import { TRIAGE_INSTRUCTIONS } from "./prompt.ts"
-import type { createTriageTools } from "./tools.ts"
+  withCodexAuthCheckpoint,
+} from "../harness/index.ts";
+import type { TriageAttachment } from "../sandbox/attachments.ts";
+import { createDhis2SandboxConfig } from "../sandbox/dhis2-sandbox.ts";
+import { createTriageSandboxProvider } from "../sandbox/provider.ts";
+import { TRIAGE_SKILLS } from "../skills/index.ts";
+import { TRIAGE_INSTRUCTIONS } from "./prompt.ts";
+import type { createTriageTools } from "./tools.ts";
 
-type SharedTriageAgentOptions<TOOLS extends ToolSet> = {
-  tools?: TOOLS
-  additionalInstructions?: string
-  attachments?: readonly TriageAttachment[]
-  onLog?: (event: HarnessDiagnostic) => void
+interface SharedTriageAgentOptions<TOOLS extends ToolSet> {
+  additionalInstructions?: string;
+  attachments?: readonly TriageAttachment[];
   codexAuth?: {
-    authJson: string
-    checkpoint: (authJson: string) => Promise<void>
-  }
-  sandbox?: Sandbox
+    authJson: string;
+    checkpoint: (authJson: string) => Promise<void>;
+  };
+  onLog?: (event: HarnessDiagnostic) => void;
+  sandbox?: Sandbox;
+  tools?: TOOLS;
 }
 
 type TriageAgentHarnessOptions =
   | {
-      executionHarness: ExecutionHarnessAdapter
-      oauthToken?: never
-      effortLevel?: never
+      executionHarness: ExecutionHarnessAdapter;
+      oauthToken?: never;
+      effortLevel?: never;
     }
   | {
-      executionHarness?: never
-      oauthToken: string
-      effortLevel?: ExecutionHarnessReasoningEffort
-    }
+      executionHarness?: never;
+      oauthToken: string;
+      effortLevel?: ExecutionHarnessReasoningEffort;
+    };
 
 export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
   options: SharedTriageAgentOptions<TOOLS> & TriageAgentHarnessOptions
@@ -55,53 +55,53 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
     onLog,
     codexAuth,
     sandbox,
-  } = options
+  } = options;
   const executionHarness =
     options.executionHarness ??
     createExecutionHarnessAdapter({
-      provider: "claude-code",
       oauthToken: options.oauthToken,
+      provider: "claude-code",
       reasoningEffort: options.effortLevel ?? "medium",
-    })
+    });
 
   const sandboxProvider = createTriageSandboxProvider({
-    sandbox,
     env: { ...executionHarness.sandboxEnvironment },
-  })
+    sandbox,
+  });
 
   return new HarnessAgent({
-    id: "dhis2-triage",
     harness: executionHarness.harness,
+    id: "dhis2-triage",
+    instructions: additionalInstructions
+      ? `${TRIAGE_INSTRUCTIONS}\n\n${additionalInstructions}`
+      : TRIAGE_INSTRUCTIONS,
+    permissionMode: "allow-all",
     sandbox: codexAuth
       ? withCodexAuthCheckpoint(sandboxProvider, codexAuth.checkpoint, {
-          preserveSandbox: sandbox != null,
+          preserveSandbox: sandbox !== null && sandbox !== undefined,
         })
       : sandboxProvider,
     sandboxConfig: createDhis2SandboxConfig({
       attachments,
       codexAuthJson: codexAuth?.authJson,
     }),
-    tools,
     skills: [...TRIAGE_SKILLS, ...(executionHarness.additionalSkills ?? [])],
-    instructions: additionalInstructions
-      ? `${TRIAGE_INSTRUCTIONS}\n\n${additionalInstructions}`
-      : TRIAGE_INSTRUCTIONS,
-    permissionMode: "allow-all",
-    ...(onLog ? { onLog, debug: { enabled: true, level: "warn" } } : {}),
-  })
+    tools,
+    ...(onLog ? { debug: { enabled: true, level: "warn" }, onLog } : {}),
+  });
 }
 
 type SupportedHarnessBuiltinTools = Omit<
   CodexHarness["builtinTools"],
   keyof ClaudeCodeHarness["builtinTools"]
 > &
-  ClaudeCodeHarness["builtinTools"]
+  ClaudeCodeHarness["builtinTools"];
 
 export type TriageAgent = HarnessAgent<
   HarnessAgentAdapter<SupportedHarnessBuiltinTools>,
   ReturnType<typeof createTriageTools>
->
+>;
 
-export type TriageUITools = InferUITools<TriageAgent["tools"]>
+export type TriageUITools = InferUITools<TriageAgent["tools"]>;
 
-export type TriageUIMessage = UIMessage<unknown, UIDataTypes, TriageUITools>
+export type TriageUIMessage = UIMessage<unknown, UIDataTypes, TriageUITools>;

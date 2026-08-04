@@ -6,8 +6,6 @@
   "scripts": {
     "codex:credential": "node scripts/put-codex-credential.mjs",
     "dev": "convex dev --run seed:development",
-    "lint": "eslint",
-    "format": "prettier --write \"**/*.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -18,9 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.41",
-    "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
-    "eslint": "^9.39.4",
     "typescript": "^5.9.3"
   },
   "exports": {

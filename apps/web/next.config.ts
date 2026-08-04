@@ -1,9 +1,8 @@
-import { resolve } from "node:path"
-import type { NextConfig } from "next"
-import { withWorkflow } from "workflow/next"
+import { resolve } from "node:path";
+import type { NextConfig } from "next";
+import { withWorkflow } from "workflow/next";
 
 const nextConfig: NextConfig = {
-  outputFileTracingRoot: resolve(process.cwd(), "../.."),
   outputFileTracingIncludes: {
     "/*": [
       "../../pnpm-workspace.yaml",
@@ -11,17 +10,18 @@ const nextConfig: NextConfig = {
       "../../packages/triage-agent/dhis2/**/*",
     ],
   },
-  transpilePackages: [
-    "@workspace/backend",
-    "@workspace/ui",
-    "@workspace/triage-agent",
-  ],
+  outputFileTracingRoot: resolve(process.cwd(), "../.."),
   serverExternalPackages: [
     "@ai-sdk/harness",
     "@ai-sdk/harness-claude-code",
     "@ai-sdk/harness-codex",
     "@ai-sdk/sandbox-vercel",
   ],
-}
+  transpilePackages: [
+    "@workspace/backend",
+    "@workspace/ui",
+    "@workspace/triage-agent",
+  ],
+};
 
-export default withWorkflow(nextConfig)
+export default withWorkflow(nextConfig);

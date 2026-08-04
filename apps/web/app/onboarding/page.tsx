@@ -1,16 +1,16 @@
-import { redirect } from "next/navigation"
+import { redirect } from "next/navigation";
 
-import { OnboardingFlow } from "@/components/onboarding/onboarding-flow"
-import { onboardingCompleted } from "@/lib/onboarding-server"
+import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
+import { onboardingCompleted } from "@/lib/onboarding-server";
 
 export default async function OnboardingPage() {
-  const completed = await onboardingCompleted()
+  const completed = await onboardingCompleted();
   if (completed === null) {
-    redirect("/login")
+    redirect("/login");
   }
   if (completed) {
-    redirect("/triage")
+    redirect("/triage");
   }
 
-  return <OnboardingFlow />
+  return <OnboardingFlow />;
 }

@@ -9,8 +9,6 @@
     "eval": "tsx src/run-harbor.ts",
     "eval:case": "tsx src/run-harbor.ts",
     "test": "tsx --test $(find src -type f -name '*.test.ts' -print)",
-    "lint": "eslint",
-    "format": "prettier --write \"**/*.{json,md,ts}\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -22,10 +20,8 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.41",
-    "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "esbuild": "^0.25.12",
-    "eslint": "^9.39.4",
     "tsx": "^4.23.1",
     "typescript": "^5.9.3"
   }

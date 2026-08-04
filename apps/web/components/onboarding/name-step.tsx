@@ -1,48 +1,49 @@
-"use client"
+"use client";
 
-import { useState } from "react"
+import { Input } from "@workspace/ui/components/input";
+import { useState } from "react";
 
-import { Input } from "@workspace/ui/components/input"
-
-import { StepFooter, StepHeader, StepItem } from "./step-primitives"
+import { StepFooter, StepHeader, StepItem } from "./step-primitives";
 
 export function NameStep({
   saving,
   onContinue,
 }: {
-  saving: boolean
-  onContinue: (name: string) => void
+  saving: boolean;
+  onContinue: (name: string) => void;
 }) {
-  const [name, setName] = useState("")
-  const trimmed = name.trim()
+  const [name, setName] = useState("");
+  const trimmed = name.trim();
 
   return (
     <form
       className="flex flex-col gap-8"
       onSubmit={(event) => {
-        event.preventDefault()
-        if (trimmed) onContinue(trimmed)
+        event.preventDefault();
+        if (trimmed) {
+          onContinue(trimmed);
+        }
       }}
     >
       <StepHeader
-        title="What should we call you?"
         description="Your name shows up next to everything you do here."
+        title="What should we call you?"
       />
       <StepItem delay={0.1}>
         <Input
+          autoComplete="name"
           autoFocus
-          value={name}
+          className="h-10 text-center text-sm md:text-sm"
           onChange={(event) => setName(event.target.value)}
           placeholder="Your name"
-          autoComplete="name"
-          className="h-10 text-center text-sm md:text-sm"
+          value={name}
         />
       </StepItem>
       <StepFooter
-        submits
         continueDisabled={!trimmed || saving}
         continueLabel={saving ? "Saving…" : "Continue"}
+        submits
       />
     </form>
-  )
+  );
 }
