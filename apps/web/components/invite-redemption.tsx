@@ -1,25 +1,18 @@
 "use client";
 
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
-import { useForm, useStore } from "@tanstack/react-form";
+import { revalidateLogic, useStore } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
 import { useAction, useQuery } from "convex/react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
 
+import { useAppForm } from "@/components/app-form";
 import { authClient } from "@/lib/auth-client";
 
 const dayMs = 24 * 60 * 60 * 1000;
-const passwordDescriptionId = "password-description";
 const redemptionSchema = z
   .object({
     confirmPassword: z.string(),
@@ -114,7 +107,7 @@ export function InviteRedemption({ token }: { token: string }) {
   const [overrideState, setOverrideState] = useState<"consumed">();
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [submittedInvite, setSubmittedInvite] = useState<ValidInvite>();
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: defaultRedemptionValues,
     onSubmit: async ({ formApi, value }) => {
       setRequiresSignIn(false);
@@ -165,11 +158,8 @@ export function InviteRedemption({ token }: { token: string }) {
         throw submissionError;
       }
     },
-    validators: {
-      onChange: redemptionSchema,
-      onMount: redemptionSchema,
-      onSubmit: redemptionSchema,
-    },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: redemptionSchema },
   });
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
   const isSubmitSuccessful = useStore(
@@ -234,128 +224,59 @@ export function InviteRedemption({ token }: { token: string }) {
       noValidate
       onSubmit={handleRedemptionSubmit}
     >
-      <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="font-bold text-2xl">Create your account</h1>
-        <p className="text-balance text-muted-foreground text-sm">
-          You’ve been invited as <strong>{activeInvite.email}</strong>.
+      <form.AppForm>
+        <div className="flex flex-col items-center gap-1 text-center">
+          <h1 className="font-bold text-2xl">Create your account</h1>
+          <p className="text-balance text-muted-foreground text-sm">
+            You’ve been invited as <strong>{activeInvite.email}</strong>.
+          </p>
+        </div>
+        <div className="flex flex-col gap-4">
+          <form.AppField name="name">
+            {(field) => (
+              <field.TextField
+                autoComplete="name"
+                autoFocus
+                label="Name"
+                required
+                type="text"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="password">
+            {(field) => (
+              <field.TextField
+                autoComplete="new-password"
+                description="At least 8 characters."
+                label="Password"
+                required
+                spellCheck={false}
+                type="password"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="confirmPassword">
+            {(field) => (
+              <field.TextField
+                autoComplete="new-password"
+                label="Confirm password"
+                required
+                spellCheck={false}
+                type="password"
+              />
+            )}
+          </form.AppField>
+        </div>
+        <form.SubmitError />
+        <form.SubmitButton
+          disabled={isRestoringInvite || inviteStatus.state !== "valid"}
+          label={isRestoringInvite ? "Preparing retry…" : "Create account"}
+          submittingLabel="Creating account…"
+        />
+        <p className="text-center text-muted-foreground text-xs">
+          Expires in {expiresInDays} {expiresInDays === 1 ? "day" : "days"}
         </p>
-      </div>
-      <div className="flex flex-col gap-4">
-        <form.Field name="name">
-          {(field) => {
-            const isInvalid =
-              field.state.meta.isTouched && !field.state.meta.isValid;
-            const errorId = `${field.name}-error`;
-            return (
-              <Field data-invalid={isInvalid}>
-                <FieldLabel htmlFor={field.name}>Name</FieldLabel>
-                <Input
-                  aria-describedby={isInvalid ? errorId : undefined}
-                  aria-invalid={isInvalid}
-                  autoComplete="name"
-                  autoFocus
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  required
-                  type="text"
-                  value={field.state.value}
-                />
-                {isInvalid && (
-                  <FieldError errors={field.state.meta.errors} id={errorId} />
-                )}
-              </Field>
-            );
-          }}
-        </form.Field>
-        <form.Field name="password">
-          {(field) => {
-            const isInvalid =
-              field.state.meta.isTouched && !field.state.meta.isValid;
-            const errorId = `${field.name}-error`;
-            const describedBy = isInvalid
-              ? `${passwordDescriptionId} ${errorId}`
-              : passwordDescriptionId;
-            return (
-              <Field data-invalid={isInvalid}>
-                <FieldLabel htmlFor={field.name}>Password</FieldLabel>
-                <Input
-                  aria-describedby={describedBy}
-                  aria-invalid={isInvalid}
-                  autoComplete="new-password"
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  required
-                  spellCheck={false}
-                  type="password"
-                  value={field.state.value}
-                />
-                {isInvalid && (
-                  <FieldError errors={field.state.meta.errors} id={errorId} />
-                )}
-              </Field>
-            );
-          }}
-        </form.Field>
-        <form.Field name="confirmPassword">
-          {(field) => {
-            const isInvalid =
-              field.state.meta.isTouched && !field.state.meta.isValid;
-            const errorId = `${field.name}-error`;
-            const describedBy = isInvalid
-              ? `${passwordDescriptionId} ${errorId}`
-              : passwordDescriptionId;
-            return (
-              <Field data-invalid={isInvalid}>
-                <FieldLabel htmlFor={field.name}>Confirm password</FieldLabel>
-                <Input
-                  aria-describedby={describedBy}
-                  aria-invalid={isInvalid}
-                  autoComplete="new-password"
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  required
-                  spellCheck={false}
-                  type="password"
-                  value={field.state.value}
-                />
-                {isInvalid && (
-                  <FieldError errors={field.state.meta.errors} id={errorId} />
-                )}
-                <FieldDescription id={passwordDescriptionId}>
-                  At least 8 characters.
-                </FieldDescription>
-              </Field>
-            );
-          }}
-        </form.Field>
-      </div>
-      {submitError && <FieldError>{submitError}</FieldError>}
-      <form.Subscribe
-        selector={(state) => [state.isFieldsValid, state.isSubmitting]}
-      >
-        {([isFieldsValid, isFormSubmitting]) => (
-          <Button
-            disabled={
-              !isFieldsValid ||
-              isFormSubmitting ||
-              isRestoringInvite ||
-              inviteStatus.state !== "valid"
-            }
-            type="submit"
-          >
-            {isRestoringInvite ? "Preparing retry…" : "Create account"}
-          </Button>
-        )}
-      </form.Subscribe>
-      <p className="text-center text-muted-foreground text-xs">
-        Expires in {expiresInDays} {expiresInDays === 1 ? "day" : "days"}
-      </p>
+      </form.AppForm>
     </form>
   );
 }

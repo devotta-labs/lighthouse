@@ -6,7 +6,7 @@ import {
   UserPlusIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { Button } from "@workspace/ui/components/button";
@@ -24,7 +24,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import {
   Tooltip,
@@ -36,6 +35,7 @@ import { useMutation, useQuery } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useAppForm } from "@/components/app-form";
 
 const dayMs = 24 * 60 * 60 * 1000;
 const joinedDateFormatter = new Intl.DateTimeFormat("en", {
@@ -49,12 +49,6 @@ const inviteSchema = z.object({
   email: z.email("Enter a valid email address."),
 });
 const defaultInviteValues: z.input<typeof inviteSchema> = { email: "" };
-
-function formErrorMessage(error: unknown): string | undefined {
-  if (typeof error === "string") {
-    return error;
-  }
-}
 
 function inviteExpiryLabel(expiresAt: number): string {
   const days = Math.ceil((expiresAt - Date.now()) / dayMs);
@@ -178,7 +172,7 @@ export function PeopleManagement() {
   const adminCount =
     members?.filter((member) => member.role === "admin").length ?? 0;
 
-  const inviteForm = useForm({
+  const inviteForm = useAppForm({
     defaultValues: defaultInviteValues,
     onSubmit: async ({ formApi, value }) => {
       try {
@@ -198,9 +192,8 @@ export function PeopleManagement() {
         throw submissionError;
       }
     },
-    validators: {
-      onSubmit: inviteSchema,
-    },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: inviteSchema },
   });
 
   async function handleInviteSubmit(
@@ -254,58 +247,37 @@ export function PeopleManagement() {
         <section className="border p-4">
           <h2 className="font-medium text-sm">Invite a teammate</h2>
           <form className="mt-4" noValidate onSubmit={handleInviteSubmit}>
-            <div className="flex items-start gap-2">
-              <inviteForm.Field name="email">
-                {(field) => {
-                  const isInvalid = !field.state.meta.isValid;
-                  return (
-                    <Field className="flex-1" data-invalid={isInvalid}>
-                      <FieldLabel className="sr-only" htmlFor={field.name}>
-                        Email address
-                      </FieldLabel>
-                      <Input
-                        aria-invalid={isInvalid}
-                        autoComplete="email"
-                        id={field.name}
-                        name={field.name}
-                        onBlur={field.handleBlur}
-                        onChange={(event) =>
-                          field.handleChange(event.target.value)
-                        }
-                        placeholder="name@example.com"
-                        type="email"
-                        value={field.state.value}
-                      />
-                      {isInvalid && (
-                        <FieldError errors={field.state.meta.errors} />
-                      )}
-                    </Field>
-                  );
-                }}
-              </inviteForm.Field>
-              <inviteForm.Subscribe
-                selector={(state) => [state.isFieldsValid, state.isSubmitting]}
-              >
-                {([isFieldsValid, isSubmitting]) => (
-                  <Button
-                    disabled={!isFieldsValid || isSubmitting}
-                    type="submit"
-                  >
-                    <UserPlusIcon />
-                    {isSubmitting ? "Creating…" : "Create invite link"}
-                  </Button>
-                )}
-              </inviteForm.Subscribe>
-            </div>
-            <inviteForm.Subscribe
-              selector={(state) => formErrorMessage(state.errorMap.onSubmit)}
-            >
-              {(submitError) =>
-                submitError ? (
-                  <FieldError className="mt-2">{submitError}</FieldError>
-                ) : null
-              }
-            </inviteForm.Subscribe>
+            <inviteForm.AppForm>
+              <div className="flex items-start gap-2">
+                <inviteForm.AppField name="email">
+                  {(field) => (
+                    <field.TextField
+                      autoComplete="email"
+                      fieldClassName="flex-1"
+                      label="Email address"
+                      labelClassName="sr-only"
+                      placeholder="name@example.com"
+                      type="email"
+                    />
+                  )}
+                </inviteForm.AppField>
+                <inviteForm.SubmitButton
+                  label={
+                    <>
+                      <UserPlusIcon />
+                      Create invite link
+                    </>
+                  }
+                  submittingLabel={
+                    <>
+                      <UserPlusIcon />
+                      Creating…
+                    </>
+                  }
+                />
+              </div>
+              <inviteForm.SubmitError className="mt-2" />
+            </inviteForm.AppForm>
           </form>
           <p className="mt-3 text-muted-foreground text-xs/relaxed">
             Creates a one-time invite link. The invitee sets their own password.
