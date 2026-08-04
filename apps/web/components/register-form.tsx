@@ -1,20 +1,13 @@
 "use client";
 
-import { useForm } from "@tanstack/react-form";
-import { Button } from "@workspace/ui/components/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { revalidateLogic } from "@tanstack/react-form";
+import { Field, FieldGroup } from "@workspace/ui/components/field";
 import { cn } from "@workspace/ui/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import type { FormEvent } from "react";
 import { z } from "zod";
+import { useAppForm } from "@/components/app-form";
 import { authClient } from "@/lib/auth-client";
 
 const registerSchema = z.object({
@@ -26,51 +19,45 @@ const defaultRegisterValues: z.input<typeof registerSchema> = {
   password: "",
 };
 
-function validationMessage(error: unknown) {
-  if (typeof error === "string") {
-    return error;
-  }
-  if (
-    error &&
-    typeof error === "object" &&
-    "message" in error &&
-    typeof error.message === "string"
-  ) {
-    return error.message;
-  }
-  return "Check this field and try again.";
-}
-
 export function RegisterForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
   const router = useRouter();
-  const [authError, setAuthError] = useState<string>();
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: defaultRegisterValues,
-    onSubmit: async ({ value }) => {
-      setAuthError(undefined);
-
+    onSubmit: async ({ formApi, value }) => {
+      let signUpResult: Awaited<ReturnType<typeof authClient.signUp.email>>;
       try {
-        const signUpResult = await authClient.signUp.email({
+        signUpResult = await authClient.signUp.email({
           email: value.email,
           // Better Auth requires a name; onboarding collects the real value.
           name: "",
           password: value.password,
         });
+      } catch (caughtError) {
+        const message =
+          "We couldn’t create your account. Check your connection and try again.";
+        formApi.setErrorMap({
+          onSubmit: { fields: {}, form: message },
+        });
+        throw new Error(message, { cause: caughtError });
+      }
 
-        if (signUpResult.error) {
-          setAuthError(
-            signUpResult.error.status === 422
-              ? "Looks like you already have an account. Sign in instead."
-              : signUpResult.error.status === 429
-                ? "Too many attempts. Wait a moment and try again."
-                : "We couldn’t create your account. Please try again."
-          );
-          return;
-        }
+      if (signUpResult.error) {
+        const message =
+          signUpResult.error.status === 422
+            ? "Looks like you already have an account. Sign in instead."
+            : signUpResult.error.status === 429
+              ? "Too many attempts. Wait a moment and try again."
+              : "We couldn’t create your account. Please try again.";
+        formApi.setErrorMap({
+          onSubmit: { fields: {}, form: message },
+        });
+        throw new Error(message);
+      }
 
+      try {
         const signInResult = await authClient.signIn.email({
           email: value.email,
           password: value.password,
@@ -81,113 +68,85 @@ export function RegisterForm({
           router.replace("/login");
           return;
         }
-
-        router.replace("/onboarding");
-        router.refresh();
       } catch {
-        setAuthError(
-          "We couldn’t create your account. Check your connection and try again."
-        );
+        router.replace("/login");
+        return;
       }
+
+      router.replace("/onboarding");
+      router.refresh();
     },
+    validationLogic: revalidateLogic(),
     validators: {
-      onSubmit: registerSchema,
+      onDynamic: registerSchema,
     },
   });
+
+  async function handleRegisterSubmit(
+    event: FormEvent<HTMLFormElement>
+  ): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      await form.handleSubmit();
+    } catch {
+      // The submit handler has already stored the failure in the form error map.
+    }
+  }
 
   return (
     <form
       {...props}
       className={cn("flex flex-col gap-6", className)}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        void form.handleSubmit();
-      }}
+      onSubmit={handleRegisterSubmit}
     >
-      <FieldGroup>
-        <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="font-bold text-2xl">Create your account</h1>
-          <p className="text-balance text-muted-foreground text-sm">
-            A couple of details and you’re in.
-          </p>
-        </div>
-        <form.Field name="email">
-          {(field) => {
-            const isInvalid = !field.state.meta.isValid;
-            return (
-              <Field data-invalid={isInvalid}>
-                <FieldLabel htmlFor={field.name}>Email address</FieldLabel>
-                <Input
-                  aria-invalid={isInvalid}
-                  autoComplete="email"
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  placeholder="name@dhis2.org"
-                  type="email"
-                  value={field.state.value}
-                />
-                {isInvalid && (
-                  <FieldError>
-                    {field.state.meta.errors.map(validationMessage).join(", ")}
-                  </FieldError>
-                )}
-              </Field>
-            );
-          }}
-        </form.Field>
-        <form.Field name="password">
-          {(field) => {
-            const isInvalid = !field.state.meta.isValid;
-            return (
-              <Field data-invalid={isInvalid}>
-                <FieldLabel htmlFor={field.name}>Password</FieldLabel>
-                <Input
-                  aria-invalid={isInvalid}
-                  autoComplete="new-password"
-                  id={field.name}
-                  name={field.name}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  type="password"
-                  value={field.state.value}
-                />
-                {isInvalid ? (
-                  <FieldError>
-                    {field.state.meta.errors.map(validationMessage).join(", ")}
-                  </FieldError>
-                ) : (
-                  <FieldDescription>At least 8 characters.</FieldDescription>
-                )}
-              </Field>
-            );
-          }}
-        </form.Field>
-        {authError && <FieldError>{authError}</FieldError>}
-        <Field>
-          <form.Subscribe
-            selector={(state) => [state.canSubmit, state.isSubmitting]}
-          >
-            {([canSubmit, isSubmitting]) => (
-              <Button disabled={!canSubmit || isSubmitting} type="submit">
-                {isSubmitting ? "Setting things up…" : "Create account"}
-              </Button>
+      <form.AppForm>
+        <FieldGroup>
+          <div className="flex flex-col items-center gap-1 text-center">
+            <h1 className="font-bold text-2xl">Create your account</h1>
+            <p className="text-balance text-muted-foreground text-sm">
+              A couple of details and you’re in.
+            </p>
+          </div>
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField
+                autoComplete="email"
+                label="Email address"
+                placeholder="name@dhis2.org"
+                type="email"
+              />
             )}
-          </form.Subscribe>
-        </Field>
-        <p className="text-center text-muted-foreground text-sm">
-          Already have an account?{" "}
-          <Link
-            className="font-medium text-foreground underline-offset-4 hover:underline"
-            href="/login"
-          >
-            Sign in
-          </Link>
-        </p>
-      </FieldGroup>
+          </form.AppField>
+          <form.AppField name="password">
+            {(field) => (
+              <field.TextField
+                autoComplete="new-password"
+                description="At least 8 characters."
+                label="Password"
+                type="password"
+              />
+            )}
+          </form.AppField>
+          <form.SubmitError />
+          <Field>
+            <form.SubmitButton
+              label="Create account"
+              submittingLabel="Setting things up…"
+            />
+          </Field>
+          <p className="text-center text-muted-foreground text-sm">
+            Already have an account?{" "}
+            <Link
+              className="font-medium text-foreground underline-offset-4 hover:underline"
+              href="/login"
+            >
+              Sign in
+            </Link>
+          </p>
+        </FieldGroup>
+      </form.AppForm>
     </form>
   );
 }

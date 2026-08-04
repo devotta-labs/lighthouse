@@ -140,7 +140,11 @@ export function OnboardingFlow() {
               variants={stepVariants}
             >
               {step === "name" && (
-                <NameStep onContinue={handleNameContinue} saving={savingName} />
+                <NameStep
+                  initialName={session.user.name ?? ""}
+                  onContinue={handleNameContinue}
+                  saving={savingName}
+                />
               )}
               {step === "appearance" && (
                 <AppearanceStep
