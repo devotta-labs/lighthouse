@@ -1,5 +1,7 @@
-import type { Id } from "./_generated/dataModel";
+import type { GenericCtx } from "@convex-dev/better-auth";
+import type { DataModel, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
+import { authComponent } from "./auth";
 
 type AuthContext = Pick<QueryCtx, "auth">;
 type RunAuthContext = Pick<QueryCtx, "db">;
@@ -10,6 +12,14 @@ export async function requireAuthenticatedUser(ctx: AuthContext) {
     throw new Error("Not authenticated");
   }
   return identity;
+}
+
+export async function requireRole(ctx: GenericCtx<DataModel>, role: "admin") {
+  const user = await authComponent.getAuthUser(ctx);
+  if ((user.role ?? "user") !== role) {
+    throw new Error("Forbidden");
+  }
+  return user;
 }
 
 async function sha256(value: string): Promise<string> {

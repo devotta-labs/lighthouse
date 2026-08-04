@@ -102,6 +102,16 @@ export default defineSchema({
   })
     .index("by_runId", ["runId"])
     .index("by_category", ["category"]),
+
+  invites: defineTable({
+    consumedAt: v.optional(v.number()),
+    email: v.string(),
+    expiresAt: v.number(),
+    token: v.string(),
+  })
+    .index("by_token", ["token"])
+    .index("by_email", ["email"]),
+
   tickets: defineTable({
     issueType: v.optional(v.string()),
     jiraKey: v.string(),

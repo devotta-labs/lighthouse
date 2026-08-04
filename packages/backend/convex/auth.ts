@@ -2,6 +2,7 @@ import { apiKey } from "@better-auth/api-key";
 import { createClient, type GenericCtx } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
 import { type BetterAuthOptions, betterAuth } from "better-auth/minimal";
+import { admin } from "better-auth/plugins/admin";
 
 import { components } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
@@ -64,6 +65,7 @@ export function createAuthOptions(
       requireEmailVerification: false,
     },
     plugins: [
+      admin({ defaultRole: "user" }),
       apiKey({
         configId: HARBOR_API_KEY_CONFIG_ID,
         defaultPrefix: "sf_harbor_",

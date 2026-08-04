@@ -4,7 +4,9 @@ import {
   CaretUpDownIcon,
   KanbanIcon,
   SignOutIcon,
+  UsersIcon,
 } from "@phosphor-icons/react";
+import { api } from "@workspace/backend/convex/_generated/api";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +29,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@workspace/ui/components/sidebar";
+import { useQuery } from "convex/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -37,6 +40,7 @@ export function AppSidebar() {
   const router = useRouter();
   const { isMobile } = useSidebar();
   const { data: session } = authClient.useSession();
+  const userRole = useQuery(api.users.myRole);
 
   async function signOut() {
     await authClient.signOut();
@@ -75,6 +79,24 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {userRole === "admin" && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Admin</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/users"}
+                    render={<Link href="/admin/users" />}
+                  >
+                    <UsersIcon />
+                    <span>People</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
       <SidebarFooter className="border-t">
         <SidebarMenu>

@@ -6,13 +6,15 @@ import { useState } from "react";
 import { StepFooter, StepHeader, StepItem } from "./step-primitives";
 
 export function NameStep({
+  initialName,
   saving,
   onContinue,
 }: {
+  initialName: string;
   saving: boolean;
   onContinue: (name: string) => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const trimmed = name.trim();
 
   return (
