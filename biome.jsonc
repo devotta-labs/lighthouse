@@ -61,6 +61,7 @@
     {
       "includes": [
         "apps/web/app/attachment/page.tsx",
+        "apps/web/components/dashboard-prototype/**",
         "apps/web/components/run-result-card.tsx",
         "apps/web/components/run-status-widget.tsx"
       ],
