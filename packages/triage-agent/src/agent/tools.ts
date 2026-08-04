@@ -2,6 +2,11 @@ import { tool } from "ai";
 import { z } from "zod";
 
 const checkSchema = z.object({
+  dhis2Version: z
+    .string()
+    .describe(
+      'The DHIS2 version line this check ran against, e.g. "2.44 (dev)", "2.43", "2.42", "2.41".'
+    ),
   apps: z
     .array(
       z.object({
@@ -16,27 +21,19 @@ const checkSchema = z.object({
     .describe(
       "The apps involved in this check with the exact versions tested. Empty for API-only checks."
     ),
-  details: z
-    .string()
-    .describe(
-      "Concrete observations only: exact error messages, response codes, observed vs expected values, and the conditions under which they occurred. No speculation about causes."
-    ),
-  dhis2Version: z
-    .string()
-    .describe(
-      'The DHIS2 version line this check ran against, e.g. "2.44 (dev)", "2.43", "2.42", "2.41".'
-    ),
   verdict: z
     .enum(["reproduced", "notReproduced", "skipped"])
     .describe(
       "reproduced = the bug was observed on this version. notReproduced = the steps ran to completion and the bug was not observed. skipped = the check was not executed; details must say why, e.g. the feature does not exist on this version, or something prevented the check from running."
     ),
+  details: z
+    .string()
+    .describe(
+      "Concrete observations only: exact error messages, response codes, observed vs expected values, and the conditions under which they occurred. No speculation about causes."
+    ),
 });
 
 export const triageResultSchema = z.object({
-  checks: z
-    .array(checkSchema)
-    .describe("One entry per DHIS2 version tested, newest first."),
   overallVerdict: z
     .enum(["reproduced", "notReproducible", "needsHuman"])
     .describe(
@@ -47,6 +44,9 @@ export const triageResultSchema = z.object({
     .describe(
       "A short factual summary of what was observed across versions. State facts and observations only; do not infer root causes or guess at explanations."
     ),
+  checks: z
+    .array(checkSchema)
+    .describe("One entry per DHIS2 version tested, newest first."),
 });
 
 export type TriageResult = z.infer<typeof triageResultSchema>;
@@ -57,15 +57,15 @@ export const harnessFeedbackSchema = z.object({
     .describe(
       "environment = the sandbox, network, or other infrastructure failed or misbehaved. tooling = a tool you needed was broken, missing, or inadequate. instructions = your instructions or a skill did not match how something actually behaves."
     ),
-  detail: z
-    .string()
-    .describe(
-      "What you were trying to do, what happened instead (exact commands, error messages, observed behavior), and the workaround you used if you found one."
-    ),
   summary: z
     .string()
     .describe(
       "One line naming the problem, written so that reports of the same problem from different runs read alike."
+    ),
+  detail: z
+    .string()
+    .describe(
+      "What you were trying to do, what happened instead (exact commands, error messages, observed behavior), and the workaround you used if you found one."
     ),
 });
 
@@ -148,14 +148,14 @@ export function createTriageTools(sink: TriageRunSink) {
         return { artifactId, bytes: data.length, uploaded: true };
       },
       inputSchema: z.object({
+        path: z
+          .string()
+          .describe("Absolute path of the file inside the sandbox."),
         displayName: z
           .string()
           .describe(
             'Short human-readable name shown in the tracker, e.g. "Reproduction recording (2.44)".'
           ),
-        path: z
-          .string()
-          .describe("Absolute path of the file inside the sandbox."),
       }),
     }),
   };
