@@ -109,6 +109,12 @@ export function RunView({ runId }: { runId: string }) {
     run.status === "queued" ||
     run.status === "running" ||
     run.status === "cancelling";
+  const tooltipTitle = (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: The heading is the tooltip's keyboard trigger.
+    <h1 className="max-w-2xl truncate font-medium text-sm" tabIndex={0}>
+      {summary}
+    </h1>
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -125,13 +131,7 @@ export function RunView({ runId }: { runId: string }) {
             {ticket?.jiraKey ?? "Unknown ticket"}
           </span>
           <Tooltip>
-            <TooltipTrigger
-              render={
-                <h1 className="max-w-2xl truncate font-medium text-sm">
-                  {summary}
-                </h1>
-              }
-            />
+            <TooltipTrigger render={tooltipTitle} />
             <TooltipContent
               align="start"
               className="max-w-sm leading-relaxed"
@@ -173,6 +173,7 @@ export function RunView({ runId }: { runId: string }) {
             <>
               <DropdownMenu>
                 <DropdownMenuTrigger
+                  aria-label="Run actions"
                   disabled={cancel.isPending}
                   render={<Button size="icon-sm" variant="ghost" />}
                 >
