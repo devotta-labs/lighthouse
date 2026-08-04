@@ -33,7 +33,7 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -50,19 +50,10 @@ const inviteSchema = z.object({
 });
 const defaultInviteValues: z.input<typeof inviteSchema> = { email: "" };
 
-function validationMessage(error: unknown): string {
+function formErrorMessage(error: unknown): string | undefined {
   if (typeof error === "string") {
     return error;
   }
-  if (
-    error &&
-    typeof error === "object" &&
-    "message" in error &&
-    typeof error.message === "string"
-  ) {
-    return error.message;
-  }
-  return "Check this field and try again.";
 }
 
 function inviteExpiryLabel(expiresAt: number): string {
@@ -189,7 +180,7 @@ export function PeopleManagement() {
 
   const inviteForm = useForm({
     defaultValues: defaultInviteValues,
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ formApi, value }) => {
       try {
         const token = await createInvite({
           email: value.email.trim().toLowerCase(),
@@ -197,17 +188,32 @@ export function PeopleManagement() {
         setInviteLink(`${window.location.origin}/invite/${token}`);
         inviteForm.reset();
       } catch (error) {
-        toast.error(
+        const submissionError =
           error instanceof Error
-            ? error.message
-            : "Couldn’t create the invite link."
-        );
+            ? error
+            : new Error("Couldn’t create the invite link.");
+        formApi.setErrorMap({
+          onSubmit: { fields: {}, form: submissionError.message },
+        });
+        throw submissionError;
       }
     },
     validators: {
       onSubmit: inviteSchema,
     },
   });
+
+  async function handleInviteSubmit(
+    event: FormEvent<HTMLFormElement>
+  ): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      await inviteForm.handleSubmit();
+    } catch {
+      // The submit handler has already stored the failure in the form error map.
+    }
+  }
 
   async function handleRevokeInvite(inviteId: Id<"invites">) {
     setRevokingInviteId(inviteId);
@@ -247,57 +253,58 @@ export function PeopleManagement() {
 
         <section className="border p-4">
           <h2 className="font-medium text-sm">Invite a teammate</h2>
-          <form
-            className="mt-4 flex items-start gap-2"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              void inviteForm.handleSubmit();
-            }}
-          >
-            <inviteForm.Field name="email">
-              {(field) => {
-                const isInvalid =
-                  field.state.meta.isTouched && !field.state.meta.isValid;
-                return (
-                  <Field className="flex-1" data-invalid={isInvalid}>
-                    <FieldLabel className="sr-only" htmlFor={field.name}>
-                      Email address
-                    </FieldLabel>
-                    <Input
-                      aria-invalid={isInvalid}
-                      autoComplete="email"
-                      id={field.name}
-                      name={field.name}
-                      onBlur={field.handleBlur}
-                      onChange={(event) =>
-                        field.handleChange(event.target.value)
-                      }
-                      placeholder="name@example.com"
-                      type="email"
-                      value={field.state.value}
-                    />
-                    {isInvalid && (
-                      <FieldError>
-                        {field.state.meta.errors
-                          .map(validationMessage)
-                          .join(", ")}
-                      </FieldError>
-                    )}
-                  </Field>
-                );
-              }}
-            </inviteForm.Field>
+          <form className="mt-4" noValidate onSubmit={handleInviteSubmit}>
+            <div className="flex items-start gap-2">
+              <inviteForm.Field name="email">
+                {(field) => {
+                  const isInvalid = !field.state.meta.isValid;
+                  return (
+                    <Field className="flex-1" data-invalid={isInvalid}>
+                      <FieldLabel className="sr-only" htmlFor={field.name}>
+                        Email address
+                      </FieldLabel>
+                      <Input
+                        aria-invalid={isInvalid}
+                        autoComplete="email"
+                        id={field.name}
+                        name={field.name}
+                        onBlur={field.handleBlur}
+                        onChange={(event) =>
+                          field.handleChange(event.target.value)
+                        }
+                        placeholder="name@example.com"
+                        type="email"
+                        value={field.state.value}
+                      />
+                      {isInvalid && (
+                        <FieldError errors={field.state.meta.errors} />
+                      )}
+                    </Field>
+                  );
+                }}
+              </inviteForm.Field>
+              <inviteForm.Subscribe
+                selector={(state) => [state.isFieldsValid, state.isSubmitting]}
+              >
+                {([isFieldsValid, isSubmitting]) => (
+                  <Button
+                    disabled={!isFieldsValid || isSubmitting}
+                    type="submit"
+                  >
+                    <UserPlusIcon />
+                    {isSubmitting ? "Creating…" : "Create invite link"}
+                  </Button>
+                )}
+              </inviteForm.Subscribe>
+            </div>
             <inviteForm.Subscribe
-              selector={(state) => [state.canSubmit, state.isSubmitting]}
+              selector={(state) => formErrorMessage(state.errorMap.onSubmit)}
             >
-              {([canSubmit, isSubmitting]) => (
-                <Button disabled={!canSubmit || isSubmitting} type="submit">
-                  <UserPlusIcon />
-                  {isSubmitting ? "Creating…" : "Create invite link"}
-                </Button>
-              )}
+              {(submitError) =>
+                submitError ? (
+                  <FieldError className="mt-2">{submitError}</FieldError>
+                ) : null
+              }
             </inviteForm.Subscribe>
           </form>
           <p className="mt-3 text-muted-foreground text-xs/relaxed">

@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -13,7 +13,7 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { useAction, useQuery } from "convex/react";
 import Link from "next/link";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { z } from "zod";
 
 import { authClient } from "@/lib/auth-client";
@@ -37,31 +37,16 @@ const defaultRedemptionValues: z.input<typeof redemptionSchema> = {
   name: "",
   password: "",
 };
-type SubmissionState =
-  | "completed"
-  | "creating"
-  | "failed"
-  | "idle"
-  | "sign-in-required";
 interface ValidInvite {
   email: string;
   expiresAt: number;
   state: "valid";
 }
 
-function validationMessage(error: unknown): string {
+function formErrorMessage(error: unknown): string | undefined {
   if (typeof error === "string") {
     return error;
   }
-  if (
-    error &&
-    typeof error === "object" &&
-    "message" in error &&
-    typeof error.message === "string"
-  ) {
-    return error.message;
-  }
-  return "Check this field and try again.";
 }
 
 function InvalidInvite({ state }: { state: "consumed" | "expired" }) {
@@ -127,27 +112,26 @@ export function InviteRedemption({ token }: { token: string }) {
   const inviteStatus = useQuery(api.invites.status, { token });
   const redeem = useAction(api.invites.redeem);
   const [overrideState, setOverrideState] = useState<"consumed">();
-  const [submissionState, setSubmissionState] =
-    useState<SubmissionState>("idle");
+  const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [submittedInvite, setSubmittedInvite] = useState<ValidInvite>();
-  const [error, setError] = useState<string>();
   const form = useForm({
     defaultValues: defaultRedemptionValues,
-    onSubmit: async ({ value }) => {
-      setError(undefined);
+    onSubmit: async ({ formApi, value }) => {
+      setRequiresSignIn(false);
       if (inviteStatus?.state !== "valid") {
         if (inviteStatus?.state === "consumed") {
           setOverrideState("consumed");
-        } else {
-          setError(
-            "This invite is no longer available. Refresh and try again."
-          );
+          throw new Error("Invite already used");
         }
-        return;
+        const message =
+          "This invite is no longer available. Refresh and try again.";
+        formApi.setErrorMap({
+          onSubmit: { fields: {}, form: message },
+        });
+        throw new Error(message);
       }
 
       setSubmittedInvite(inviteStatus);
-      setSubmissionState("creating");
       try {
         const result = await redeem({
           name: value.name.trim(),
@@ -160,20 +144,25 @@ export function InviteRedemption({ token }: { token: string }) {
           rememberMe: true,
         });
         if (signInResult.error) {
-          setSubmissionState("sign-in-required");
-          return;
+          setRequiresSignIn(true);
         }
-        setSubmissionState("completed");
       } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : "";
-        if (message.toLowerCase().includes("already used")) {
+        const submissionError =
+          caughtError instanceof Error
+            ? caughtError
+            : new Error("Couldn’t create your account.");
+        if (submissionError.message.toLowerCase().includes("already used")) {
           setSubmittedInvite(undefined);
-          setSubmissionState("idle");
           setOverrideState("consumed");
-        } else {
-          setSubmissionState("failed");
-          setError("We couldn’t create your account. Please try again.");
+          throw submissionError;
         }
+        formApi.setErrorMap({
+          onSubmit: {
+            fields: {},
+            form: "We couldn’t create your account. Please try again.",
+          },
+        });
+        throw submissionError;
       }
     },
     validators: {
@@ -182,16 +171,31 @@ export function InviteRedemption({ token }: { token: string }) {
       onSubmit: redemptionSchema,
     },
   });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+  const isSubmitSuccessful = useStore(
+    form.store,
+    (state) => state.isSubmitSuccessful
+  );
+  const submitError = useStore(form.store, (state) =>
+    formErrorMessage(state.errorMap.onSubmit)
+  );
 
-  if (
-    submissionState === "completed" ||
-    submissionState === "sign-in-required"
-  ) {
-    return (
-      <AccountCreated requiresSignIn={submissionState === "sign-in-required"} />
-    );
+  async function handleRedemptionSubmit(
+    event: FormEvent<HTMLFormElement>
+  ): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      await form.handleSubmit();
+    } catch {
+      // The submit handler has already stored or rendered the failure state.
+    }
   }
-  if (submissionState === "creating") {
+
+  if (isSubmitSuccessful) {
+    return <AccountCreated requiresSignIn={requiresSignIn} />;
+  }
+  if (isSubmitting) {
     return <AccountCreationPending />;
   }
   if (inviteStatus === undefined) {
@@ -209,7 +213,7 @@ export function InviteRedemption({ token }: { token: string }) {
     return <InvalidInvite state={inviteStatus.state} />;
   }
   const isRestoringInvite =
-    submissionState === "failed" && inviteStatus.state === "consumed";
+    submitError !== undefined && inviteStatus.state === "consumed";
   if (inviteStatus.state === "consumed" && !isRestoringInvite) {
     return <InvalidInvite state={inviteStatus.state} />;
   }
@@ -228,11 +232,7 @@ export function InviteRedemption({ token }: { token: string }) {
     <form
       className="flex flex-col gap-6"
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        void form.handleSubmit();
-      }}
+      onSubmit={handleRedemptionSubmit}
     >
       <div className="flex flex-col items-center gap-1 text-center">
         <h1 className="font-bold text-2xl">Create your account</h1>
@@ -263,9 +263,7 @@ export function InviteRedemption({ token }: { token: string }) {
                   value={field.state.value}
                 />
                 {isInvalid && (
-                  <FieldError id={errorId}>
-                    {field.state.meta.errors.map(validationMessage).join(", ")}
-                  </FieldError>
+                  <FieldError errors={field.state.meta.errors} id={errorId} />
                 )}
               </Field>
             );
@@ -296,9 +294,7 @@ export function InviteRedemption({ token }: { token: string }) {
                   value={field.state.value}
                 />
                 {isInvalid && (
-                  <FieldError id={errorId}>
-                    {field.state.meta.errors.map(validationMessage).join(", ")}
-                  </FieldError>
+                  <FieldError errors={field.state.meta.errors} id={errorId} />
                 )}
               </Field>
             );
@@ -329,9 +325,7 @@ export function InviteRedemption({ token }: { token: string }) {
                   value={field.state.value}
                 />
                 {isInvalid && (
-                  <FieldError id={errorId}>
-                    {field.state.meta.errors.map(validationMessage).join(", ")}
-                  </FieldError>
+                  <FieldError errors={field.state.meta.errors} id={errorId} />
                 )}
                 <FieldDescription id={passwordDescriptionId}>
                   At least 8 characters.
@@ -341,15 +335,15 @@ export function InviteRedemption({ token }: { token: string }) {
           }}
         </form.Field>
       </div>
-      {error && <FieldError>{error}</FieldError>}
+      {submitError && <FieldError>{submitError}</FieldError>}
       <form.Subscribe
-        selector={(state) => [state.canSubmit, state.isSubmitting]}
+        selector={(state) => [state.isFieldsValid, state.isSubmitting]}
       >
-        {([canSubmit, isSubmitting]) => (
+        {([isFieldsValid, isFormSubmitting]) => (
           <Button
             disabled={
-              !canSubmit ||
-              isSubmitting ||
+              !isFieldsValid ||
+              isFormSubmitting ||
               isRestoringInvite ||
               inviteStatus.state !== "valid"
             }
