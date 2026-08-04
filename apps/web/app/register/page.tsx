@@ -13,8 +13,8 @@ export default async function RegisterPage() {
   return (
     <main className="grid min-h-svh lg:grid-cols-2">
       <AuthVisual
-        description="Create an account and let Factory start investigating for you."
-        headline="Your first issue is minutes away."
+        description="Set up an account to start triaging and investigating DHIS2 issues."
+        headline="Create your account."
         lightImage="/auth/lighthouse-cliffs-day.png"
       />
       <div className="flex flex-col gap-4 p-6 md:p-10">
@@ -28,7 +28,7 @@ export default async function RegisterPage() {
               src="/dhis2-logo.svg"
               width={200}
             />
-            Factory
+            Lighthouse
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center">

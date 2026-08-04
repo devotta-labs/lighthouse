@@ -23,7 +23,7 @@ export default async function LoginPage() {
               src="/dhis2-logo.svg"
               width={200}
             />
-            Factory
+            Lighthouse
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center">
@@ -33,8 +33,8 @@ export default async function LoginPage() {
         </div>
       </div>
       <AuthVisual
-        description="Investigate, reproduce, and resolve issues together in one place."
-        headline="Turn DHIS2 issues into answers."
+        description="Sign in to pick up where you left off on your issues and investigations."
+        headline="Welcome back."
         lightImage="/auth/lighthouse-harbor-day.png"
       />
     </main>

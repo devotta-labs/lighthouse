@@ -59,7 +59,7 @@ export function AppSidebar() {
             src="/dhis2-logo.svg"
             width={200}
           />
-          <span className="font-semibold text-sm">Factory</span>
+          <span className="font-semibold text-sm">Lighthouse</span>
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -106,11 +106,11 @@ export function AppSidebar() {
                 render={<SidebarMenuButton className="h-auto py-2" size="lg" />}
               >
                 <div className="flex size-6 items-center justify-center bg-sidebar-accent font-semibold text-[10px]">
-                  {session?.user.name?.slice(0, 1).toUpperCase() ?? "F"}
+                  {session?.user.name?.slice(0, 1).toUpperCase() ?? "L"}
                 </div>
                 <div className="min-w-0 flex-1 text-left">
                   <span className="block truncate">
-                    {session?.user.name ?? "Factory Operator"}
+                    {session?.user.name ?? "Lighthouse Operator"}
                   </span>
                   <span className="block truncate text-[10px] text-muted-foreground">
                     {session?.user.email}
@@ -127,7 +127,7 @@ export function AppSidebar() {
                   <DropdownMenuLabel>
                     <div className="flex flex-col">
                       <span className="truncate font-medium text-foreground">
-                        {session?.user.name ?? "Factory Operator"}
+                        {session?.user.name ?? "Lighthouse Operator"}
                       </span>
                       <span className="truncate text-[10px]">
                         {session?.user.email}
