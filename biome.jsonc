@@ -10,8 +10,14 @@
     "includes": [
       "!!**/.agents",
       "!!**/.claude",
+      "!!**/.convex",
       "!!**/.husky/_",
-      "!!**/.playwright-mcp"
+      "!!**/.playwright-mcp",
+      "!!packages/backend/convex/**/_generated",
+      "!!packages/harbor-evals/.venv",
+      "!!packages/harbor-evals/jobs",
+      "!!packages/harbor-evals/legacy-runs",
+      "!!packages/harbor-evals/triage/*/tests/grader.mjs"
     ]
   },
   "assist": {
