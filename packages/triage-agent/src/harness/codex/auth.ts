@@ -89,7 +89,7 @@ export function withCodexAuthCheckpoint(
   checkpoint: (authJson: string) => Promise<void>,
   { preserveSandbox = false }: { preserveSandbox?: boolean } = {}
 ): HarnessV1SandboxProvider {
-  const resumeSession = provider.resumeSession;
+  const resumeSession = provider.resumeSession?.bind(provider);
 
   return {
     providerId: provider.providerId,
