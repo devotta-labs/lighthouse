@@ -28,9 +28,9 @@ export function AppShell({
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset className="h-svh min-w-0">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
-          <Separator className="!h-4 mr-2" orientation="vertical" />
+          <Separator className="mr-2" orientation="vertical" />
           <Breadcrumb>
             <BreadcrumbList>
               {breadcrumbs.map((crumb, index) => (

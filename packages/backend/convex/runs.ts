@@ -14,7 +14,7 @@ const MAX_CONCURRENT_RUNS = {
   codex: 1,
 } as const;
 
-const ticketStatusForVerdict = {
+export const ticketStatusForVerdict = {
   needsHuman: "needsHuman",
   notReproducible: "notReproducible",
   reproduced: "reproduced",
@@ -92,17 +92,11 @@ export const start = mutation({
       ticketSnapshot: args.ticketSnapshot,
       workflowCapabilityHash: args.workflowCapabilityHash,
     });
-    const ticket = await ctx.db.get(args.ticketId);
-    await ctx.db.patch(
-      args.ticketId,
-      ticket?.statusSource === "human"
-        ? { latestRunId: runId }
-        : {
-            latestRunId: runId,
-            status: "queued",
-            statusSource: "agent",
-          }
-    );
+    await ctx.db.patch(args.ticketId, {
+      latestRunId: runId,
+      status: "queued",
+      statusSource: "agent",
+    });
     return runId;
   },
 });

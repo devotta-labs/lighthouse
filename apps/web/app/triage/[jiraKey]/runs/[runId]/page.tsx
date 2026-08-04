@@ -4,15 +4,16 @@ import { RunView } from "@/components/run-view";
 export default async function TriageRunPage({
   params,
 }: {
-  params: Promise<{ runId: string }>;
+  params: Promise<{ jiraKey: string; runId: string }>;
 }) {
-  const { runId } = await params;
+  const { jiraKey, runId } = await params;
 
   return (
     <AppShell
       breadcrumbs={[
         { href: "/triage", label: "Software Factory" },
         { href: "/triage", label: "Triage" },
+        { href: `/triage/${jiraKey}`, label: jiraKey },
         { label: "Run" },
       ]}
       flush

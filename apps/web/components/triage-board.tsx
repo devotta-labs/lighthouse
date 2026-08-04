@@ -1,16 +1,15 @@
 "use client";
 
-import { convexAction, convexQuery } from "@convex-dev/react-query";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { convexQuery } from "@convex-dev/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
-import type { Doc, Id } from "@workspace/backend/convex/_generated/dataModel";
+import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
-import { useState } from "react";
+import Link from "next/link";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
-import { TicketDialog } from "@/components/ticket-dialog";
 
 type TicketStatus = Doc<"tickets">["status"];
 type BoardTicket = Doc<"tickets"> & {
@@ -57,29 +56,11 @@ const LANES: Array<{ key: string; columns: Column[] }> = [
   },
 ];
 
-function TicketCard({
-  ticket,
-  onSelect,
-}: {
-  ticket: BoardTicket;
-  onSelect: (ticketId: Id<"tickets">) => void;
-}) {
-  const queryClient = useQueryClient();
-
-  const prefetchDetails = () => {
-    void queryClient.prefetchQuery({
-      ...convexAction(api.jira.issueDetails, { jiraKey: ticket.jiraKey }),
-      staleTime: 30_000,
-    });
-  };
-
+function TicketCard({ ticket }: { ticket: BoardTicket }) {
   return (
-    <button
+    <Link
       className="block w-full rounded-md border bg-card p-3 text-left transition-colors hover:border-muted-foreground/30"
-      onClick={() => onSelect(ticket._id)}
-      onFocus={prefetchDetails}
-      onPointerEnter={prefetchDetails}
-      type="button"
+      href={`/triage/${ticket.jiraKey}`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="font-mono text-muted-foreground text-xs">
@@ -101,7 +82,7 @@ function TicketCard({
       <div className="mt-1 line-clamp-3 min-w-0 break-words font-medium text-sm leading-snug">
         {ticket.summary}
       </div>
-    </button>
+    </Link>
   );
 }
 
@@ -109,12 +90,10 @@ function BoardColumn({
   column,
   tickets,
   isPending,
-  onSelect,
 }: {
   column: Column;
   tickets: BoardTicket[];
   isPending: boolean;
-  onSelect: (ticketId: Id<"tickets">) => void;
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-lg bg-muted/50">
@@ -130,7 +109,7 @@ function BoardColumn({
           <Skeleton className="h-16 rounded-md" />
         ) : (
           tickets.map((ticket) => (
-            <TicketCard key={ticket._id} onSelect={onSelect} ticket={ticket} />
+            <TicketCard key={ticket._id} ticket={ticket} />
           ))
         )}
       </div>
@@ -138,19 +117,10 @@ function BoardColumn({
   );
 }
 
-export function TriageBoard({
-  isCodexConfigured,
-}: {
-  isCodexConfigured: boolean;
-}) {
+export function TriageBoard() {
   const { data: tickets, isPending } = useQuery(
     convexQuery(api.tickets.board, {})
   );
-  const [selectedTicketId, setSelectedTicketId] =
-    useState<Id<"tickets"> | null>(null);
-  const selectedTicket =
-    tickets?.find((ticket) => ticket._id === selectedTicketId) ?? null;
-
   const byStatus = (status: TicketStatus) =>
     tickets?.filter((ticket) => ticket.status === status) ?? [];
 
@@ -170,22 +140,12 @@ export function TriageBoard({
                 column={column}
                 isPending={isPending}
                 key={column.status}
-                onSelect={setSelectedTicketId}
                 tickets={byStatus(column.status)}
               />
             ))}
           </div>
         ))}
       </div>
-      <TicketDialog
-        isCodexConfigured={isCodexConfigured}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedTicketId(null);
-          }
-        }}
-        ticket={selectedTicket}
-      />
     </div>
   );
 }
