@@ -117,6 +117,7 @@ function TicketDescription({
   const [hasInteracted, setHasInteracted] = useState(false);
   const isExpandable = isTruncated || attachments.length > 0;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Re-run truncation measurement when description HTML changes.
   useLayoutEffect(() => {
     const content = contentRef.current;
     if (!content) {
@@ -132,7 +133,7 @@ function TicketDescription({
     const observer = new ResizeObserver(updateTruncation);
     observer.observe(content);
     return () => observer.disconnect();
-  }, []);
+  }, [html]);
 
   return (
     <MotionConfig reducedMotion="user">
