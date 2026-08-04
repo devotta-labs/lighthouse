@@ -23,7 +23,7 @@ export default async function InvitePage({
               src="/dhis2-logo.svg"
               width={200}
             />
-            Factory
+            Lighthouse
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center">
@@ -33,7 +33,7 @@ export default async function InvitePage({
         </div>
       </div>
       <AuthVisual
-        description="Investigate, reproduce, and resolve issues together in one place."
+        description="Accept the invite to start working on issues with your teammates."
         headline="You’ve been invited to join the team."
         lightImage="/auth/lighthouse-cliffs-day.png"
       />

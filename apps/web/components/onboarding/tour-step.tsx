@@ -16,9 +16,9 @@ const moments = [
   },
   {
     description:
-      "Factory digs in, tries to reproduce it, and gathers the evidence.",
+      "Lighthouse digs in, tries to reproduce it, and gathers the evidence.",
     icon: MagnifyingGlassIcon,
-    title: "Let Factory investigate",
+    title: "Let Lighthouse investigate",
   },
   {
     description: "See what was found, then choose what happens next.",

@@ -111,7 +111,7 @@ export function OnboardingFlow() {
             src="/dhis2-logo.svg"
             width={200}
           />
-          Factory
+          Lighthouse
         </div>
       </div>
       <div className="flex flex-1 items-center justify-center py-10">

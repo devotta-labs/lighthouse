@@ -55,7 +55,7 @@ export function createAuthOptions(
   const { siteUrl, secret } = environment;
 
   return {
-    appName: "DHIS2 Software Factory",
+    appName: "DHIS2 Lighthouse",
     baseURL: siteUrl,
     database: authComponent.adapter(ctx),
     emailAndPassword: {
