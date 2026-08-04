@@ -8,7 +8,7 @@ export default function TriagePage() {
   return (
     <AppShell
       breadcrumbs={[
-        { href: "/triage", label: "Software Factory" },
+        { href: "/triage", label: "Lighthouse" },
         { label: "Triage" },
       ]}
     >

@@ -5,7 +5,7 @@ export default function ImportPage() {
   return (
     <AppShell
       breadcrumbs={[
-        { href: "/triage", label: "Software Factory" },
+        { href: "/triage", label: "Lighthouse" },
         { href: "/triage", label: "Triage" },
         { label: "Import" },
       ]}
