@@ -5,7 +5,19 @@ import {
   fetchTriageRunRecord,
   requestApp,
   startWorkflowRun,
+  triageRunUrl,
 } from "./workflow-client.ts";
+
+test("builds a ticket-scoped triage run URL", () => {
+  assert.equal(
+    triageRunUrl(
+      "https://factory.example",
+      "DHIS2-12345",
+      "run/with-special-characters"
+    ),
+    "https://factory.example/triage/DHIS2-12345/runs/run%2Fwith-special-characters"
+  );
+});
 
 test("workflow requests preserve Request and init headers", async () => {
   const originalFetch = globalThis.fetch;

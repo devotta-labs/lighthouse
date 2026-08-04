@@ -72,7 +72,14 @@ export function RunView({ runId }: { runId: string }) {
   );
 
   const run = data?.run;
-  const cancel = useCancelTriage(runId, () => setIsConfirming(false));
+  const dashboardHref = data?.ticket?.jiraKey
+    ? `/triage/${data.ticket.jiraKey}`
+    : "/triage";
+  const cancel = useCancelTriage(
+    runId,
+    () => setIsConfirming(false),
+    dashboardHref
+  );
 
   if (isPending) {
     return (
@@ -93,7 +100,7 @@ export function RunView({ runId }: { runId: string }) {
         </div>
         <Button
           nativeButton={false}
-          render={<Link href="/triage" />}
+          render={<Link href={dashboardHref} />}
           variant="outline"
         >
           <ArrowLeftIcon />
@@ -121,7 +128,7 @@ export function RunView({ runId }: { runId: string }) {
       <header className="flex shrink-0 items-center gap-3 border-b px-6 py-3">
         <Link
           className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs transition-colors hover:text-foreground"
-          href="/triage"
+          href={dashboardHref}
         >
           <ArrowLeftIcon className="size-3.5" />
           Board

@@ -3,11 +3,8 @@ import { Button } from "@workspace/ui/components/button";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { TriageBoard } from "@/components/triage-board";
-import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
 
-export default async function TriagePage() {
-  const codexAvailability = await getExecutionHarnessAvailability("codex");
-
+export default function TriagePage() {
   return (
     <AppShell
       breadcrumbs={[
@@ -24,7 +21,7 @@ export default async function TriagePage() {
           </Button>
         </div>
         <div className="min-h-0 flex-1">
-          <TriageBoard isCodexConfigured={codexAvailability.available} />
+          <TriageBoard />
         </div>
       </div>
     </AppShell>

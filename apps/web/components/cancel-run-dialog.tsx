@@ -19,7 +19,8 @@ import { cancelTriage } from "@/app/triage/actions";
 
 export function useCancelTriage(
   runId: string,
-  onSuccess?: () => void
+  onSuccess?: () => void,
+  redirectTo: string | null = "/triage"
 ): {
   isPending: boolean;
   requestCancel: () => void;
@@ -33,7 +34,9 @@ export function useCancelTriage(
       if (result.ok) {
         toast.success("Run canceled");
         onSuccess?.();
-        router.push("/triage");
+        if (redirectTo) {
+          router.push(redirectTo);
+        }
       } else {
         toast.error(result.error);
       }

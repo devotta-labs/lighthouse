@@ -54,17 +54,11 @@ export const startRunInternal = internalMutation({
       ticketSnapshot: args.ticketSnapshot,
       workflowCapabilityHash: args.workflowCapabilityHash,
     });
-    const ticket = await ctx.db.get(ticketId);
-    await ctx.db.patch(
-      ticketId,
-      ticket?.statusSource === "human"
-        ? { latestRunId: runId }
-        : {
-            latestRunId: runId,
-            status: "queued",
-            statusSource: "agent",
-          }
-    );
+    await ctx.db.patch(ticketId, {
+      latestRunId: runId,
+      status: "queued",
+      statusSource: "agent",
+    });
 
     return { runId, ticketId };
   },
