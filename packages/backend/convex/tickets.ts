@@ -48,31 +48,36 @@ export const dashboard = query({
       .order("desc")
       .collect();
 
-    const enrichedRuns = await Promise.all(
-      runs.map(async (run) => {
-        const artifactRows = await ctx.db
-          .query("artifacts")
-          .withIndex("by_runId", (q) => q.eq("runId", run._id))
-          .collect();
-        const artifacts = await Promise.all(
-          artifactRows.map(async (artifact) => ({
-            ...artifact,
-            url: await ctx.storage.getUrl(artifact.storageId),
-          }))
-        );
-        const harnessFeedback = await ctx.db
-          .query("harnessFeedback")
-          .withIndex("by_runId", (q) => q.eq("runId", run._id))
-          .collect();
-
-        return {
-          ...run,
-          artifacts,
-          harnessFeedback,
-          workflowCapabilityHash: undefined,
-        };
-      })
+    const latestFinishedRun = runs.find(
+      (run) => run.status === "succeeded" || run.status === "failed"
     );
+    const [artifactRows, harnessFeedback] = latestFinishedRun
+      ? await Promise.all([
+          ctx.db
+            .query("artifacts")
+            .withIndex("by_runId", (q) => q.eq("runId", latestFinishedRun._id))
+            .collect(),
+          ctx.db
+            .query("harnessFeedback")
+            .withIndex("by_runId", (q) => q.eq("runId", latestFinishedRun._id))
+            .collect(),
+        ])
+      : [[], []];
+    const artifacts = await Promise.all(
+      artifactRows.map(async (artifact) => ({
+        ...artifact,
+        url: await ctx.storage.getUrl(artifact.storageId),
+      }))
+    );
+    const enrichedRuns = runs.map((run) => {
+      const isLatestFinishedRun = run._id === latestFinishedRun?._id;
+      return {
+        ...run,
+        artifacts: isLatestFinishedRun ? artifacts : [],
+        harnessFeedback: isLatestFinishedRun ? harnessFeedback : [],
+        workflowCapabilityHash: undefined,
+      };
+    });
 
     return { runs: enrichedRuns, ticket };
   },

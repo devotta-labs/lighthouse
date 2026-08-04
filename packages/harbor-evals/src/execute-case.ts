@@ -97,7 +97,7 @@ try {
 
 const runId = started.convexRunId;
 console.log(
-  `run ${runId}, workflow ${started.workflowRunId} — ${triageRunUrl(appUrl, runId)}`
+  `run ${runId}, workflow ${started.workflowRunId} — ${triageRunUrl(appUrl, jiraKey, runId)}`
 );
 
 const messages = new Map<string, TriageUIMessage>();

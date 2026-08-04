@@ -40,8 +40,12 @@ export function resolveAppUrl(): string {
   return (process.env.TRIAGE_APP_URL ?? DEFAULT_APP_URL).replace(/\/+$/, "");
 }
 
-export function triageRunUrl(appUrl: string, convexRunId: string): string {
-  return `${appUrl}/triage/runs/${convexRunId}`;
+export function triageRunUrl(
+  appUrl: string,
+  jiraKey: string,
+  convexRunId: string
+): string {
+  return `${appUrl}/triage/${encodeURIComponent(jiraKey)}/runs/${encodeURIComponent(convexRunId)}`;
 }
 
 export async function requestApp(
