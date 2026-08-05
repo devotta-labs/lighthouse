@@ -103,7 +103,7 @@ export function RunView({ runId }: { runId: string }) {
           variant="outline"
         >
           <ArrowLeftIcon />
-          Back to board
+          Back
         </Button>
       </div>
     );
@@ -130,7 +130,7 @@ export function RunView({ runId }: { runId: string }) {
           href={dashboardHref}
         >
           <ArrowLeftIcon className="size-3.5" />
-          Board
+          Back
         </Link>
         <div className="flex min-w-0 items-center gap-2 lg:ml-5">
           <span className="shrink-0 font-mono text-muted-foreground text-xs">
