@@ -10,7 +10,7 @@ import {
 } from "./schema";
 
 const MAX_CONCURRENT_RUNS = {
-  "claude-code": 3,
+  "claude-code": 2,
   codex: 1,
 } as const;
 

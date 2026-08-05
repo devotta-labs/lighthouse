@@ -70,7 +70,10 @@ Released versions live in `dhis2/core` and development builds in
 `dhis2/core-dev` on Docker Hub — tags include `master`, `2.43`, `2.42`,
 `2.41`, and exact patch versions. Dumps are at
 `https://databases.dhis2.org/sierra-leone/<version>/dhis2-db-sierra-leone.sql.gz`
-where `<version>` is `dev` or a release like `2.42.1`.
+where `<version>` is `dev` or a release like `2.42.1`. The bucket has no
+directory listing, so to find the newest dump on a line keep probing patch
+versions upward with HEAD requests until one is missing — never stop at the
+first hit — and use the newest that exists.
 
 Pair the image and the dump sensibly: DHIS2 migrates a dump forward but never
 backward, so the dump must not be newer than the image.
