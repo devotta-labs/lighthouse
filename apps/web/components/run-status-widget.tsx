@@ -2,6 +2,7 @@
 
 import { convexAction, convexQuery } from "@convex-dev/react-query";
 import {
+  ArrowRightIcon,
   ClockIcon,
   FileIcon,
   PlayIcon,
@@ -12,7 +13,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
@@ -162,17 +165,20 @@ export function RunStatusWidget({
   run,
   jiraKey,
   lastActivityAt,
+  dashboardHref,
   className,
 }: {
   run: Doc<"triageRuns">;
   jiraKey: string | null;
   lastActivityAt: number | null;
+  dashboardHref: string;
   className?: string;
 }) {
   const isLive =
     run.status === "queued" ||
     run.status === "running" ||
     run.status === "cancelling";
+  const isFinished = run.status === "succeeded" || run.status === "failed";
   const now = useTicker(isLive);
   const elapsed =
     run.startedAt === undefined
@@ -231,7 +237,22 @@ export function RunStatusWidget({
         </div>
       )}
 
-      {run.result === undefined && <ArtifactSection run={run} />}
+      <ArtifactSection run={run} />
+
+      {isFinished && (
+        <div className="border-t px-3 py-2.5">
+          <Button
+            className="w-full"
+            nativeButton={false}
+            render={<Link href={dashboardHref} />}
+            size="sm"
+            variant="secondary"
+          >
+            See results
+            <ArrowRightIcon />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

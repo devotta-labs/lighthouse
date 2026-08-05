@@ -36,7 +36,6 @@ import {
   CancelRunDialog,
   useCancelTriage,
 } from "@/components/cancel-run-dialog";
-import { RunResultCard } from "@/components/run-result-card";
 import { RunStatusWidget } from "@/components/run-status-widget";
 import { RunTranscript } from "@/components/run-transcript";
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status";
@@ -169,6 +168,7 @@ export function RunView({ runId }: { runId: string }) {
               >
                 <RunStatusWidget
                   className="w-full border-0 shadow-none"
+                  dashboardHref={dashboardHref}
                   jiraKey={ticket?.jiraKey ?? null}
                   lastActivityAt={lastActivityAt}
                   run={run}
@@ -233,11 +233,6 @@ export function RunView({ runId }: { runId: string }) {
         )}
         {run.workflowRunId ? (
           <RunTranscript
-            footer={
-              run.result ? (
-                <RunResultCard result={run.result} runId={run._id} />
-              ) : undefined
-            }
             key={run.workflowRunId}
             onActivity={onActivity}
             runError={run.error}
@@ -260,6 +255,7 @@ export function RunView({ runId }: { runId: string }) {
         {isWideRunLayout && (
           <div className="absolute top-4 right-4 z-10">
             <RunStatusWidget
+              dashboardHref={dashboardHref}
               jiraKey={ticket?.jiraKey ?? null}
               lastActivityAt={lastActivityAt}
               run={run}
