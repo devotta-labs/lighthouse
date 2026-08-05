@@ -81,22 +81,7 @@ export function RunView({
   );
 
   if (!(data && run)) {
-    return (
-      <div className="flex h-full flex-col items-start gap-3 p-6">
-        <div className="flex items-center gap-2 text-muted-foreground text-sm">
-          <WarningCircleIcon className="size-4" />
-          This run does not exist.
-        </div>
-        <Button
-          nativeButton={false}
-          render={<Link href={dashboardHref} />}
-          variant="outline"
-        >
-          <ArrowLeftIcon />
-          Back
-        </Button>
-      </div>
-    );
+    return <RunNotFound dashboardHref={dashboardHref} />;
   }
 
   const ticket = data.ticket;
@@ -245,6 +230,23 @@ export function RunView({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+export function RunNotFound({ dashboardHref }: { dashboardHref: string }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+      <WarningCircleIcon className="size-8 text-muted-foreground" />
+      <p className="text-muted-foreground text-sm">This run does not exist.</p>
+      <Button
+        nativeButton={false}
+        render={<Link href={dashboardHref} />}
+        variant="outline"
+      >
+        <ArrowLeftIcon />
+        Back
+      </Button>
     </div>
   );
 }

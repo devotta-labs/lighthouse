@@ -33,11 +33,15 @@ export const get = query({
 });
 
 export const watch = query({
-  args: { runId: v.id("triageRuns") },
+  args: { runId: v.string() },
   handler: async (ctx, args) => {
     await requireAuthenticatedUser(ctx);
 
-    const run = await ctx.db.get(args.runId);
+    const runId = ctx.db.normalizeId("triageRuns", args.runId);
+    if (!runId) {
+      return null;
+    }
+    const run = await ctx.db.get(runId);
     if (!run) {
       return null;
     }

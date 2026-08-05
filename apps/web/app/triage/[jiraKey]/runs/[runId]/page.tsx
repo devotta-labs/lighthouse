@@ -1,17 +1,22 @@
 import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { RunView } from "@/components/run-view";
 import { preloadAuthQuery } from "@/lib/auth-server";
+import { runRouteParamsSchema } from "@/lib/triage/run-route-params";
 
 export default async function TriageRunPage({
   params,
 }: {
   params: Promise<{ jiraKey: string; runId: string }>;
 }) {
-  const { jiraKey, runId } = await params;
+  const parsedParams = runRouteParamsSchema.safeParse(await params);
+  if (!parsedParams.success) {
+    notFound();
+  }
+  const { jiraKey, runId } = parsedParams.data;
   const preloadedRun = await preloadAuthQuery(api.runs.watch, {
-    runId: runId as Id<"triageRuns">,
+    runId,
   });
 
   return (
