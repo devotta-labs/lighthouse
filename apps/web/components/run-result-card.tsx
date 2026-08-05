@@ -75,7 +75,11 @@ function CheckRow({ check }: { check: Check }) {
       {open && (
         <div className="space-y-2 px-4 pb-3 pl-[38px]">
           {check.details.trim().length > 0 && (
-            <Response className="text-muted-foreground text-xs" mode="static">
+            <Response
+              className="text-muted-foreground text-xs"
+              disallowedElements={["img"]}
+              mode="static"
+            >
               {check.details}
             </Response>
           )}
@@ -169,7 +173,11 @@ export function RunResultCard({
           <VerdictDot verdict={result.overallVerdict} />
           {OVERALL_VERDICT_LABELS[result.overallVerdict]}
         </h2>
-        <Response className="mt-1.5 text-muted-foreground" mode="static">
+        <Response
+          className="mt-1.5 text-muted-foreground"
+          disallowedElements={["img"]}
+          mode="static"
+        >
           {result.summary}
         </Response>
       </header>

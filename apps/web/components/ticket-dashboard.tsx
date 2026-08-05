@@ -135,7 +135,11 @@ function ResultBlock({
           <VerdictDot verdict={run.result.overallVerdict} />
           {OVERALL_VERDICT_LABELS[run.result.overallVerdict]}
         </h2>
-        <Response className="mt-2 text-muted-foreground" mode="static">
+        <Response
+          className="mt-2 text-muted-foreground"
+          disallowedElements={["img"]}
+          mode="static"
+        >
           {run.result.summary}
         </Response>
       </div>
@@ -266,7 +270,11 @@ function MatrixRow({
       </button>
       {open && (
         <div className="px-4 pb-3 pl-[38px]">
-          <Response className="text-muted-foreground text-xs" mode="static">
+          <Response
+            className="text-muted-foreground text-xs"
+            disallowedElements={["img"]}
+            mode="static"
+          >
             {check.details}
           </Response>
         </div>
