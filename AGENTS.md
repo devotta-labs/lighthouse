@@ -135,7 +135,7 @@ Most formatting and common issues are automatically fixed by Biome. Run `pnpm dl
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues (`devotta-labs/dhis2-software-factory`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues (`devotta-labs/lighthouse`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

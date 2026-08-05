@@ -1,4 +1,4 @@
-# DHIS2 Software Factory
+# Lighthouse
 
 This is a Next.js monorepo template with shadcn/ui.
 
@@ -70,13 +70,13 @@ Harbor authenticates with a Better Auth API key scoped to `triage:start` and
 Better Auth:
 
 ```bash
-curl -c /tmp/factory-auth-cookies \
+curl -c /tmp/lighthouse-auth-cookies \
   -H 'origin: http://localhost:3000' \
   -H 'content-type: application/json' \
   -d '{"email":"admin@dhis2.org","password":"district"}' \
   http://localhost:3000/api/auth/sign-in/email
 
-curl -b /tmp/factory-auth-cookies \
+curl -b /tmp/lighthouse-auth-cookies \
   -H 'origin: http://localhost:3000' \
   -H 'content-type: application/json' \
   -d '{"configId":"harbor","name":"Local Harbor"}' \

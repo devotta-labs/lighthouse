@@ -10,7 +10,7 @@
     "typescript": "^5",
     "ultracite": "7.9.4"
   },
-  "name": "dhis2-software-factory",
+  "name": "lighthouse",
   "scripts": {
     "build": "turbo build",
     "check": "ultracite check",
