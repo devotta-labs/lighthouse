@@ -16,6 +16,19 @@ import {
 import type { TriageWorkflowInput } from "@/workflows/triage/input";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 
+const RECENT_DIAGNOSTIC_LIMIT = 8;
+const DIAGNOSTIC_MESSAGE_LIMIT = 300;
+
+function zeroOutputError(jiraKey: string, diagnostics: string[]): FatalError {
+  const evidence =
+    diagnostics.length > 0
+      ? `Recent harness diagnostics:\n${diagnostics.join("\n")}`
+      : "The harness emitted no diagnostics.";
+  return new FatalError(
+    `Harness session for ${jiraKey} ended without producing any output. ${evidence}`
+  );
+}
+
 export async function runTriageSlice({
   state,
   input,
@@ -37,6 +50,7 @@ export async function runTriageSlice({
     throw error;
   }
 
+  const recentDiagnostics: string[] = [];
   const runId = triageRunId(input.convexRunId);
   const credentialPool =
     executionHarness.provider === "codex"
@@ -72,10 +86,19 @@ export async function runTriageSlice({
       console.error(
         `[triage ${input.jiraKey}] ${event.level} ${event.subsystem}: ${event.message}`
       );
+      recentDiagnostics.push(
+        `${event.level} ${event.subsystem}: ${event.message}`.slice(
+          0,
+          DIAGNOSTIC_MESSAGE_LIMIT
+        )
+      );
+      if (recentDiagnostics.length > RECENT_DIAGNOSTIC_LIMIT) {
+        recentDiagnostics.shift();
+      }
     },
   });
   try {
-    return await runHarnessTimeSlice({
+    const nextState = await runHarnessTimeSlice({
       agent,
       destroyOnFinish: true,
       onNativeUsage: () => {
@@ -85,6 +108,13 @@ export async function runTriageSlice({
       },
       state,
     });
+    if (
+      nextState.status === "finished" &&
+      nextState.finalResult?.usage?.outputTokens === 0
+    ) {
+      throw zeroOutputError(input.jiraKey, recentDiagnostics);
+    }
+    return nextState;
   } catch (error) {
     if (credential && credentialPool) {
       await credentialPool.release(runId, credential);
