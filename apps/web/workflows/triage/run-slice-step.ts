@@ -110,7 +110,7 @@ export async function runTriageSlice({
     });
     if (
       nextState.status === "finished" &&
-      (nextState.finalResult?.usage?.outputTokens ?? 0) === 0
+      nextState.finalResult?.usage?.outputTokens === 0
     ) {
       throw zeroOutputError(input.jiraKey, recentDiagnostics);
     }
