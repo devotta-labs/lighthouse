@@ -745,7 +745,6 @@ export function RunTranscript({
   startedAt,
   workedForMs,
   onActivity,
-  footer,
 }: {
   workflowRunId: string;
   runStatus: "queued" | "running" | "cancelling" | "succeeded" | "failed";
@@ -753,7 +752,6 @@ export function RunTranscript({
   startedAt?: number;
   workedForMs: number | null;
   onActivity: (at: number) => void;
-  footer?: React.ReactNode;
 }) {
   const [connection] = useState(createRunStreamConnection);
   const [workOpen, setWorkOpen] = useState(false);
@@ -847,16 +845,14 @@ export function RunTranscript({
                 </MarkerContent>
               </Marker>
             )}
-            {runStatus === "succeeded" &&
-              !isStreaming &&
-              (footer ?? (
-                <Marker variant="separator">
-                  <MarkerIcon>
-                    <CheckCircleIcon className="text-emerald-600" />
-                  </MarkerIcon>
-                  <MarkerContent>Run finished</MarkerContent>
-                </Marker>
-              ))}
+            {runStatus === "succeeded" && !isStreaming && (
+              <Marker variant="separator">
+                <MarkerIcon>
+                  <CheckCircleIcon className="text-emerald-600" />
+                </MarkerIcon>
+                <MarkerContent>Run finished</MarkerContent>
+              </Marker>
+            )}
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton />
