@@ -1,10 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, posix, relative, sep } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
 
 import { provisionCodexAuth } from "../harness/codex/auth.ts";
+import { PACKAGE_DIR } from "../package-dir.ts";
 import { provisionAttachments, type TriageAttachment } from "./attachments.ts";
 
 type SandboxSession = Parameters<
@@ -21,24 +22,6 @@ type ProjectStep = SessionStep & { workDir: string };
 const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-5";
 
 const TEMPLATE_DIR_NAME = "dhis2";
-
-function findPackageDir(): string {
-  let dir = process.cwd();
-  for (;;) {
-    if (existsSync(join(dir, "pnpm-workspace.yaml"))) {
-      return join(dir, "packages", "triage-agent");
-    }
-    const parent = dirname(dir);
-    if (parent === dir) {
-      throw new Error(
-        "Could not locate the workspace root (pnpm-workspace.yaml) to resolve triage-agent sandbox assets."
-      );
-    }
-    dir = parent;
-  }
-}
-
-const PACKAGE_DIR = findPackageDir();
 
 const TEMPLATE_SOURCE_DIR = join(PACKAGE_DIR, TEMPLATE_DIR_NAME);
 

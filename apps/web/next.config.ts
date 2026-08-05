@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
       "../../pnpm-workspace.yaml",
       "../../packages/triage-agent/bootstrap/*.sh",
       "../../packages/triage-agent/dhis2/**/*",
+      "../../packages/triage-agent/src/skills/screen-recording/*.mjs",
     ],
   },
   outputFileTracingRoot: resolve(process.cwd(), "../.."),
