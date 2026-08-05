@@ -36,7 +36,6 @@ import {
   CancelRunDialog,
   useCancelTriage,
 } from "@/components/cancel-run-dialog";
-import { RunResultCard } from "@/components/run-result-card";
 import { RunStatusWidget } from "@/components/run-status-widget";
 import { RunTranscript } from "@/components/run-transcript";
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status";
@@ -104,7 +103,7 @@ export function RunView({ runId }: { runId: string }) {
           variant="outline"
         >
           <ArrowLeftIcon />
-          Back to board
+          Back
         </Button>
       </div>
     );
@@ -131,7 +130,7 @@ export function RunView({ runId }: { runId: string }) {
           href={dashboardHref}
         >
           <ArrowLeftIcon className="size-3.5" />
-          Board
+          Back
         </Link>
         <div className="flex min-w-0 items-center gap-2 lg:ml-5">
           <span className="shrink-0 font-mono text-muted-foreground text-xs">
@@ -233,11 +232,6 @@ export function RunView({ runId }: { runId: string }) {
         )}
         {run.workflowRunId ? (
           <RunTranscript
-            footer={
-              run.result ? (
-                <RunResultCard result={run.result} runId={run._id} />
-              ) : undefined
-            }
             key={run.workflowRunId}
             onActivity={onActivity}
             runError={run.error}
