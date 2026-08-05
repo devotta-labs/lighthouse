@@ -11,7 +11,7 @@ export default async function TriageRunPage({
   return (
     <AppShell
       breadcrumbs={[
-        { href: "/triage", label: "Software Factory" },
+        { href: "/triage", label: "Lighthouse" },
         { href: "/triage", label: "Triage" },
         { href: `/triage/${jiraKey}`, label: jiraKey },
         { label: "Run" },

@@ -29,7 +29,7 @@ DHIS2 version, database dump and Postgres version.
 
 ## Setup
 
-Linked to the Vercel project `eirikh/dhis2-software-factory`.
+Linked to the Vercel project `eirikh/lighthouse`.
 
 ```bash
 pnpm install

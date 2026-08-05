@@ -5,7 +5,7 @@ export default function AdminUsersPage() {
   return (
     <AppShell
       breadcrumbs={[
-        { href: "/triage", label: "Software Factory" },
+        { href: "/triage", label: "Lighthouse" },
         { label: "People" },
       ]}
     >
