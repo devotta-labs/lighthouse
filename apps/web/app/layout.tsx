@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import "@workspace/ui/globals.css";
+import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "@workspace/ui/components/sonner";
 import { cn } from "@workspace/ui/lib/utils";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
@@ -53,6 +54,7 @@ export default async function RootLayout({
             {children}
           </ConvexClientProvider>
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );
