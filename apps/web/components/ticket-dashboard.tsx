@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
+import { Response } from "@workspace/ui/components/response";
 import {
   Select,
   SelectContent,
@@ -36,7 +37,6 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
 import type { FunctionReturnType } from "convex/server";
-import Image from "next/image";
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -135,9 +135,13 @@ function ResultBlock({
           <VerdictDot verdict={run.result.overallVerdict} />
           {OVERALL_VERDICT_LABELS[run.result.overallVerdict]}
         </h2>
-        <p className="mt-2 break-words text-muted-foreground text-sm leading-relaxed">
+        <Response
+          className="mt-2 text-muted-foreground"
+          disallowedElements={["img"]}
+          mode="static"
+        >
           {run.result.summary}
-        </p>
+        </Response>
       </div>
     </DashboardCard>
   );
@@ -265,9 +269,15 @@ function MatrixRow({
         </span>
       </button>
       {open && (
-        <p className="whitespace-pre-wrap break-words px-4 pb-3 pl-[38px] text-muted-foreground text-xs leading-relaxed">
-          {check.details}
-        </p>
+        <div className="px-4 pb-3 pl-[38px]">
+          <Response
+            className="text-muted-foreground text-xs"
+            disallowedElements={["img"]}
+            mode="static"
+          >
+            {check.details}
+          </Response>
+        </div>
       )}
     </div>
   );
@@ -323,24 +333,28 @@ function RunsCard({
               href={`/triage/${jiraKey}/runs/${run._id}`}
               key={run._id}
             >
-              <span className="w-7 font-mono text-muted-foreground text-xs tabular-nums">
+              <span className="w-7 font-mono text-muted-foreground text-xs tabular-nums leading-none">
                 #{total - index}
               </span>
-              {run.result ? (
+              {run.result && (
                 <span
                   className={cn(
-                    "flex w-36 items-center gap-1.5 font-medium text-xs",
+                    "flex w-36 items-center gap-1.5 font-medium text-xs leading-none",
                     VERDICT_TEXT_STYLES[run.result.overallVerdict]
                   )}
                 >
                   <VerdictDot verdict={run.result.overallVerdict} />
                   {OVERALL_VERDICT_LABELS[run.result.overallVerdict]}
                 </span>
-              ) : (
-                <RunStatusPill className="w-fit" status={run.status} />
+              )}
+              {!run.result && run.status !== "running" && (
+                <RunStatusPill
+                  className="w-fit leading-none"
+                  status={run.status}
+                />
               )}
               {changed && (
-                <span className="flex items-center gap-1 text-amber-600 text-xs dark:text-amber-500">
+                <span className="flex items-center gap-1 text-amber-600 text-xs leading-none dark:text-amber-500">
                   {run.result?.overallVerdict === "reproduced" ? (
                     <TrendUpIcon className="size-3.5" />
                   ) : (
@@ -350,20 +364,20 @@ function RunsCard({
                 </span>
               )}
               {run.harness && (
-                <span className="ml-auto flex items-center gap-1.5 text-muted-foreground text-xs">
+                <span className="ml-auto flex items-center gap-1.5 text-muted-foreground text-xs leading-none">
                   <HarnessIcon className="size-3.5" provider={run.harness} />
                   {HARNESS_LABELS[run.harness]}
                 </span>
               )}
               <span
                 className={cn(
-                  "text-muted-foreground text-xs tabular-nums",
+                  "text-muted-foreground text-xs tabular-nums leading-none",
                   !run.harness && "ml-auto"
                 )}
               >
                 {runDuration(run, now) ?? "—"}
               </span>
-              <span className="hidden w-28 text-right text-muted-foreground text-xs tabular-nums sm:block">
+              <span className="hidden w-28 text-right text-muted-foreground text-xs tabular-nums leading-none sm:block">
                 {formatDateTime(run.startedAt ?? run._creationTime)}
               </span>
               <CaretRightIcon className="size-3 shrink-0 text-muted-foreground/60" />
@@ -481,7 +495,7 @@ function ActionsCard({
 
   return (
     <DashboardCard title="Actions">
-      <div className="space-y-2 px-4 pb-4">
+      <div className="relative space-y-2 px-4 pb-4">
         {!isLive && (
           <HarnessPicker
             hasRuns={data.runs.length > 0}
@@ -628,40 +642,22 @@ function ArtifactsCard({ run }: { run: DashboardRun | undefined }) {
           if (!artifact.url) {
             return null;
           }
-          if (artifact.fileType.startsWith("image/")) {
-            return (
-              <a
-                className="block"
-                href={artifact.url}
-                key={artifact._id}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                <Image
-                  alt={artifact.displayName}
-                  className="h-28 w-full rounded-md border bg-muted object-cover transition-opacity hover:opacity-90"
-                  height={112}
-                  src={artifact.url}
-                  unoptimized
-                  width={304}
-                />
-                <div className="mt-1 truncate text-muted-foreground text-xs">
-                  {artifact.displayName}
-                </div>
-              </a>
-            );
-          }
           return (
             <a
-              className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-muted/40"
+              className="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-muted/40"
               download={artifact.fileName}
               href={artifact.url}
               key={artifact._id}
               rel="noopener noreferrer"
               target="_blank"
             >
-              <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 truncate">{artifact.displayName}</span>
+              <FileIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0">
+                <span className="block truncate">{artifact.displayName}</span>
+                <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                  {artifact.fileName}
+                </span>
+              </span>
             </a>
           );
         })}

@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as authHelpers from "../authHelpers.js";
+import type * as bootstrapAdmin from "../bootstrapAdmin.js";
 import type * as codexCredentials from "../codexCredentials.js";
 import type * as harbor from "../harbor.js";
 import type * as http from "../http.js";
@@ -31,6 +32,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   authHelpers: typeof authHelpers;
+  bootstrapAdmin: typeof bootstrapAdmin;
   codexCredentials: typeof codexCredentials;
   harbor: typeof harbor;
   http: typeof http;

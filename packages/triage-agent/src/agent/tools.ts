@@ -29,7 +29,7 @@ const checkSchema = z.object({
   details: z
     .string()
     .describe(
-      "Concrete observations only: exact error messages, response codes, observed vs expected values, and the conditions under which they occurred. No speculation about causes."
+      "Markdown with two sections. '### Observed': concrete observations only — exact error messages, response codes, observed vs expected values — plain language first, evidence after; no speculation about causes. '### Environment': two-column markdown table (component, version) with the DHIS2 version and revision, the exact app versions tested, and the Global Shell version."
     ),
 });
 
@@ -42,7 +42,7 @@ export const triageResultSchema = z.object({
   summary: z
     .string()
     .describe(
-      "A short factual summary of what was observed across versions. State facts and observations only; do not infer root causes or guess at explanations."
+      "Markdown: a bold one-line plain-language conclusion, a short factual overview of what was observed across versions, then one '### Steps to reproduce' section with portable steps. State facts and observations only; do not infer root causes or guess at explanations."
     ),
   checks: z
     .array(checkSchema)
@@ -94,9 +94,11 @@ const MIME_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
   json: "application/json",
   log: "text/plain",
+  md: "text/markdown",
   mp4: "video/mp4",
   pdf: "application/pdf",
   png: "image/png",
+  sh: "text/x-shellscript",
   txt: "text/plain",
   webm: "video/webm",
 };
@@ -129,7 +131,7 @@ export function createTriageTools(sink: TriageRunSink) {
     }),
     upload_artifact: tool({
       description:
-        "Upload a file from the sandbox as an artifact of this triage run. Use sparingly: when the bug is reproduced in an app UI, upload exactly one screen recording of the reproduction on the newest version where it reproduces. For API-only bugs a small evidence file (API response, log excerpt) is enough, and zero artifacts is fine when the result details already carry the evidence.",
+        "Upload a file from the sandbox as an artifact of this triage run. Upload one artifact per piece of evidence (request payload, log excerpt, recording), named so the steps to reproduce can reference it directly. Never bundle unrelated evidence into one file, and skip files the report does not refer to.",
       execute: async ({ path, displayName }, { experimental_sandbox }) => {
         if (!experimental_sandbox) {
           return { error: "No sandbox session available." };

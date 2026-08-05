@@ -5,6 +5,7 @@ import { CaretRightIcon, FileIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
 
@@ -74,9 +75,13 @@ function CheckRow({ check }: { check: Check }) {
       {open && (
         <div className="space-y-2 px-4 pb-3 pl-[38px]">
           {check.details.trim().length > 0 && (
-            <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs leading-relaxed">
+            <Response
+              className="text-muted-foreground text-xs"
+              disallowedElements={["img"]}
+              mode="static"
+            >
               {check.details}
-            </p>
+            </Response>
           )}
           {check.apps.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -168,9 +173,13 @@ export function RunResultCard({
           <VerdictDot verdict={result.overallVerdict} />
           {OVERALL_VERDICT_LABELS[result.overallVerdict]}
         </h2>
-        <p className="mt-1.5 break-words text-muted-foreground text-sm leading-relaxed">
+        <Response
+          className="mt-1.5 text-muted-foreground"
+          disallowedElements={["img"]}
+          mode="static"
+        >
           {result.summary}
-        </p>
+        </Response>
       </header>
       {result.checks.map((check) => (
         <CheckRow check={check} key={check.dhis2Version} />

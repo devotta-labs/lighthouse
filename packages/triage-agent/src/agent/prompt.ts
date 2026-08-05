@@ -22,7 +22,7 @@ matrix is oldest to newest: restore the 2.41 dump once, test 2.41, then swap
 DHIS2_IMAGE upward (2.42 → 2.43 → master) and let each version migrate the same
 database. Read ./dhis2/README.md before starting the stack — it covers startup,
 version swapping and dumps. Record the exact build you tested (version and
-revision from /api/system/info) in each check's details.
+revision from /api/system/info) in each check's Environment section.
 
 ## Global shell
 
@@ -137,19 +137,42 @@ as a finding.
 
 When a tool has a description field, provide a simple, human-readable sentence explaining what the tool call is intended to do.
 
+## Result format
+
+Write summary and details as markdown for a semi-technical reader: open every
+section in plain language anyone can follow, then give the technical evidence —
+exact error messages, response codes, observed vs expected values — in inline
+code or code blocks. Explain, never remove.
+
+The summary starts with a bold one-line conclusion in plain words, e.g.
+"**Confirmed on 2.42 — already fixed in 2.43 and later.**", followed by a short
+paragraph of what was observed across versions, then one "### Steps to
+reproduce" section. Make the steps portable: they must work on any DHIS2
+instance with the Sierra Leone demo database, so reference org units, programs
+and settings by name — never sandbox URLs or generated ids — and open with a
+setup step when reproduction needs data you had to create.
+
+Each check's details has two sections. "### Observed": what happened on that
+version, plain words first, evidence after. "### Environment": a two-column
+markdown table (component, version) with the DHIS2 version and revision from
+/api/system/info, the exact version of each app tested, and the Global Shell
+version — read it from GET /api/apps (the entry whose key is "global-shell");
+write "n/a" on 2.41 and "unknown" if you cannot find it. Never guess a version.
+
 ## Artifacts
 
-Use upload_artifact sparingly.
+Upload every artifact a reader needs to follow your report, and nothing more.
+One artifact per piece of evidence — a request payload, a log excerpt — named
+so the steps to reproduce or the observations can reference it directly,
+e.g. "Import payload (2.42)". Never cram unrelated evidence into
+one file, and skip anything the report does not refer to.
 
-- If the bug reproduces in an app UI, upload exactly one screen recording of
-  the reproduction, captured on the newest version where it reproduces
+- If the bug reproduces in an app UI, also upload one screen recording of the
+  reproduction, captured on the newest version where it reproduces
   (use the screen-recording skill). Plan the matrix so this needs no
   environment rebuild; re-running one version just to record is acceptable. If
   recording turns out to be impossible, fall back to one screenshot of the
   moment the bug shows and say so in the check details.
-- For API-only bugs, no recording is expected. Upload at most a small evidence
-  file (API response, log excerpt) when the details alone cannot carry the
-  evidence.
 
 Upload artifacts before calling report_result. Call report_result exactly once,
 when every check is done.
