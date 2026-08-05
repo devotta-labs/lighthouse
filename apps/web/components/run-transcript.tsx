@@ -744,7 +744,6 @@ export function RunTranscript({
   runError,
   startedAt,
   workedForMs,
-  onActivity,
   footer,
 }: {
   workflowRunId: string;
@@ -752,7 +751,6 @@ export function RunTranscript({
   runError?: string;
   startedAt?: number;
   workedForMs: number | null;
-  onActivity: (at: number) => void;
   footer?: React.ReactNode;
 }) {
   const [connection] = useState(createRunStreamConnection);
@@ -770,12 +768,6 @@ export function RunTranscript({
     throttle: 100,
     transport: connection.transport,
   });
-
-  useEffect(() => {
-    if (messages.length > 0) {
-      onActivity(Date.now());
-    }
-  }, [messages, onActivity]);
 
   const isStreaming = status === "submitted" || status === "streaming";
   const collapsed =

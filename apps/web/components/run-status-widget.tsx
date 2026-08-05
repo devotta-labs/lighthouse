@@ -5,7 +5,6 @@ import {
   ClockIcon,
   FileIcon,
   PlayIcon,
-  PulseIcon,
   ToolboxIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
@@ -150,9 +149,6 @@ function TicketSection({ jiraKey }: { jiraKey: string }) {
         </TicketRow>
         <TicketRow label="Issue type">{details?.issueType ?? "—"}</TicketRow>
         <TicketRow label="Jira status">{details?.status ?? "—"}</TicketRow>
-        <TicketRow label="Affected versions">
-          {details?.affectedVersions.join(", ") || "—"}
-        </TicketRow>
       </div>
     </div>
   );
@@ -161,12 +157,10 @@ function TicketSection({ jiraKey }: { jiraKey: string }) {
 export function RunStatusWidget({
   run,
   jiraKey,
-  lastActivityAt,
   className,
 }: {
   run: Doc<"triageRuns">;
   jiraKey: string | null;
-  lastActivityAt: number | null;
   className?: string;
 }) {
   const isLive =
@@ -216,9 +210,6 @@ export function RunStatusWidget({
         </WidgetRow>
         <WidgetRow icon={<PlayIcon />} label="Started at">
           {run.startedAt === undefined ? "—" : formatDateTime(run.startedAt)}
-        </WidgetRow>
-        <WidgetRow icon={<PulseIcon />} label="Last activity at">
-          {lastActivityAt === null ? "—" : formatDateTime(lastActivityAt)}
         </WidgetRow>
       </div>
 

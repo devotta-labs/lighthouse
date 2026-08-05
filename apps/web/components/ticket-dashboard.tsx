@@ -611,19 +611,6 @@ function ContextCard({
             <span className="ml-auto text-right font-medium">{row.value}</span>
           </div>
         ))}
-        {jiraMetadata && jiraMetadata.affectedVersions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-muted-foreground text-xs">Affects</span>
-            {jiraMetadata.affectedVersions.map((version) => (
-              <span
-                className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-muted-foreground text-xs"
-                key={version}
-              >
-                {version}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
     </DashboardCard>
   );

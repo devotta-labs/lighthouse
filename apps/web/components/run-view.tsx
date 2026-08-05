@@ -31,7 +31,7 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import Link from "next/link";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   CancelRunDialog,
   useCancelTriage,
@@ -61,8 +61,6 @@ function useWideRunLayout() {
 }
 
 export function RunView({ runId }: { runId: string }) {
-  const [lastActivityAt, setLastActivityAt] = useState<number | null>(null);
-  const onActivity = useCallback((at: number) => setLastActivityAt(at), []);
   const isWideRunLayout = useWideRunLayout();
   const [isConfirming, setIsConfirming] = useState(false);
 
@@ -169,7 +167,6 @@ export function RunView({ runId }: { runId: string }) {
                 <RunStatusWidget
                   className="w-full border-0 shadow-none"
                   jiraKey={ticket?.jiraKey ?? null}
-                  lastActivityAt={lastActivityAt}
                   run={run}
                 />
               </PopoverContent>
@@ -233,7 +230,6 @@ export function RunView({ runId }: { runId: string }) {
         {run.workflowRunId ? (
           <RunTranscript
             key={run.workflowRunId}
-            onActivity={onActivity}
             runError={run.error}
             runStatus={run.status}
             startedAt={run.startedAt}
@@ -253,11 +249,7 @@ export function RunView({ runId }: { runId: string }) {
         )}
         {isWideRunLayout && (
           <div className="absolute top-4 right-4 z-10">
-            <RunStatusWidget
-              jiraKey={ticket?.jiraKey ?? null}
-              lastActivityAt={lastActivityAt}
-              run={run}
-            />
+            <RunStatusWidget jiraKey={ticket?.jiraKey ?? null} run={run} />
           </div>
         )}
       </div>
