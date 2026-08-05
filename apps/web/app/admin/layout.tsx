@@ -1,3 +1,4 @@
+import { AuthBoundary } from "@/components/auth-boundary";
 import { requireAdminPageAuthentication } from "@/lib/admin/auth";
 
 export default async function AdminLayout({
@@ -6,5 +7,5 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   await requireAdminPageAuthentication();
-  return children;
+  return <AuthBoundary>{children}</AuthBoundary>;
 }

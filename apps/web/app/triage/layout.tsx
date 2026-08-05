@@ -1,3 +1,4 @@
+import { AuthBoundary } from "@/components/auth-boundary";
 import { requireTriagePageAuthentication } from "@/lib/triage/auth";
 
 export default async function TriageLayout({
@@ -6,5 +7,5 @@ export default async function TriageLayout({
   children: React.ReactNode;
 }) {
   await requireTriagePageAuthentication();
-  return children;
+  return <AuthBoundary>{children}</AuthBoundary>;
 }
