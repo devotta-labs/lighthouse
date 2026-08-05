@@ -1,10 +1,7 @@
 "use client";
 
-import {
-  convexAction,
-  convexQuery,
-  useConvexMutation,
-} from "@convex-dev/react-query";
+import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
+import { convexAction, useConvexMutation } from "@convex-dev/react-query";
 import {
   ArrowCounterClockwiseIcon,
   ArrowSquareOutIcon,
@@ -34,8 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import type { Preloaded } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
@@ -611,19 +608,6 @@ function ContextCard({
             <span className="ml-auto text-right font-medium">{row.value}</span>
           </div>
         ))}
-        {jiraMetadata && jiraMetadata.affectedVersions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-muted-foreground text-xs">Affects</span>
-            {jiraMetadata.affectedVersions.map((version) => (
-              <span
-                className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-muted-foreground text-xs"
-                key={version}
-              >
-                {version}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
     </DashboardCard>
   );
@@ -792,39 +776,23 @@ function TicketDashboardContent({
   );
 }
 
-function DashboardLoading() {
-  return (
-    <div className="mx-auto max-w-6xl space-y-4 p-6">
-      <Skeleton className="h-4 w-28" />
-      <Skeleton className="h-7 w-2/3" />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-        <Skeleton className="h-56 rounded-none" />
-        <Skeleton className="h-72 rounded-none" />
-      </div>
-    </div>
-  );
-}
-
 export function TicketDashboard({
   jiraKey,
   isCodexConfigured,
+  preloadedDashboard,
 }: {
   jiraKey: string;
   isCodexConfigured: boolean;
+  preloadedDashboard: Preloaded<typeof api.tickets.dashboard>;
 }) {
-  const { data, isError, isPending } = useQuery(
-    convexQuery(api.tickets.dashboard, { jiraKey })
-  );
+  const data = usePreloadedAuthQuery(preloadedDashboard);
   const { data: jiraMetadata } = useQuery({
     ...convexAction(api.jira.issueMetadata, { jiraKey }),
     enabled: data !== undefined && data !== null,
     staleTime: JIRA_METADATA_STALE_TIME,
   });
 
-  if (isPending) {
-    return <DashboardLoading />;
-  }
-  if (isError || !data) {
+  if (!data) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
         <p className="font-medium text-sm">Ticket not imported</p>

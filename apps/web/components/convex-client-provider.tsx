@@ -15,7 +15,8 @@ import { authClient } from "@/lib/auth-client";
 const convexBetterAuthClient: AuthClient = authClient;
 
 const convex = new ConvexReactClient(
-  process.env.NEXT_PUBLIC_CONVEX_URL ?? "http://127.0.0.1:3210"
+  process.env.NEXT_PUBLIC_CONVEX_URL ?? "http://127.0.0.1:3210",
+  { initialAuthTokenReuse: true }
 );
 const convexQueryClient = new ConvexQueryClient(convex);
 const queryClient = new QueryClient({

@@ -1,6 +1,6 @@
 "use client";
 
-import { convexQuery } from "@convex-dev/react-query";
+import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
@@ -8,9 +8,7 @@ import {
   ListMagnifyingGlassIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import type { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
@@ -24,14 +22,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@workspace/ui/components/popover";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
+import type { Preloaded } from "convex/react";
 import Link from "next/link";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   CancelRunDialog,
   useCancelTriage,
@@ -60,15 +58,17 @@ function useWideRunLayout() {
   );
 }
 
-export function RunView({ runId }: { runId: string }) {
-  const [lastActivityAt, setLastActivityAt] = useState<number | null>(null);
-  const onActivity = useCallback((at: number) => setLastActivityAt(at), []);
+export function RunView({
+  preloadedRun,
+  runId,
+}: {
+  preloadedRun: Preloaded<typeof api.runs.watch>;
+  runId: string;
+}) {
   const isWideRunLayout = useWideRunLayout();
   const [isConfirming, setIsConfirming] = useState(false);
 
-  const { data, isPending, isError } = useQuery(
-    convexQuery(api.runs.watch, { runId: runId as Id<"triageRuns"> })
-  );
+  const data = usePreloadedAuthQuery(preloadedRun);
 
   const run = data?.run;
   const dashboardHref = data?.ticket?.jiraKey
@@ -80,33 +80,8 @@ export function RunView({ runId }: { runId: string }) {
     dashboardHref
   );
 
-  if (isPending) {
-    return (
-      <div className="space-y-4 p-6">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-24" />
-      </div>
-    );
-  }
-
-  if (isError || !data || !run) {
-    return (
-      <div className="flex h-full flex-col items-start gap-3 p-6">
-        <div className="flex items-center gap-2 text-muted-foreground text-sm">
-          <WarningCircleIcon className="size-4" />
-          This run does not exist.
-        </div>
-        <Button
-          nativeButton={false}
-          render={<Link href={dashboardHref} />}
-          variant="outline"
-        >
-          <ArrowLeftIcon />
-          Back
-        </Button>
-      </div>
-    );
+  if (!(data && run)) {
+    return <RunNotFound dashboardHref={dashboardHref} />;
   }
 
   const ticket = data.ticket;
@@ -169,7 +144,6 @@ export function RunView({ runId }: { runId: string }) {
                 <RunStatusWidget
                   className="w-full border-0 shadow-none"
                   jiraKey={ticket?.jiraKey ?? null}
-                  lastActivityAt={lastActivityAt}
                   run={run}
                 />
               </PopoverContent>
@@ -233,7 +207,6 @@ export function RunView({ runId }: { runId: string }) {
         {run.workflowRunId ? (
           <RunTranscript
             key={run.workflowRunId}
-            onActivity={onActivity}
             runError={run.error}
             runStatus={run.status}
             startedAt={run.startedAt}
@@ -253,14 +226,27 @@ export function RunView({ runId }: { runId: string }) {
         )}
         {isWideRunLayout && (
           <div className="absolute top-4 right-4 z-10">
-            <RunStatusWidget
-              jiraKey={ticket?.jiraKey ?? null}
-              lastActivityAt={lastActivityAt}
-              run={run}
-            />
+            <RunStatusWidget jiraKey={ticket?.jiraKey ?? null} run={run} />
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+export function RunNotFound({ dashboardHref }: { dashboardHref: string }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+      <WarningCircleIcon className="size-8 text-muted-foreground" />
+      <p className="text-muted-foreground text-sm">This run does not exist.</p>
+      <Button
+        nativeButton={false}
+        render={<Link href={dashboardHref} />}
+        variant="outline"
+      >
+        <ArrowLeftIcon />
+        Back
+      </Button>
     </div>
   );
 }

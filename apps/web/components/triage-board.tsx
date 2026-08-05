@@ -1,12 +1,12 @@
 "use client";
 
-import { convexQuery } from "@convex-dev/react-query";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
+import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
+import type { api } from "@workspace/backend/convex/_generated/api";
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import type { Preloaded } from "convex/react";
 import Link from "next/link";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
@@ -100,13 +100,17 @@ function BoardColumn({
       <div className="flex items-center gap-2 px-3 py-2.5">
         <span className={cn("size-2 rounded-full", column.dot)} />
         <span className="font-medium text-sm">{column.label}</span>
-        <span className="ml-auto text-muted-foreground text-xs tabular-nums">
-          {tickets.length}
-        </span>
+        {isPending ? (
+          <Skeleton className="ml-auto h-3 w-4 rounded-md" />
+        ) : (
+          <span className="ml-auto text-muted-foreground text-xs tabular-nums">
+            {tickets.length}
+          </span>
+        )}
       </div>
       <div className="scroll-fade-b flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {isPending ? (
-          <Skeleton className="h-16 rounded-md" />
+          <Skeleton className="flex-1 rounded-md" />
         ) : (
           tickets.map((ticket) => (
             <TicketCard key={ticket._id} ticket={ticket} />
@@ -117,10 +121,8 @@ function BoardColumn({
   );
 }
 
-export function TriageBoard() {
-  const { data: tickets, isPending } = useQuery(
-    convexQuery(api.tickets.board, {})
-  );
+function Board({ tickets }: { tickets: BoardTicket[] | null }) {
+  const isPending = tickets === null;
   const byStatus = (status: TicketStatus) =>
     tickets?.filter((ticket) => ticket.status === status) ?? [];
 
@@ -148,4 +150,17 @@ export function TriageBoard() {
       </div>
     </div>
   );
+}
+
+export function TriageBoard({
+  preloadedTickets,
+}: {
+  preloadedTickets: Preloaded<typeof api.tickets.board>;
+}) {
+  const tickets = usePreloadedAuthQuery(preloadedTickets);
+  return <Board tickets={tickets} />;
+}
+
+export function TriageBoardSkeleton() {
+  return <Board tickets={null} />;
 }

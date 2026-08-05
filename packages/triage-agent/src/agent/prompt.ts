@@ -144,6 +144,11 @@ section in plain language anyone can follow, then give the technical evidence �
 exact error messages, response codes, observed vs expected values — in inline
 code or code blocks. Explain, never remove.
 
+Write the prose in ASD-STE100 Simplified Technical English: short sentences,
+one idea per sentence, active voice, and simple common words. Keep the exact
+technical terms — DHIS2 names, API paths, error messages — as they are; the
+rule applies to the words around them.
+
 The summary starts with a bold one-line conclusion in plain words, e.g.
 "**Confirmed on 2.42 — already fixed in 2.43 and later.**", followed by a short
 paragraph of what was observed across versions, then one "### Steps to
