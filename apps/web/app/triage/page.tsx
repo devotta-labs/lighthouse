@@ -2,13 +2,12 @@ import { TrayArrowDownIcon } from "@phosphor-icons/react/dist/ssr";
 import { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell";
-import { TriageBoard } from "@/components/triage-board";
+import { TriageBoard, TriageBoardSkeleton } from "@/components/triage-board";
 import { preloadAuthQuery } from "@/lib/auth-server";
 
-export default async function TriagePage() {
-  const preloadedTickets = await preloadAuthQuery(api.tickets.board, {});
-
+export default function TriagePage() {
   return (
     <AppShell
       breadcrumbs={[
@@ -25,9 +24,16 @@ export default async function TriagePage() {
           </Button>
         </div>
         <div className="min-h-0 flex-1">
-          <TriageBoard preloadedTickets={preloadedTickets} />
+          <Suspense fallback={<TriageBoardSkeleton />}>
+            <TriageBoardLoader />
+          </Suspense>
         </div>
       </div>
     </AppShell>
   );
+}
+
+async function TriageBoardLoader() {
+  const preloadedTickets = await preloadAuthQuery(api.tickets.board, {});
+  return <TriageBoard preloadedTickets={preloadedTickets} />;
 }

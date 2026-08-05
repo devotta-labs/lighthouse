@@ -1,11 +1,13 @@
 import { api } from "@workspace/backend/convex/_generated/api";
+import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell";
-import { PeopleManagement } from "@/components/people-management";
+import {
+  PeopleManagement,
+  PeopleManagementSkeleton,
+} from "@/components/people-management";
 import { preloadAuthQuery } from "@/lib/auth-server";
 
-export default async function AdminUsersPage() {
-  const preloadedPeople = await preloadAuthQuery(api.users.people, {});
-
+export default function AdminUsersPage() {
   return (
     <AppShell
       breadcrumbs={[
@@ -13,7 +15,14 @@ export default async function AdminUsersPage() {
         { label: "People" },
       ]}
     >
-      <PeopleManagement preloadedPeople={preloadedPeople} />
+      <Suspense fallback={<PeopleManagementSkeleton />}>
+        <PeopleManagementLoader />
+      </Suspense>
     </AppShell>
   );
+}
+
+async function PeopleManagementLoader() {
+  const preloadedPeople = await preloadAuthQuery(api.users.people, {});
+  return <PeopleManagement preloadedPeople={preloadedPeople} />;
 }

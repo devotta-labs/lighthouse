@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { Input } from "@workspace/ui/components/input";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -157,6 +158,58 @@ function InviteDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const SKELETON_MEMBER_ROWS = ["first", "second", "third"];
+
+export function PeopleManagementSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-4">
+      <header>
+        <h1 className="font-semibold text-xl">People</h1>
+        <p className="mt-1 text-muted-foreground text-sm">
+          Manage who has access and their roles.
+        </p>
+      </header>
+
+      <section className="border p-4">
+        <h2 className="font-medium text-sm">Invite a teammate</h2>
+        <div className="mt-4 flex items-start gap-2">
+          <Skeleton className="h-9 flex-1" />
+          <Skeleton className="h-9 w-40" />
+        </div>
+        <p className="mt-3 text-muted-foreground text-xs/relaxed">
+          Creates a one-time invite link. The invitee sets their own password.
+          Links expire after 7 days.
+        </p>
+      </section>
+
+      <section className="border">
+        <div className="border-b px-4 py-3">
+          <h2 className="font-medium text-sm">Pending invites</h2>
+        </div>
+        <p className="p-4 text-muted-foreground text-xs">Loading…</p>
+      </section>
+
+      <section className="border">
+        <div className="border-b px-4 py-3">
+          <h2 className="font-medium text-sm">Members</h2>
+        </div>
+        <div className="divide-y">
+          {SKELETON_MEMBER_ROWS.map((row) => (
+            <div className="flex items-center gap-3 px-4 py-3" key={row}>
+              <Skeleton className="size-8 shrink-0 rounded-none" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-56" />
+              </div>
+              <Skeleton className="h-8 w-20" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
