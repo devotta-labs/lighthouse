@@ -1,5 +1,6 @@
 "use client";
 
+import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   CaretDownIcon,
   CopySimpleIcon,
@@ -31,7 +32,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
-import { useMutation, useQuery } from "convex/react";
+import { type Preloaded, useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -159,9 +160,14 @@ function InviteDialog({
   );
 }
 
-export function PeopleManagement() {
-  const members = useQuery(api.users.list);
-  const invites = useQuery(api.invites.list);
+export function PeopleManagement({
+  preloadedPeople,
+}: {
+  preloadedPeople: Preloaded<typeof api.users.people>;
+}) {
+  const people = usePreloadedAuthQuery(preloadedPeople);
+  const members = people?.members;
+  const invites = people?.invites;
   const createInvite = useMutation(api.invites.create);
   const revokeInvite = useMutation(api.invites.revoke);
   const setRole = useMutation(api.users.setRole);

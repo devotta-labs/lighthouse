@@ -1,7 +1,11 @@
+import { api } from "@workspace/backend/convex/_generated/api";
 import { AppShell } from "@/components/app-shell";
 import { PeopleManagement } from "@/components/people-management";
+import { preloadAuthQuery } from "@/lib/auth-server";
 
-export default function AdminUsersPage() {
+export default async function AdminUsersPage() {
+  const preloadedPeople = await preloadAuthQuery(api.users.people, {});
+
   return (
     <AppShell
       breadcrumbs={[
@@ -9,7 +13,7 @@ export default function AdminUsersPage() {
         { label: "People" },
       ]}
     >
-      <PeopleManagement />
+      <PeopleManagement preloadedPeople={preloadedPeople} />
     </AppShell>
   );
 }

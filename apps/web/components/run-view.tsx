@@ -1,6 +1,6 @@
 "use client";
 
-import { convexQuery } from "@convex-dev/react-query";
+import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
@@ -8,9 +8,7 @@ import {
   ListMagnifyingGlassIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import type { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
@@ -24,12 +22,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@workspace/ui/components/popover";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
+import type { Preloaded } from "convex/react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import {
@@ -60,13 +58,17 @@ function useWideRunLayout() {
   );
 }
 
-export function RunView({ runId }: { runId: string }) {
+export function RunView({
+  preloadedRun,
+  runId,
+}: {
+  preloadedRun: Preloaded<typeof api.runs.watch>;
+  runId: string;
+}) {
   const isWideRunLayout = useWideRunLayout();
   const [isConfirming, setIsConfirming] = useState(false);
 
-  const { data, isPending, isError } = useQuery(
-    convexQuery(api.runs.watch, { runId: runId as Id<"triageRuns"> })
-  );
+  const data = usePreloadedAuthQuery(preloadedRun);
 
   const run = data?.run;
   const dashboardHref = data?.ticket?.jiraKey
@@ -78,17 +80,7 @@ export function RunView({ runId }: { runId: string }) {
     dashboardHref
   );
 
-  if (isPending) {
-    return (
-      <div className="space-y-4 p-6">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-24" />
-      </div>
-    );
-  }
-
-  if (isError || !data || !run) {
+  if (!(data && run)) {
     return (
       <div className="flex h-full flex-col items-start gap-3 p-6">
         <div className="flex items-center gap-2 text-muted-foreground text-sm">

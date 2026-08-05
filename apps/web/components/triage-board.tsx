@@ -1,12 +1,12 @@
 "use client";
 
-import { convexQuery } from "@convex-dev/react-query";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
+import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
+import type { api } from "@workspace/backend/convex/_generated/api";
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import type { Preloaded } from "convex/react";
 import Link from "next/link";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
@@ -117,10 +117,13 @@ function BoardColumn({
   );
 }
 
-export function TriageBoard() {
-  const { data: tickets, isPending } = useQuery(
-    convexQuery(api.tickets.board, {})
-  );
+export function TriageBoard({
+  preloadedTickets,
+}: {
+  preloadedTickets: Preloaded<typeof api.tickets.board>;
+}) {
+  const tickets = usePreloadedAuthQuery(preloadedTickets);
+  const isPending = tickets === null;
   const byStatus = (status: TicketStatus) =>
     tickets?.filter((ticket) => ticket.status === status) ?? [];
 

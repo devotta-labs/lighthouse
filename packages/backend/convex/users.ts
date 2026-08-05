@@ -24,6 +24,16 @@ async function listAuthUsers(ctx: Parameters<typeof requireRole>[0]) {
   return result.page as AuthUser[];
 }
 
+function toMember(user: AuthUser) {
+  return {
+    createdAt: user.createdAt,
+    email: user.email,
+    id: user._id,
+    name: user.name,
+    role: user.role === "admin" ? ("admin" as const) : ("user" as const),
+  };
+}
+
 export const myRole = query({
   args: {},
   handler: async (ctx) => {
@@ -41,13 +51,30 @@ export const list = query({
   handler: async (ctx) => {
     await requireRole(ctx, "admin");
     const users = await listAuthUsers(ctx);
-    return users.map((user) => ({
-      createdAt: user.createdAt,
-      email: user.email,
-      id: user._id,
-      name: user.name,
-      role: user.role === "admin" ? ("admin" as const) : ("user" as const),
-    }));
+    return users.map(toMember);
+  },
+});
+
+export const people = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireRole(ctx, "admin");
+    const [users, inviteRows] = await Promise.all([
+      listAuthUsers(ctx),
+      ctx.db.query("invites").collect(),
+    ]);
+
+    return {
+      invites: inviteRows
+        .filter((invite) => invite.consumedAt === undefined)
+        .map((invite) => ({
+          email: invite.email,
+          expiresAt: invite.expiresAt,
+          inviteId: invite._id,
+          token: invite.token,
+        })),
+      members: users.map(toMember),
+    };
   },
 });
 
