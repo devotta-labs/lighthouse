@@ -413,12 +413,12 @@ function HarnessPicker({
             isCodexConfigured ? undefined : unavailableDescriptionId
           }
           aria-label="Start triage with"
-          className="w-full border-transparent bg-primary text-primary-foreground hover:bg-primary/80 [&>svg:last-child]:text-primary-foreground/70"
+          className="w-full"
           disabled={isStarting}
+          variant="primary"
         >
           {hasRuns ? <ArrowCounterClockwiseIcon /> : <PlayIcon />}
           <SelectValue
-            className="data-placeholder:text-primary-foreground!"
             placeholder={
               isStarting
                 ? "Starting…"
