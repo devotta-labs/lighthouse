@@ -15,6 +15,8 @@ const MIN_CHAPTER_SECONDS = 0.3;
 const OUTPUT_FPS = 30;
 const CAPTION_BAR_HEIGHT = 64;
 const CAPTION_FONT_SIZE = 27;
+const EXPECTED_WIDTH = 1512;
+const EXPECTED_HEIGHT = 982;
 
 function usage() {
   console.error(
@@ -269,6 +271,12 @@ async function main() {
   const chapters = JSON.parse(readFileSync(chaptersPath, "utf8"));
 
   const { width, height, fps } = probeVideo(inputPath);
+  if (width !== EXPECTED_WIDTH || height !== EXPECTED_HEIGHT) {
+    throw new Error(
+      `Expected a ${EXPECTED_WIDTH}x${EXPECTED_HEIGHT} recording, got ${width}x${height}. ` +
+        "Set the viewport before record start and do not change it during the take."
+    );
+  }
   const { blinkerPixels, duration, freezes } = await detectFreezes(
     inputPath,
     width,
