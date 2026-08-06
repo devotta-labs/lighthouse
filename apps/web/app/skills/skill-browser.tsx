@@ -176,10 +176,10 @@ function SkillDetail({ skill }: { skill: SkillView }) {
 
   return (
     <div
-      className="flex min-w-0 flex-1 gap-8 overflow-y-auto pb-16 pl-8"
+      className="flex min-w-0 flex-1 items-start gap-8 overflow-y-auto pl-8"
       ref={scrollRef}
     >
-      <div className="min-w-0 max-w-2xl flex-1" ref={contentRef}>
+      <div className="min-w-0 max-w-2xl flex-1 pb-24" ref={contentRef}>
         <div className="space-y-3 pt-4">
           <h1 className="font-semibold text-2xl tracking-tight">
             {humanize(skill.name)}
