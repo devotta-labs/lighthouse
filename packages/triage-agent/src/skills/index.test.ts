@@ -26,6 +26,39 @@ describe("skill registry", () => {
     );
   });
 
+  it("registers every app knowledge skill", () => {
+    assert.deepEqual(
+      APP_SKILLS.map((skill) => skill.name),
+      [
+        "using-the-capture-app",
+        "using-the-app-management-app",
+        "using-the-import-export-app",
+        "using-the-line-listing-app",
+        "using-the-metadata-management-app",
+      ]
+    );
+  });
+
+  it("defines explicit navigation labels", () => {
+    assert.deepEqual(
+      SKILL_REGISTRY.map((entry) => entry.navigationLabel),
+      [
+        "Screen recording",
+        "Capture app",
+        "App Management app",
+        "Import/Export app",
+        "Line Listing app",
+        "Metadata Management app",
+      ]
+    );
+  });
+
+  it("includes explicit loading guidance in every app skill description", () => {
+    for (const skill of APP_SKILLS) {
+      assert.match(skill.description, /(?:^|\. )Load this before /);
+    }
+  });
+
   it("derives triage skills from every registry entry", () => {
     assert.deepEqual(
       TRIAGE_SKILLS,

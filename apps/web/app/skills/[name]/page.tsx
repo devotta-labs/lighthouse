@@ -28,6 +28,7 @@ function toSkillView(entry: (typeof SKILL_REGISTRY)[number]): SkillView {
       };
     }),
     name: entry.skill.name,
+    navigationLabel: entry.navigationLabel,
   };
 }
 

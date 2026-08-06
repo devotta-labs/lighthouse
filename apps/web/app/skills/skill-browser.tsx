@@ -23,6 +23,7 @@ export interface SkillView {
   description: string;
   files: SkillFileView[];
   name: string;
+  navigationLabel: string;
 }
 
 interface Heading {
@@ -114,7 +115,7 @@ function SkillRail({
               href={`/skills/${skill.name}`}
               key={skill.name}
             >
-              {humanize(skill.name)}
+              {skill.navigationLabel}
             </Link>
           );
         })}
