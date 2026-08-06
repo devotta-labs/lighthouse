@@ -1,7 +1,11 @@
 "use client";
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
-import { convexAction, useConvexMutation } from "@convex-dev/react-query";
+import {
+  convexAction,
+  convexQuery,
+  useConvexMutation,
+} from "@convex-dev/react-query";
 import {
   ArrowCounterClockwiseIcon,
   ArrowSquareOutIcon,
@@ -12,6 +16,7 @@ import {
   ListMagnifyingGlassIcon,
   MegaphoneIcon,
   PlayIcon,
+  TrashIcon,
   TrendDownIcon,
   TrendUpIcon,
   XCircleIcon,
@@ -19,6 +24,15 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
@@ -39,6 +53,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import type { Preloaded } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -504,7 +519,11 @@ function ActionsCard({
   const isClosed = data.ticket.status === "closed";
   const hasRuns = data.runs.length > 0;
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isTriageDialogOpen, setIsTriageDialogOpen] = useState(false);
+  const router = useRouter();
+  const { data: myRole } = useQuery(convexQuery(api.users.myRole, {}));
+  const isAdmin = myRole === "admin";
   const cancel = useCancelTriage(
     latest?._id ?? "",
     () => setIsConfirmingCancel(false),
@@ -520,8 +539,20 @@ function ActionsCard({
     onError: (error) => toast.error(error.message),
     onSuccess: () => toast.success("Ticket reopened"),
   });
+  const deleteTicket = useMutation({
+    mutationFn: useConvexMutation(api.tickets.remove),
+    onError: (error) => toast.error(error.message),
+    onSuccess: () => {
+      toast.success("Ticket deleted");
+      setIsConfirmingDelete(false);
+      router.push("/triage");
+    },
+  });
   const isBusy =
-    cancel.isPending || moveToDone.isPending || reopenTicket.isPending;
+    cancel.isPending ||
+    moveToDone.isPending ||
+    reopenTicket.isPending ||
+    deleteTicket.isPending;
   const defaultHarness: ExecutionHarnessProvider =
     latest?.harness === "codex" && isCodexConfigured ? "codex" : "claude-code";
 
@@ -570,6 +601,16 @@ function ActionsCard({
               >
                 <XCircleIcon />
                 Cancel active run
+              </DropdownMenuItem>
+            )}
+            {isAdmin && (
+              <DropdownMenuItem
+                disabled={isLive}
+                onClick={() => setIsConfirmingDelete(true)}
+                variant="destructive"
+              >
+                <TrashIcon />
+                Delete
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -621,6 +662,33 @@ function ActionsCard({
         onOpenChange={setIsTriageDialogOpen}
         open={isTriageDialogOpen}
       />
+      <AlertDialog
+        onOpenChange={setIsConfirmingDelete}
+        open={isConfirmingDelete}
+      >
+        <AlertDialogContent overlayProps={{ forceRender: true }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete ticket?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes the imported ticket along with all of its
+              triage runs and related data. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteTicket.isPending}>
+              Keep ticket
+            </AlertDialogCancel>
+            <Button
+              disabled={deleteTicket.isPending}
+              onClick={() => deleteTicket.mutate({ ticketId: data.ticket._id })}
+              variant="destructive"
+            >
+              <TrashIcon />
+              {deleteTicket.isPending ? "Deleting…" : "Delete ticket"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardCard>
   );
 }
