@@ -754,8 +754,10 @@ function ArtifactRow({
       const link = document.createElement("a");
       link.href = objectUrl;
       link.download = artifact.fileName;
+      document.body.append(link);
       link.click();
-      URL.revokeObjectURL(objectUrl);
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
     } catch {
       toast.error("Could not download artifact");
     } finally {
