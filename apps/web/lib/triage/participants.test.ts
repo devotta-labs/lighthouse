@@ -28,7 +28,7 @@ test("renders unresolved users as unknown", () => {
   });
 });
 
-test("shows at most three avatars and hides the rest", () => {
+test("shows at most two avatars and hides the rest", () => {
   const participants = ["a", "b", "c", "d", "e"].map((userId) => ({
     name: `User ${userId.toUpperCase()}`,
     userId,
@@ -37,10 +37,10 @@ test("shows at most three avatars and hides the rest", () => {
 
   assert.deepEqual(
     visible.map((participant) => participant.userId),
-    ["a", "b", "c"]
+    ["a", "b"]
   );
   assert.deepEqual(
     hidden.map((participant) => participant.name),
-    ["User D", "User E"]
+    ["User C", "User D", "User E"]
   );
 });

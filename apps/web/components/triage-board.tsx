@@ -109,7 +109,7 @@ function StatusBadge({ status }: { status: TicketStatus }) {
   return (
     <span
       className={cn(
-        "mt-2 inline-flex rounded-full px-2 py-0.5 font-medium text-[11px]",
+        "inline-flex rounded-full px-2 py-0.5 font-medium text-[11px]",
         style
       )}
     >
@@ -150,7 +150,7 @@ function ParticipantAvatars({
 
   return (
     <TooltipProvider>
-      <AvatarGroup className="mt-2">
+      <AvatarGroup>
         {visible.map((participant) => (
           <ParticipantAvatar
             key={participant.userId}
@@ -172,6 +172,28 @@ function ParticipantAvatars({
         )}
       </AvatarGroup>
     </TooltipProvider>
+  );
+}
+
+function CardFooter({
+  participants,
+  status,
+}: {
+  participants: BoardParticipant[];
+  status: TicketStatus | null;
+}) {
+  const hasBadge = status !== null && status in STATUS_BADGE_STYLES;
+  const hasParticipants = participants.length > 0;
+  if (!(hasBadge || hasParticipants)) {
+    return null;
+  }
+  return (
+    <div className="mt-2 flex items-center justify-between gap-2">
+      {status && <StatusBadge status={status} />}
+      <div className="ml-auto">
+        <ParticipantAvatars participants={participants} />
+      </div>
+    </div>
   );
 }
 
@@ -212,8 +234,10 @@ function TicketCard({
       <div className="mt-1 line-clamp-3 min-w-0 break-words font-medium text-sm leading-snug">
         {ticket.summary}
       </div>
-      {showStatusBadge && <StatusBadge status={ticket.status} />}
-      <ParticipantAvatars participants={ticket.participants} />
+      <CardFooter
+        participants={ticket.participants}
+        status={showStatusBadge ? ticket.status : null}
+      />
     </Link>
   );
 }

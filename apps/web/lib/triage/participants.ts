@@ -9,7 +9,7 @@ export interface DisplayParticipant {
   userId: string;
 }
 
-export const MAX_VISIBLE_PARTICIPANTS = 3;
+export const MAX_VISIBLE_PARTICIPANTS = 2;
 export const UNKNOWN_PARTICIPANT_NAME = "Unknown user";
 const UNKNOWN_PARTICIPANT_INITIALS = "?";
 
