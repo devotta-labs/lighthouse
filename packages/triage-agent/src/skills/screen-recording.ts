@@ -25,6 +25,11 @@ upload.
 
 ## 1. Record the raw take
 
+Start the take at the app's home page and navigate to the affected screen on
+camera. The navigation is part of the reproduction: a viewer replaying the
+recording needs to see how you found the right metadata and reached that part
+of the app, step by step, from the root.
+
 Record with agent-browser, the same CLI you drive the browser with. Set the
 viewport before starting the take, then do not change it while recording:
 
@@ -50,6 +55,10 @@ Sandbox-specific facts that reference does not cover:
   Pro, with device scale factor left at 1. Do not change the viewport during the
   take: the page may resize while the video canvas stays fixed and becomes
   distorted.
+- Before each click, fill, select, check, or uncheck, highlight the target and
+  wait 500 ms:
+  \`agent-browser batch --bail "highlight @e5" "wait 500" "click @e5"\`.
+
 While recording, keep a timeline file. Log one line right after
 \`record start\`, one after each action a viewer would recognize as a step
 (opening an app, submitting a search, clicking the button that triggers the
