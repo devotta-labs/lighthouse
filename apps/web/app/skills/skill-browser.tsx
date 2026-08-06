@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const HEADING_PATTERN = /^##\s+(.+?)\s*#*\s*$/gm;
+const LEADING_TITLE_PATTERN = /^#\s+.+(?:\r?\n|$)/;
 
 interface SkillFileView {
   excerpt: string;
@@ -39,6 +40,16 @@ function headingsOf(content: string): Heading[] {
     id: `${index}-${match[1] ?? "section"}`,
     label: match[1] ?? "",
   }));
+}
+
+function bodyOf(content: string): string {
+  const leadingTitle = content.match(LEADING_TITLE_PATTERN);
+
+  if (!leadingTitle) {
+    return content;
+  }
+
+  return content.slice(leadingTitle[0].length).trimStart();
 }
 
 function sectionHeadings(content: HTMLElement | null): HTMLHeadingElement[] {
@@ -117,7 +128,8 @@ function SkillDetail({ skill }: { skill: SkillView }) {
   const [activeHeading, setActiveHeading] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const headings = useMemo(() => headingsOf(skill.content), [skill.content]);
+  const body = useMemo(() => bodyOf(skill.content), [skill.content]);
+  const headings = useMemo(() => headingsOf(body), [body]);
 
   function jumpTo(index: number) {
     sectionHeadings(contentRef.current)[index]?.scrollIntoView({
@@ -168,9 +180,6 @@ function SkillDetail({ skill }: { skill: SkillView }) {
     >
       <div className="min-w-0 max-w-2xl flex-1" ref={contentRef}>
         <div className="space-y-3 pt-4">
-          <p className="font-mono text-muted-foreground text-xs">
-            {skill.name}
-          </p>
           <h1 className="font-semibold text-2xl tracking-tight">
             {humanize(skill.name)}
           </h1>
@@ -214,7 +223,7 @@ function SkillDetail({ skill }: { skill: SkillView }) {
           })}
         </div>
         <Separator className="my-6" />
-        <Response lineNumbers>{skill.content}</Response>
+        <Response lineNumbers>{body}</Response>
       </div>
       {headings.length > 0 && (
         <aside className="sticky top-0 hidden w-48 shrink-0 self-start pt-4 xl:block">

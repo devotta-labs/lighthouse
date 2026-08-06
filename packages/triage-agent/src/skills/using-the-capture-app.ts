@@ -1,10 +1,8 @@
 import type { HarnessAgentSkill } from "@ai-sdk/harness/agent";
 
-const CONTENT = `# Using the Capture app
+const CONTENT = `
 
-Facts learned from running this app. Everything here is specific to Capture, not
-general DHIS2 behaviour.
-
+## Good to know
 - Capture caches metadata in IndexedDB. After creating or changing metadata
   (programs, program rules, …), delete the app's IndexedDB databases and reload
   before concluding the change did not take effect.`;
