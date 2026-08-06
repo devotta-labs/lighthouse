@@ -4,7 +4,7 @@ import { toParticipants } from "../src/participants";
 import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
-import { requireAuthenticatedUser } from "./authHelpers";
+import { requireAuthenticatedUser, requireRole } from "./authHelpers";
 import { ticketStatusForVerdict } from "./runs";
 
 const BOARD_LIMIT = 500;
@@ -186,6 +186,64 @@ export const reopen = mutation({
       statusChangedAt: Date.now(),
       statusSource: "agent",
     });
+  },
+});
+
+export const remove = mutation({
+  args: { ticketId: v.id("tickets") },
+  handler: async (ctx, args) => {
+    await requireRole(ctx, "admin");
+
+    const ticket = await ctx.db.get(args.ticketId);
+    if (!ticket) {
+      throw new Error("Ticket not found");
+    }
+
+    const runs = await ctx.db
+      .query("triageRuns")
+      .withIndex("by_ticketId", (q) => q.eq("ticketId", args.ticketId))
+      .collect();
+
+    const hasActiveRun = runs.some(
+      (run) =>
+        run.status === "queued" ||
+        run.status === "running" ||
+        run.status === "cancelling"
+    );
+    if (hasActiveRun) {
+      throw new Error("Cancel the active run before deleting");
+    }
+
+    for (const run of runs) {
+      const artifacts = await ctx.db
+        .query("artifacts")
+        .withIndex("by_runId", (q) => q.eq("runId", run._id))
+        .collect();
+      for (const artifact of artifacts) {
+        await ctx.storage.delete(artifact.storageId);
+        await ctx.db.delete(artifact._id);
+      }
+
+      const feedback = await ctx.db
+        .query("harnessFeedback")
+        .withIndex("by_runId", (q) => q.eq("runId", run._id))
+        .collect();
+      for (const row of feedback) {
+        await ctx.db.delete(row._id);
+      }
+
+      const leases = await ctx.db
+        .query("codexCredentials")
+        .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", run._id))
+        .collect();
+      for (const lease of leases) {
+        await ctx.db.patch(lease._id, { leasedByRunId: undefined });
+      }
+
+      await ctx.db.delete(run._id);
+    }
+
+    await ctx.db.delete(args.ticketId);
   },
 });
 
