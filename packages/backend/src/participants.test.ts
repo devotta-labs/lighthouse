@@ -12,7 +12,7 @@ const run = (
   startedByUserId?: string
 ): AttributableRun => ({ startedByUserId, status });
 
-test("counts only retained runs", () => {
+test("counts participants as soon as their runs are created", () => {
   assert.deepEqual(
     participantUserIdsFromRuns([
       run("queued", "queued-user"),
@@ -21,7 +21,13 @@ test("counts only retained runs", () => {
       run("succeeded", "succeeded-user"),
       run("failed", "failed-user"),
     ]),
-    ["succeeded-user", "failed-user"]
+    [
+      "queued-user",
+      "running-user",
+      "cancelling-user",
+      "succeeded-user",
+      "failed-user",
+    ]
   );
 });
 
