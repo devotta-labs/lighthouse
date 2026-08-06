@@ -1,7 +1,11 @@
 import { v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
-import { requireAuthenticatedUser, requireRunCapability } from "./authHelpers";
+import {
+  currentAuthUserId,
+  requireAuthenticatedUser,
+  requireRunCapability,
+} from "./authHelpers";
 import {
   executionHarnessProvider,
   harnessFeedbackCategory,
@@ -88,9 +92,11 @@ export const start = mutation({
   },
   handler: async (ctx, args) => {
     await requireAuthenticatedUser(ctx);
+    const startedByUserId = await currentAuthUserId(ctx);
 
     const runId = await ctx.db.insert("triageRuns", {
       harness: args.harness,
+      startedByUserId,
       status: "queued",
       ticketId: args.ticketId,
       ticketSnapshot: args.ticketSnapshot,
@@ -99,6 +105,7 @@ export const start = mutation({
     await ctx.db.patch(args.ticketId, {
       latestRunId: runId,
       status: "queued",
+      statusChangedAt: Date.now(),
       statusSource: "agent",
     });
     return runId;
@@ -202,6 +209,7 @@ export const finalizeCancellation = mutation({
       await ctx.db.patch(run.ticketId, {
         latestRunId: undefined,
         status: "open",
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }
@@ -254,6 +262,7 @@ export const claim = mutation({
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: "triaging",
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }
@@ -284,6 +293,7 @@ export const reportResult = mutation({
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: ticketStatusForVerdict[args.result.overallVerdict],
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }
@@ -310,6 +320,7 @@ export const reportFailure = mutation({
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: "failed",
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }

@@ -44,6 +44,7 @@ export const startRunInternal = internalMutation({
       ticketId = await ctx.db.insert("tickets", {
         ...args.ticket,
         status: "open",
+        statusChangedAt: Date.now(),
       });
     }
 
@@ -57,6 +58,7 @@ export const startRunInternal = internalMutation({
     await ctx.db.patch(ticketId, {
       latestRunId: runId,
       status: "queued",
+      statusChangedAt: Date.now(),
       statusSource: "agent",
     });
 

@@ -118,6 +118,7 @@ export default defineSchema({
     jiraUrl: v.string(),
     latestRunId: v.optional(v.id("triageRuns")),
     status: ticketStatus,
+    statusChangedAt: v.optional(v.number()),
     statusSource: v.optional(statusSource),
     summary: v.string(),
   })
@@ -131,6 +132,7 @@ export default defineSchema({
     harness: v.optional(executionHarnessProvider),
     result: v.optional(runResult),
     startedAt: v.optional(v.number()),
+    startedByUserId: v.optional(v.string()),
     status: runStatus,
     ticketId: v.id("tickets"),
     ticketSnapshot,
