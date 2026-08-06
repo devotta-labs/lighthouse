@@ -1,9 +1,6 @@
 import { v } from "convex/values";
 
-import {
-  participantUserIdsFromRuns,
-  toParticipants,
-} from "../src/participants";
+import { toParticipants } from "../src/participants";
 import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
@@ -11,15 +8,36 @@ import { requireAuthenticatedUser } from "./authHelpers";
 import { ticketStatusForVerdict } from "./runs";
 
 const BOARD_LIMIT = 500;
-const TICKET_RUN_HISTORY_LIMIT = 50;
-const USER_PAGE_SIZE = 200;
+const AUTH_USER_LOOKUP_BATCH_SIZE = 100;
 
-async function currentUserNames(ctx: QueryCtx): Promise<Map<string, string>> {
-  const result = await ctx.runQuery(components.betterAuth.adapter.findMany, {
-    model: "user",
-    paginationOpts: { cursor: null, numItems: USER_PAGE_SIZE },
-  });
-  const users = result.page as Array<{ _id: string; name: string }>;
+function batches<T>(values: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    result.push(values.slice(index, index + size));
+  }
+  return result;
+}
+
+async function currentUserNames(
+  ctx: QueryCtx,
+  userIds: string[]
+): Promise<Map<string, string>> {
+  if (userIds.length === 0) {
+    return new Map();
+  }
+  const pages = await Promise.all(
+    batches(userIds, AUTH_USER_LOOKUP_BATCH_SIZE).map(async (batch) =>
+      ctx.runQuery(components.betterAuth.adapter.findMany, {
+        model: "user",
+        paginationOpts: { cursor: null, numItems: batch.length },
+        select: ["_id", "name"],
+        where: [{ field: "_id", operator: "in", value: batch }],
+      })
+    )
+  );
+  const users = pages.flatMap(
+    (page) => page.page as Array<{ _id: string; name: string }>
+  );
   return new Map(users.map((user) => [user._id, user.name]));
 }
 
@@ -28,33 +46,26 @@ export const board = query({
   handler: async (ctx) => {
     await requireAuthenticatedUser(ctx);
 
-    const [tickets, nameByUserId] = await Promise.all([
-      ctx.db.query("tickets").order("desc").take(BOARD_LIMIT),
-      currentUserNames(ctx),
-    ]);
-
-    return await Promise.all(
-      tickets.map(async (ticket) => {
-        const runs = await ctx.db
-          .query("triageRuns")
-          .withIndex("by_ticketId", (q) => q.eq("ticketId", ticket._id))
-          .order("desc")
-          .take(TICKET_RUN_HISTORY_LIMIT);
-        const latestRun =
-          ticket.status === "open" || !ticket.latestRunId
-            ? undefined
-            : runs.find((run) => run._id === ticket.latestRunId);
-
-        return {
-          ...ticket,
-          harness: latestRun?.harness ?? null,
-          participants: toParticipants(
-            participantUserIdsFromRuns(runs),
-            nameByUserId
-          ),
-        };
-      })
+    const tickets = await ctx.db
+      .query("tickets")
+      .order("desc")
+      .take(BOARD_LIMIT);
+    const participantUserIds = Array.from(
+      new Set(tickets.flatMap((ticket) => ticket.participantUserIds ?? []))
     );
+    const nameByUserId = await currentUserNames(ctx, participantUserIds);
+
+    return tickets.map((ticket) => ({
+      ...ticket,
+      harness:
+        ticket.status === "open" || !ticket.latestRunId
+          ? null
+          : (ticket.latestHarness ?? null),
+      participants: toParticipants(
+        ticket.participantUserIds ?? [],
+        nameByUserId
+      ),
+    }));
   },
 });
 
@@ -208,6 +219,7 @@ export const importFromJira = mutation({
     }
     return await ctx.db.insert("tickets", {
       ...ticket,
+      participantUserIds: [],
       status: "open",
       statusChangedAt: Date.now(),
     });

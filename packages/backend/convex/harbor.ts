@@ -33,16 +33,20 @@ export const startRunInternal = internalMutation({
       .unique();
 
     let ticketId: Id<"tickets">;
+    let participantUserIds: string[];
     if (existingTicket) {
       ticketId = existingTicket._id;
+      participantUserIds = existingTicket.participantUserIds ?? [];
       await ctx.db.patch(ticketId, {
         issueType: args.ticket.issueType,
         jiraUrl: args.ticket.jiraUrl,
         summary: args.ticket.summary,
       });
     } else {
+      participantUserIds = [];
       ticketId = await ctx.db.insert("tickets", {
         ...args.ticket,
+        participantUserIds,
         status: "open",
         statusChangedAt: Date.now(),
       });
@@ -56,7 +60,9 @@ export const startRunInternal = internalMutation({
       workflowCapabilityHash: args.workflowCapabilityHash,
     });
     await ctx.db.patch(ticketId, {
+      latestHarness: args.harness,
       latestRunId: runId,
+      participantUserIds,
       status: "queued",
       statusChangedAt: Date.now(),
       statusSource: "agent",

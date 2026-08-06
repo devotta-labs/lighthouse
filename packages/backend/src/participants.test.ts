@@ -2,51 +2,35 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  type AttributableRun,
-  participantUserIdsFromRuns,
+  MAX_PARTICIPANTS_PER_TICKET,
+  recordParticipantUserId,
   toParticipants,
 } from "./participants";
 
-const run = (
-  status: AttributableRun["status"],
-  startedByUserId?: string
-): AttributableRun => ({ startedByUserId, status });
+test("records the newest participant first and keeps the list bounded", () => {
+  const existing = Array.from(
+    { length: MAX_PARTICIPANTS_PER_TICKET },
+    (_, index) => `user-${index}`
+  );
 
-test("counts participants as soon as their runs are created", () => {
-  assert.deepEqual(
-    participantUserIdsFromRuns([
-      run("queued", "queued-user"),
-      run("running", "running-user"),
-      run("cancelling", "cancelling-user"),
-      run("succeeded", "succeeded-user"),
-      run("failed", "failed-user"),
-    ]),
-    [
-      "queued-user",
-      "running-user",
-      "cancelling-user",
-      "succeeded-user",
-      "failed-user",
-    ]
+  assert.deepEqual(recordParticipantUserId(existing, "user-2").slice(0, 3), [
+    "user-2",
+    "user-0",
+    "user-1",
+  ]);
+  assert.deepEqual(recordParticipantUserId(existing, "new-user"), [
+    "new-user",
+    ...existing.slice(0, -1),
+  ]);
+  assert.equal(
+    recordParticipantUserId(existing, "new-user").length,
+    MAX_PARTICIPANTS_PER_TICKET
   );
 });
 
-test("deduplicates a user with several runs, keeping newest activity first", () => {
-  assert.deepEqual(
-    participantUserIdsFromRuns([
-      run("succeeded", "ada"),
-      run("failed", "grace"),
-      run("succeeded", "ada"),
-    ]),
-    ["ada", "grace"]
-  );
-});
-
-test("ignores runs without attribution", () => {
-  assert.deepEqual(
-    participantUserIdsFromRuns([run("succeeded"), run("failed", "ada")]),
-    ["ada"]
-  );
+test("does not add a participant for an unattributed service run", () => {
+  const existing = ["ada", "grace"];
+  assert.equal(recordParticipantUserId(existing, undefined), existing);
 });
 
 test("resolves current names and leaves unknown users unresolved", () => {

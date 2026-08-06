@@ -1,31 +1,22 @@
-export interface AttributableRun {
-  startedByUserId?: string;
-  status: "queued" | "running" | "cancelling" | "succeeded" | "failed";
-}
-
 export interface Participant {
   name: string | null;
   userId: string;
 }
 
-/**
- * Distinct user IDs that started a run for a ticket, ordered by the runs they
- * are given in (newest activity first).
- */
-export function participantUserIdsFromRuns(
-  runsNewestFirst: AttributableRun[]
+export const MAX_PARTICIPANTS_PER_TICKET = 50;
+
+export function recordParticipantUserId(
+  existingUserIds: string[] | undefined,
+  userId: string | undefined
 ): string[] {
-  const userIds: string[] = [];
-  const seen = new Set<string>();
-  for (const run of runsNewestFirst) {
-    const userId = run.startedByUserId;
-    if (!userId || seen.has(userId)) {
-      continue;
-    }
-    seen.add(userId);
-    userIds.push(userId);
+  const userIds = existingUserIds ?? [];
+  if (!userId) {
+    return userIds;
   }
-  return userIds;
+  return [userId, ...userIds.filter((existing) => existing !== userId)].slice(
+    0,
+    MAX_PARTICIPANTS_PER_TICKET
+  );
 }
 
 export function toParticipants(
