@@ -12,6 +12,8 @@ import {
   CaretDownIcon,
   CaretRightIcon,
   CheckIcon,
+  DotsThreeVerticalIcon,
+  DownloadSimpleIcon,
   FileIcon,
   ListMagnifyingGlassIcon,
   MegaphoneIcon,
@@ -727,6 +729,72 @@ function ContextCard({
   );
 }
 
+function ArtifactRow({
+  artifact,
+  url,
+}: {
+  artifact: DashboardRun["artifacts"][number];
+  url: string;
+}) {
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  const viewArtifact = () => {
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const downloadArtifact = async () => {
+    setIsDownloading(true);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Download failed with status ${response.status}`);
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = artifact.fileName;
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      toast.error("Could not download artifact");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  return (
+    <div className="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs">
+      <FileIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{artifact.displayName}</span>
+        <span className="block truncate font-mono text-[11px] text-muted-foreground">
+          {artifact.fileName}
+        </span>
+      </span>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Actions for ${artifact.displayName}`}
+          disabled={isDownloading}
+          render={<Button size="icon-xs" variant="ghost" />}
+        >
+          <DotsThreeVerticalIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={viewArtifact}>
+            <ArrowSquareOutIcon />
+            View
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={downloadArtifact}>
+            <DownloadSimpleIcon />
+            Download
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 function ArtifactsCard({ run }: { run: DashboardRun | undefined }) {
   const artifacts = run?.artifacts ?? [];
   if (artifacts.length === 0) {
@@ -736,29 +804,15 @@ function ArtifactsCard({ run }: { run: DashboardRun | undefined }) {
   return (
     <DashboardCard title="Artifacts">
       <div className="space-y-2 px-4 pb-4">
-        {artifacts.map((artifact) => {
-          if (!artifact.url) {
-            return null;
-          }
-          return (
-            <a
-              className="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-muted/40"
-              download={artifact.fileName}
-              href={artifact.url}
+        {artifacts.map((artifact) =>
+          artifact.url ? (
+            <ArtifactRow
+              artifact={artifact}
               key={artifact._id}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <FileIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0">
-                <span className="block truncate">{artifact.displayName}</span>
-                <span className="block truncate font-mono text-[11px] text-muted-foreground">
-                  {artifact.fileName}
-                </span>
-              </span>
-            </a>
-          );
-        })}
+              url={artifact.url}
+            />
+          ) : null
+        )}
       </div>
     </DashboardCard>
   );
