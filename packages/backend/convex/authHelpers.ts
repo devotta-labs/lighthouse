@@ -14,6 +14,19 @@ export async function requireAuthenticatedUser(ctx: AuthContext) {
   return identity;
 }
 
+/**
+ * Better Auth user ID of the caller, or undefined for service callers such as
+ * Harbor API keys that are not tied to an interactive account.
+ */
+export async function currentAuthUserId(
+  ctx: GenericCtx<DataModel>
+): Promise<string | undefined> {
+  try {
+    const user = await authComponent.getAuthUser(ctx);
+    return user._id;
+  } catch {}
+}
+
 export async function requireRole(ctx: GenericCtx<DataModel>, role: "admin") {
   const user = await authComponent.getAuthUser(ctx);
   if ((user.role ?? "user") !== role) {

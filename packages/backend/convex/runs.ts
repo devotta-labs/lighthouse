@@ -1,7 +1,12 @@
 import { v } from "convex/values";
 
+import { recordParticipantUserId } from "../src/participants";
 import { mutation, query } from "./_generated/server";
-import { requireAuthenticatedUser, requireRunCapability } from "./authHelpers";
+import {
+  currentAuthUserId,
+  requireAuthenticatedUser,
+  requireRunCapability,
+} from "./authHelpers";
 import {
   executionHarnessProvider,
   harnessFeedbackCategory,
@@ -88,17 +93,28 @@ export const start = mutation({
   },
   handler: async (ctx, args) => {
     await requireAuthenticatedUser(ctx);
-
+    const startedByUserId = await currentAuthUserId(ctx);
+    const ticket = await ctx.db.get(args.ticketId);
+    if (!ticket) {
+      throw new Error("Ticket not found");
+    }
     const runId = await ctx.db.insert("triageRuns", {
       harness: args.harness,
+      startedByUserId,
       status: "queued",
       ticketId: args.ticketId,
       ticketSnapshot: args.ticketSnapshot,
       workflowCapabilityHash: args.workflowCapabilityHash,
     });
     await ctx.db.patch(args.ticketId, {
+      latestHarness: args.harness,
       latestRunId: runId,
+      participantUserIds: recordParticipantUserId(
+        ticket.participantUserIds,
+        startedByUserId
+      ),
       status: "queued",
+      statusChangedAt: Date.now(),
       statusSource: "agent",
     });
     return runId;
@@ -200,8 +216,10 @@ export const finalizeCancellation = mutation({
     const ticket = await ctx.db.get(run.ticketId);
     if (ticket?.latestRunId === args.runId) {
       await ctx.db.patch(run.ticketId, {
+        latestHarness: undefined,
         latestRunId: undefined,
         status: "open",
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }
@@ -254,6 +272,7 @@ export const claim = mutation({
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: "triaging",
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }
@@ -284,6 +303,7 @@ export const reportResult = mutation({
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: ticketStatusForVerdict[args.result.overallVerdict],
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }
@@ -310,6 +330,7 @@ export const reportFailure = mutation({
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: "failed",
+        statusChangedAt: Date.now(),
         statusSource: "agent",
       });
     }

@@ -5,13 +5,16 @@ import { convexAction, useConvexMutation } from "@convex-dev/react-query";
 import {
   ArrowCounterClockwiseIcon,
   ArrowSquareOutIcon,
+  CaretDownIcon,
   CaretRightIcon,
+  CheckIcon,
   FileIcon,
   ListMagnifyingGlassIcon,
   MegaphoneIcon,
   PlayIcon,
   TrendDownIcon,
   TrendUpIcon,
+  XCircleIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
@@ -20,22 +23,23 @@ import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
-import { Response } from "@workspace/ui/components/response";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workspace/ui/components/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu";
+import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
 import type { Preloaded } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { startTriage } from "@/app/triage/actions";
@@ -43,7 +47,6 @@ import {
   CancelRunDialog,
   useCancelTriage,
 } from "@/components/cancel-run-dialog";
-import { CloseTicketDialog } from "@/components/close-ticket-dialog";
 import {
   FEEDBACK_CATEGORY_LABELS,
   formatDate,
@@ -386,23 +389,43 @@ function RunsCard({
   );
 }
 
-function HarnessPicker({
+const HARNESS_OPTIONS: ExecutionHarnessProvider[] = ["claude-code", "codex"];
+
+function TriageRunDialog({
+  open,
+  onOpenChange,
   jiraKey,
   isCodexConfigured,
   hasRuns,
+  defaultHarness,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   jiraKey: string;
   isCodexConfigured: boolean;
   hasRuns: boolean;
+  defaultHarness: ExecutionHarnessProvider;
 }) {
+  const [selected, setSelected] = useState<ExecutionHarnessProvider | null>(
+    null
+  );
   const [isStarting, startTransition] = useTransition();
-  const unavailableDescriptionId = useId();
+  const harness = selected ?? defaultHarness;
+  const actionLabel = hasRuns ? "Re-run triage" : "Start triage";
 
-  const start = (harness: ExecutionHarnessProvider) => {
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setSelected(null);
+    }
+    onOpenChange(next);
+  };
+
+  const submit = () => {
     startTransition(async () => {
       const result = await startTriage(jiraKey, harness);
       if (result.ok) {
         toast.success(hasRuns ? "Triage re-run started" : "Triage started");
+        handleOpenChange(false);
       } else {
         toast.error(result.error);
       }
@@ -410,52 +433,62 @@ function HarnessPicker({
   };
 
   return (
-    <>
-      <Select
-        onValueChange={(harness) => {
-          if (harness === "claude-code" || harness === "codex") {
-            start(harness);
-          }
-        }}
-        value={null}
-      >
-        <SelectTrigger
-          aria-describedby={
-            isCodexConfigured ? undefined : unavailableDescriptionId
-          }
-          aria-label="Start triage with"
-          className="w-full border-transparent bg-primary text-primary-foreground hover:bg-primary/80 [&>svg:last-child]:text-primary-foreground/70"
-          disabled={isStarting}
-        >
-          {hasRuns ? <ArrowCounterClockwiseIcon /> : <PlayIcon />}
-          <SelectValue
-            className="data-placeholder:text-primary-foreground!"
-            placeholder={
-              isStarting
-                ? "Starting…"
-                : hasRuns
-                  ? "Re-run triage"
-                  : "Start triage"
-            }
-          />
-        </SelectTrigger>
-        <SelectContent align="start" alignItemWithTrigger={false}>
-          <SelectItem value="claude-code">
-            <HarnessIcon provider="claude-code" />
-            Claude
-          </SelectItem>
-          <SelectItem disabled={!isCodexConfigured} value="codex">
-            <HarnessIcon provider="codex" />
-            Codex
-          </SelectItem>
-        </SelectContent>
-      </Select>
-      {!isCodexConfigured && (
-        <span className="sr-only" id={unavailableDescriptionId}>
-          Codex is unavailable because no credentials are configured.
-        </span>
-      )}
-    </>
+    <Dialog onOpenChange={handleOpenChange} open={open}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{actionLabel}</DialogTitle>
+          <DialogDescription>
+            Choose the harness the agent should use for this run.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          {HARNESS_OPTIONS.map((option) => {
+            const isSelected = harness === option;
+            const isUnavailable = option === "codex" && !isCodexConfigured;
+            return (
+              <button
+                aria-pressed={isSelected}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-none border px-3 py-2.5 text-left text-sm transition-colors",
+                  isSelected
+                    ? "border-primary bg-primary/5"
+                    : "hover:bg-muted/40",
+                  isUnavailable && "opacity-50"
+                )}
+                disabled={isUnavailable || isStarting}
+                key={option}
+                onClick={() => setSelected(option)}
+                type="button"
+              >
+                <HarnessIcon className="size-4 shrink-0" provider={option} />
+                {HARNESS_LABELS[option]}
+                {isUnavailable && (
+                  <span className="ml-auto text-muted-foreground text-xs">
+                    Not configured
+                  </span>
+                )}
+                {isSelected && (
+                  <CheckIcon className="ml-auto size-4 text-primary" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <DialogFooter>
+          <Button
+            disabled={isStarting}
+            onClick={() => handleOpenChange(false)}
+            variant="outline"
+          >
+            Cancel
+          </Button>
+          <Button disabled={isStarting} onClick={submit}>
+            {hasRuns ? <ArrowCounterClockwiseIcon /> : <PlayIcon />}
+            {isStarting ? "Starting…" : actionLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -469,37 +502,78 @@ function ActionsCard({
   const latest = data.runs.at(0);
   const isLive = isRunActive(latest);
   const isClosed = data.ticket.status === "closed";
+  const hasRuns = data.runs.length > 0;
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
-  const [isConfirmingClose, setIsConfirmingClose] = useState(false);
+  const [isTriageDialogOpen, setIsTriageDialogOpen] = useState(false);
   const cancel = useCancelTriage(
     latest?._id ?? "",
     () => setIsConfirmingCancel(false),
     null
   );
-  const closeTicket = useMutation({
+  const moveToDone = useMutation({
     mutationFn: useConvexMutation(api.tickets.close),
     onError: (error) => toast.error(error.message),
-    onSuccess: () => {
-      setIsConfirmingClose(false);
-      toast.success("Ticket closed");
-    },
+    onSuccess: () => toast.success("Moved to done"),
   });
   const reopenTicket = useMutation({
     mutationFn: useConvexMutation(api.tickets.reopen),
     onError: (error) => toast.error(error.message),
     onSuccess: () => toast.success("Ticket reopened"),
   });
+  const isBusy =
+    cancel.isPending || moveToDone.isPending || reopenTicket.isPending;
+  const defaultHarness: ExecutionHarnessProvider =
+    latest?.harness === "codex" && isCodexConfigured ? "codex" : "claude-code";
 
   return (
     <DashboardCard title="Actions">
       <div className="relative space-y-2 px-4 pb-4">
-        {!isLive && (
-          <HarnessPicker
-            hasRuns={data.runs.length > 0}
-            isCodexConfigured={isCodexConfigured}
-            jiraKey={data.ticket.jiraKey}
-          />
-        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={isBusy}
+            render={<Button className="w-full" />}
+          >
+            Actions
+            <CaretDownIcon className="ml-auto text-primary-foreground/70" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {!(isLive || isClosed) && (
+              <>
+                <DropdownMenuItem onClick={() => setIsTriageDialogOpen(true)}>
+                  {hasRuns ? <ArrowCounterClockwiseIcon /> : <PlayIcon />}
+                  {hasRuns ? "Re-run triage" : "Start triage"}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    moveToDone.mutate({ ticketId: data.ticket._id })
+                  }
+                >
+                  <CheckIcon />
+                  Move to done
+                </DropdownMenuItem>
+              </>
+            )}
+            {isClosed && (
+              <DropdownMenuItem
+                onClick={() =>
+                  reopenTicket.mutate({ ticketId: data.ticket._id })
+                }
+              >
+                <ArrowCounterClockwiseIcon />
+                Reopen ticket
+              </DropdownMenuItem>
+            )}
+            {isLive && (
+              <DropdownMenuItem
+                onClick={() => setIsConfirmingCancel(true)}
+                variant="destructive"
+              >
+                <XCircleIcon />
+                Cancel active run
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {latest && (
           <Button
             className="w-full justify-start"
@@ -530,36 +604,6 @@ function ActionsCard({
           <ArrowSquareOutIcon />
           Open in Jira
         </Button>
-        {isClosed ? (
-          <Button
-            className="w-full justify-start"
-            disabled={reopenTicket.isPending}
-            onClick={() => reopenTicket.mutate({ ticketId: data.ticket._id })}
-            variant="outline"
-          >
-            <ArrowCounterClockwiseIcon />
-            {reopenTicket.isPending ? "Reopening…" : "Reopen ticket"}
-          </Button>
-        ) : isLive ? null : (
-          <Button
-            className="w-full justify-start"
-            disabled={closeTicket.isPending}
-            onClick={() => setIsConfirmingClose(true)}
-            variant="destructive"
-          >
-            Close ticket
-          </Button>
-        )}
-        {isLive && (
-          <Button
-            className="w-full justify-start"
-            disabled={cancel.isPending}
-            onClick={() => setIsConfirmingCancel(true)}
-            variant="destructive"
-          >
-            {cancel.isPending ? "Cancelling…" : "Cancel active run"}
-          </Button>
-        )}
       </div>
       {latest && (
         <CancelRunDialog
@@ -569,11 +613,13 @@ function ActionsCard({
           open={isConfirmingCancel}
         />
       )}
-      <CloseTicketDialog
-        isPending={closeTicket.isPending}
-        onConfirm={() => closeTicket.mutate({ ticketId: data.ticket._id })}
-        onOpenChange={setIsConfirmingClose}
-        open={isConfirmingClose}
+      <TriageRunDialog
+        defaultHarness={defaultHarness}
+        hasRuns={hasRuns}
+        isCodexConfigured={isCodexConfigured}
+        jiraKey={data.ticket.jiraKey}
+        onOpenChange={setIsTriageDialogOpen}
+        open={isTriageDialogOpen}
       />
     </DashboardCard>
   );

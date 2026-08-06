@@ -43,6 +43,7 @@ export const failRunsWithoutCapability = internalMutation({
       ) {
         await ctx.db.patch(run.ticketId, {
           status: "failed",
+          statusChangedAt: Date.now(),
           statusSource: "agent",
         });
       }
