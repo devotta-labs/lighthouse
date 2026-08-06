@@ -4,6 +4,7 @@ import {
   CaretUpDownIcon,
   KanbanIcon,
   SignOutIcon,
+  SparkleIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
 import { api } from "@workspace/backend/convex/_generated/api";
@@ -74,6 +75,17 @@ export function AppSidebar() {
                 >
                   <KanbanIcon />
                   <span>Triage</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={
+                    pathname === "/skills" || pathname.startsWith("/skills/")
+                  }
+                  render={<Link href="/skills" />}
+                >
+                  <SparkleIcon />
+                  <span>Skills</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
