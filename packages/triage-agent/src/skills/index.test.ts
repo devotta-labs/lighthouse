@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { TRIAGE_INSTRUCTIONS } from "../agent/prompt.ts";
 import {
-  APP_SKILLS,
+  PLATFORM_SKILLS,
   SKILL_CATEGORIES,
   SKILL_REGISTRY,
   SkillCategory,
@@ -11,25 +12,23 @@ import {
 
 describe("skill registry", () => {
   it("defines the two supported categories", () => {
-    assert.deepEqual(SKILL_CATEGORIES, [
-      SkillCategory.AppKnowledge,
-      SkillCategory.AgentTooling,
-    ]);
+    assert.deepEqual(SKILL_CATEGORIES, ["Platform", "Agent"]);
   });
 
-  it("derives app skills from App knowledge entries", () => {
+  it("derives platform skills from Platform knowledge entries", () => {
     assert.deepEqual(
-      APP_SKILLS,
+      PLATFORM_SKILLS,
       SKILL_REGISTRY.filter(
-        (entry) => entry.category === SkillCategory.AppKnowledge
+        (entry) => entry.category === SkillCategory.PlatformKnowledge
       ).map((entry) => entry.skill)
     );
   });
 
-  it("registers every app knowledge skill", () => {
+  it("registers every platform knowledge skill", () => {
     assert.deepEqual(
-      APP_SKILLS.map((skill) => skill.name),
+      PLATFORM_SKILLS.map((skill) => skill.name),
       [
+        "using-the-dhis2-platform",
         "using-the-capture-app",
         "using-the-app-management-app",
         "using-the-import-export-app",
@@ -44,6 +43,7 @@ describe("skill registry", () => {
       SKILL_REGISTRY.map((entry) => entry.navigationLabel),
       [
         "Screen recording",
+        "DHIS2 platform",
         "Capture app",
         "App Management app",
         "Import/Export app",
@@ -53,10 +53,17 @@ describe("skill registry", () => {
     );
   });
 
-  it("includes explicit loading guidance in every app skill description", () => {
-    for (const skill of APP_SKILLS) {
+  it("includes explicit loading guidance in every platform skill description", () => {
+    for (const skill of PLATFORM_SKILLS) {
       assert.match(skill.description, /(?:^|\. )Load this before /);
     }
+  });
+
+  it("requires the shared platform skill for every triage task", () => {
+    assert.match(
+      TRIAGE_INSTRUCTIONS,
+      /Before you start any ticket, load the using-the-dhis2-platform skill\./
+    );
   });
 
   it("derives triage skills from every registry entry", () => {

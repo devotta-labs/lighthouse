@@ -15,7 +15,7 @@ The single source of truth listing every skill together with its category; all a
 _Avoid_: skill list, skills index
 
 **Category**:
-The only grouping of skills — exactly two: **Agent tooling** and **App knowledge**. App-knowledge skills feed every agent that works with the app; every registered skill feeds the triage agent.
+The only grouping of skills — exactly two: **Agent** and **Platform**. Platform contains one shared DHIS2 platform skill and app-specific skills. The shared platform skill applies to every DHIS2 triage task; every registered skill feeds the triage agent.
 _Avoid_: tag, group, agent membership
 
 **Skills page**:

@@ -97,8 +97,9 @@ and read that one known manifest at
 Hub release nor a bundled copy exists, mark the check skipped. For pure
 API/backend bugs, leave apps empty.
 
-Individual apps have quirks that produce wrong conclusions if you do not know
-them. Before testing an app, load the using-the-<app> skill if one exists.
+Before you start any ticket, load the using-the-dhis2-platform skill. Individual
+apps also have quirks that produce wrong conclusions if you do not know them.
+Before testing an app, load the using-the-<app> skill if one exists.
 
 ## Reporting discipline
 

@@ -6,6 +6,9 @@ const CONTENT = `
 - Capture caches metadata in IndexedDB. After creating or changing metadata
   (programs, program rules, …), delete the app's IndexedDB databases and reload
   before concluding the change did not take effect.
+- Saving a new person can open a "Possible duplicates found" dialog instead of
+  sending \`POST /api/tracker\`. Select "Save as new" before concluding that the
+  save failed.
 - The Capture app replaces the legacy Tracker Capture app, which is no longer
   maintained. For issues reported against Tracker Capture, verify whether the
   same behavior occurs in Capture before concluding that the issue still
