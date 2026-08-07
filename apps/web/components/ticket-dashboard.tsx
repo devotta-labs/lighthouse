@@ -74,6 +74,7 @@ import {
   VerdictDot,
 } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import { RunTimelinePrototype } from "@/components/prototypes/run-timeline-prototype";
 import {
   CHECK_VERDICT_LABELS,
   OVERALL_VERDICT_LABELS,
@@ -88,6 +89,8 @@ type DashboardRun = DashboardData["runs"][number];
 type JiraMetadata = FunctionReturnType<typeof api.jira.issueMetadata>;
 
 const JIRA_METADATA_STALE_TIME = 5 * 60 * 1000;
+
+const SHOW_RUN_TIMELINE_PROTOTYPE = process.env.NODE_ENV !== "production";
 
 const isRunActive = (run: DashboardRun | undefined): boolean =>
   run?.status === "queued" ||
@@ -913,16 +916,26 @@ function TicketDashboardContent({
         </header>
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-4">
-            {!latest && <EmptyBlock />}
-            {isLive && latest && (
-              <LiveBlock jiraKey={data.ticket.jiraKey} run={latest} />
-            )}
-            {isFailed && latest && <FailedBlock run={latest} />}
-            {!(isLive || isFailed) && latestFinished?.result && (
-              <ResultBlock label="Triage result" run={latestFinished} />
-            )}
-            {showPreviousResult && lastGoodResult && (
-              <ResultBlock label="Previous result" muted run={lastGoodResult} />
+            {SHOW_RUN_TIMELINE_PROTOTYPE ? (
+              <RunTimelinePrototype jiraKey={data.ticket.jiraKey} />
+            ) : (
+              <>
+                {!latest && <EmptyBlock />}
+                {isLive && latest && (
+                  <LiveBlock jiraKey={data.ticket.jiraKey} run={latest} />
+                )}
+                {isFailed && latest && <FailedBlock run={latest} />}
+                {!(isLive || isFailed) && latestFinished?.result && (
+                  <ResultBlock label="Triage result" run={latestFinished} />
+                )}
+                {showPreviousResult && lastGoodResult && (
+                  <ResultBlock
+                    label="Previous result"
+                    muted
+                    run={lastGoodResult}
+                  />
+                )}
+              </>
             )}
             {lastGoodResult && (
               <MatrixCard
