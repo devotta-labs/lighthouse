@@ -9,7 +9,6 @@ import { toast } from "sonner";
 
 import { formatDateTime, useTicker } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS } from "@/components/harness-icon";
-import { PrototypeSwitcher } from "@/components/prototypes/prototype-switcher";
 import { formatDuration } from "@/lib/format-duration";
 import {
   OVERALL_VERDICT_LABELS,
@@ -43,9 +42,9 @@ interface MockVerdict {
 }
 
 interface MockRun {
+  createdAt: number;
   finishedAt?: number;
   harness: "claude-code" | "codex";
-  rerunNote?: string;
   result?: { overallVerdict: OverallVerdict; summary: string };
   runNumber: number;
   skipVerifier?: boolean;
@@ -57,6 +56,7 @@ interface MockRun {
 
 const MINUTE = 60_000;
 const SECOND = 1000;
+const QUEUE_DELAY = 6 * SECOND;
 
 const PASSED_VERDICT: MockVerdict = {
   duplicateCandidates: [
@@ -142,6 +142,7 @@ const buildScenario = (key: ScenarioKey, now: number): MockRun => {
   switch (key) {
     case "queued":
       return {
+        createdAt: now - 45 * SECOND,
         harness: "claude-code",
         runNumber: 4,
         stages: {
@@ -152,6 +153,7 @@ const buildScenario = (key: ScenarioKey, now: number): MockRun => {
       };
     case "verifying":
       return {
+        createdAt: now - 83 * SECOND - QUEUE_DELAY,
         harness: "claude-code",
         runNumber: 4,
         stages: {
@@ -163,6 +165,7 @@ const buildScenario = (key: ScenarioKey, now: number): MockRun => {
       };
     case "triaging":
       return {
+        createdAt: now - 6.5 * MINUTE - QUEUE_DELAY,
         harness: "claude-code",
         runNumber: 4,
         stages: {
@@ -179,6 +182,7 @@ const buildScenario = (key: ScenarioKey, now: number): MockRun => {
       };
     case "succeeded":
       return {
+        createdAt: now - 42 * MINUTE - QUEUE_DELAY,
         finishedAt: now - 24 * MINUTE,
         harness: "claude-code",
         result: {
@@ -205,6 +209,7 @@ const buildScenario = (key: ScenarioKey, now: number): MockRun => {
       };
     case "gated":
       return {
+        createdAt: now - 180 * MINUTE - QUEUE_DELAY,
         finishedAt: now - 178 * MINUTE,
         harness: "codex",
         runNumber: 4,
@@ -222,6 +227,7 @@ const buildScenario = (key: ScenarioKey, now: number): MockRun => {
       };
     case "failed":
       return {
+        createdAt: now - 60 * MINUTE - QUEUE_DELAY,
         finishedAt: now - 51 * MINUTE,
         harness: "claude-code",
         runNumber: 4,
@@ -245,10 +251,9 @@ const buildScenario = (key: ScenarioKey, now: number): MockRun => {
       };
     default:
       return {
+        createdAt: now - 26 * MINUTE - QUEUE_DELAY,
         finishedAt: now - 9 * MINUTE,
         harness: "claude-code",
-        rerunNote:
-          "Reporter added versions and steps in the Jira comments — the gap the verifier gated on is closed, go straight to triage.",
         result: {
           overallVerdict: "notReproducible",
           summary:
@@ -306,7 +311,7 @@ const runOutcome = (run: MockRun): Outcome | null => {
         ? run.stages.verifier
         : run.stages.triage;
     return {
-      label: "Run failed",
+      label: "Something went wrong",
       summary:
         failedStage.error ?? "The run failed without reporting an error.",
       tone: "red",
@@ -314,7 +319,7 @@ const runOutcome = (run: MockRun): Outcome | null => {
   }
   if (isGated(run)) {
     return {
-      label: "Gated — needs human",
+      label: "Needs more information",
       summary: run.verifierVerdict?.summary ?? "",
       tone: "amber",
     };
@@ -337,13 +342,13 @@ const runOutcome = (run: MockRun): Outcome | null => {
 };
 
 const STAGE_TITLES: Record<StageKey, string> = {
-  triage: "Triage",
-  verifier: "Verifier",
+  triage: "Reproduction",
+  verifier: "Quality check",
 };
 
 const STAGE_ACTIVITY: Record<StageKey, string> = {
-  triage: "Reproducing the ticket across DHIS2 versions",
-  verifier: "Checking quality, searching Jira, the CoP and the docs",
+  triage: "Trying to reproduce the ticket across DHIS2 versions",
+  verifier: "Reading the ticket, searching for duplicates and context",
 };
 
 const stageDuration = (stage: MockStage, now: number): string | null => {
@@ -355,10 +360,7 @@ const stageDuration = (stage: MockStage, now: number): string | null => {
 
 const stageMeta = (run: MockRun, stage: StageKey, now: number): string => {
   const state = run.stages[stage];
-  if (state.status === "running") {
-    return stageDuration(state, now) ?? "";
-  }
-  if (state.status === "succeeded") {
+  if (state.status === "running" || state.status === "succeeded") {
     return stageDuration(state, now) ?? "";
   }
   if (state.status === "failed") {
@@ -396,23 +398,42 @@ function Card({
   );
 }
 
-function BreathingDot({ className }: { className?: string }) {
+function Spinner({ className }: { className?: string }) {
   return (
-    <motion.span
-      animate={{ opacity: [0.3, 1, 0.3] }}
-      className={cn("size-1.5 rounded-full bg-foreground", className)}
+    <motion.svg
+      animate={{ rotate: 360 }}
+      className={cn("size-2.5 text-muted-foreground", className)}
       transition={{
-        duration: 2.4,
-        ease: "easeInOut",
+        duration: 2,
+        ease: "linear",
         repeat: Number.POSITIVE_INFINITY,
       }}
-    />
+      viewBox="0 0 16 16"
+    >
+      <title>Running</title>
+      <circle
+        cx="8"
+        cy="8"
+        fill="none"
+        r="6.25"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        strokeWidth="2"
+      />
+      <path
+        d="M8 1.75 A 6.25 6.25 0 0 1 14.25 8"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="2"
+      />
+    </motion.svg>
   );
 }
 
 function RailDot({ status }: { status: StageStatus }) {
   if (status === "running") {
-    return <BreathingDot />;
+    return <Spinner />;
   }
   return (
     <span
@@ -527,14 +548,14 @@ function VerifierDetail({ jiraKey, run }: { jiraKey: string; run: MockRun }) {
   if (state.status === "skipped") {
     return (
       <p className="text-muted-foreground text-xs leading-relaxed">
-        Skipped — this rerun went straight to triage.
+        Skipped — this rerun went straight to reproduction.
       </p>
     );
   }
   if (state.status === "pending") {
     return (
       <p className="text-muted-foreground text-xs leading-relaxed">
-        Waiting for a worker.
+        Starts once a worker picks up the run.
       </p>
     );
   }
@@ -589,14 +610,16 @@ function TriageDetail({ jiraKey, run }: { jiraKey: string; run: MockRun }) {
   if (state.status === "pending") {
     return (
       <p className="text-muted-foreground text-xs leading-relaxed">
-        Starts when the verifier passes the gate.
+        Starts once the quality check passes.
       </p>
     );
   }
   if (state.status === "skipped") {
     return (
       <p className="text-muted-foreground text-xs leading-relaxed">
-        {isGated(run) ? "Skipped — the verifier gated this run." : "Skipped."}
+        {isGated(run)
+          ? "Skipped — the ticket needs more information first."
+          : "Skipped."}
       </p>
     );
   }
@@ -641,8 +664,8 @@ const stageOneLiner = (run: MockRun, stage: StageKey): string | null => {
   if (stage === "verifier") {
     if (state.status === "succeeded" && run.verifierVerdict) {
       return run.verifierVerdict.gate === "failed"
-        ? "Gated — needs human"
-        : "Gate passed";
+        ? "Not enough information"
+        : "Passed";
     }
     return null;
   }
@@ -663,12 +686,41 @@ function RailRow({
 }) {
   return (
     <div className="flex gap-3">
-      <div className="flex w-1.5 flex-col items-center">
+      <div className="flex w-2.5 flex-col items-center">
         <div className="flex h-[30px] items-center">{dot}</div>
         {!isLast && <div className="w-px flex-1 bg-border" />}
       </div>
       <div className="min-w-0 flex-1 pb-2">{children}</div>
     </div>
+  );
+}
+
+function QueuedRow({ run, now }: { run: MockRun; now: number }) {
+  const waiting = run.status === "queued";
+  const queuedFor = (run.startedAt ?? now) - run.createdAt;
+
+  return (
+    <RailRow
+      dot={
+        waiting ? (
+          <Spinner />
+        ) : (
+          <span className="size-1.5 rounded-full bg-foreground" />
+        )
+      }
+    >
+      <div className="flex h-[30px] items-center gap-2">
+        <span className="text-foreground text-sm">Queued</span>
+        {waiting && (
+          <span className="text-muted-foreground text-xs">
+            Waiting for a worker to pick this up
+          </span>
+        )}
+        <span className="ml-auto text-muted-foreground/70 text-xs tabular-nums">
+          {formatDuration(queuedFor)}
+        </span>
+      </div>
+    </RailRow>
   );
 }
 
@@ -752,7 +804,7 @@ function OutcomeRow({ jiraKey, run }: { jiraKey: string; run: MockRun }) {
         isLast
       >
         <p className="flex h-[30px] items-center text-muted-foreground/70 text-xs">
-          {run.status === "queued" ? "Waiting for a worker" : "Outcome pending"}
+          Result pending
         </p>
       </RailRow>
     );
@@ -789,402 +841,18 @@ function OutcomeRow({ jiraKey, run }: { jiraKey: string; run: MockRun }) {
   );
 }
 
-function RerunNoteLine({ note }: { note?: string }) {
-  if (!note) {
-    return null;
-  }
-  return (
-    <p className="border-t px-4 py-2.5 text-muted-foreground text-xs leading-relaxed">
-      <span className="text-muted-foreground/70">Rerun note · </span>
-      {note}
-    </p>
-  );
-}
-
-function VariantAccordion({
-  jiraKey,
-  run,
-  now,
-}: {
-  jiraKey: string;
-  run: MockRun;
-  now: number;
-}) {
-  return (
-    <Card>
-      <RunMetaHeader jiraKey={jiraKey} now={now} run={run} />
-      <div className="px-4 pt-2 pb-3">
-        <AccordionStage
-          jiraKey={jiraKey}
-          now={now}
-          run={run}
-          stage="verifier"
-        />
-        <AccordionStage jiraKey={jiraKey} now={now} run={run} stage="triage" />
-        <OutcomeRow jiraKey={jiraKey} run={run} />
-      </div>
-      <RerunNoteLine note={run.rerunNote} />
-    </Card>
-  );
-}
-
-type FocusKey = StageKey | "outcome";
-
-const defaultFocus = (run: MockRun): FocusKey => {
-  if (run.stages.verifier.status === "running") {
-    return "verifier";
-  }
-  if (run.stages.triage.status === "running") {
-    return "triage";
-  }
-  if (run.status === "queued") {
-    return "verifier";
-  }
-  return "outcome";
-};
-
-function FocusStage({
-  jiraKey,
-  run,
-  stage,
-  now,
-  focused,
-  onFocus,
-}: {
-  jiraKey: string;
-  run: MockRun;
-  stage: StageKey;
-  now: number;
-  focused: boolean;
-  onFocus: () => void;
-}) {
-  const state = run.stages[stage];
-  const meta = stageMeta(run, stage, now);
-  const oneLiner = stageOneLiner(run, stage);
-
-  return (
-    <RailRow dot={<RailDot status={state.status} />}>
-      <button
-        className="flex h-[30px] w-full items-center gap-2 text-left"
-        onClick={onFocus}
-        type="button"
-      >
-        <span
-          className={cn(
-            "text-sm transition-colors duration-200",
-            focused ? "text-foreground" : "text-muted-foreground"
-          )}
-        >
-          {STAGE_TITLES[stage]}
-        </span>
-        {!focused && oneLiner && (
-          <span className="text-muted-foreground/70 text-xs">{oneLiner}</span>
-        )}
-        <span className="ml-auto text-muted-foreground/70 text-xs tabular-nums">
-          {meta}
-        </span>
-      </button>
-      <Reveal open={focused}>
-        <div className="pt-1 pb-2">
-          <StageDetail jiraKey={jiraKey} run={run} stage={stage} />
-        </div>
-      </Reveal>
-    </RailRow>
-  );
-}
-
-function FocusOutcome({
-  jiraKey,
-  run,
-  focused,
-  onFocus,
-}: {
-  jiraKey: string;
-  run: MockRun;
-  focused: boolean;
-  onFocus: () => void;
-}) {
-  const outcome = runOutcome(run);
-
-  if (!outcome) {
-    return (
-      <RailRow
-        dot={
-          <span className="size-1.5 rounded-full bg-transparent ring-1 ring-border" />
-        }
-        isLast
-      >
-        <p className="flex h-[30px] items-center text-muted-foreground/70 text-xs">
-          Outcome
-        </p>
-      </RailRow>
-    );
-  }
-
-  return (
-    <RailRow
-      dot={
-        <span className={cn("size-1.5 rounded-full", TONE_DOT[outcome.tone])} />
-      }
-      isLast
-    >
-      <button
-        className="flex h-[30px] w-full items-center gap-2 text-left"
-        onClick={onFocus}
-        type="button"
-      >
-        <span
-          className={cn(
-            "text-sm transition-colors duration-200",
-            focused
-              ? cn("font-medium", TONE_TEXT[outcome.tone])
-              : "text-muted-foreground"
-          )}
-        >
-          {outcome.label}
-        </span>
-      </button>
-      <Reveal open={focused}>
-        <div className="space-y-2 pt-1 pb-1">
-          <p
-            className={cn(
-              "max-w-xl text-muted-foreground text-xs leading-relaxed",
-              outcome.tone === "red" && "break-words font-mono"
-            )}
-          >
-            {outcome.summary}
-          </p>
-          <p className="text-muted-foreground/70 text-xs">
-            <QuietLink href={runHref(jiraKey)}>Open run dashboard</QuietLink>
-          </p>
-        </div>
-      </Reveal>
-    </RailRow>
-  );
-}
-
-function VariantFocus({
-  jiraKey,
-  run,
-  now,
-}: {
-  jiraKey: string;
-  run: MockRun;
-  now: number;
-}) {
-  const [focus, setFocus] = useState<FocusKey>(() => defaultFocus(run));
-
-  return (
-    <Card>
-      <RunMetaHeader jiraKey={jiraKey} now={now} run={run} />
-      <div className="px-4 pt-2 pb-3">
-        <FocusStage
-          focused={focus === "verifier"}
-          jiraKey={jiraKey}
-          now={now}
-          onFocus={() => setFocus("verifier")}
-          run={run}
-          stage="verifier"
-        />
-        <FocusStage
-          focused={focus === "triage"}
-          jiraKey={jiraKey}
-          now={now}
-          onFocus={() => setFocus("triage")}
-          run={run}
-          stage="triage"
-        />
-        <FocusOutcome
-          focused={focus === "outcome"}
-          jiraKey={jiraKey}
-          onFocus={() => setFocus("outcome")}
-          run={run}
-        />
-      </div>
-      <RerunNoteLine note={run.rerunNote} />
-    </Card>
-  );
-}
-
-function GlanceStageLine({
-  jiraKey,
-  run,
-  stage,
-  now,
-}: {
-  jiraKey: string;
-  run: MockRun;
-  stage: StageKey;
-  now: number;
-}) {
-  const state = run.stages[stage];
-  const meta = stageMeta(run, stage, now);
-  const oneLiner = stageOneLiner(run, stage);
-  const clickable = state.status !== "pending" && state.status !== "skipped";
-  const href = stageHref(jiraKey, stage);
-
-  const line = (
-    <>
-      <span
-        className={cn(
-          "text-sm",
-          state.status === "pending" || state.status === "skipped"
-            ? "text-muted-foreground"
-            : "text-foreground"
-        )}
-      >
-        {STAGE_TITLES[stage]}
-      </span>
-      <span className="text-muted-foreground text-xs">
-        {run.stages[stage].status === "running"
-          ? `${STAGE_ACTIVITY[stage]}…`
-          : oneLiner}
-      </span>
-      <span className="ml-auto text-muted-foreground/70 text-xs tabular-nums">
-        {meta}
-      </span>
-    </>
-  );
-
-  return (
-    <RailRow
-      dot={<RailDot status={state.status} />}
-      isLast={stage === "triage"}
-    >
-      {clickable ? (
-        <a
-          className="flex h-[30px] items-center gap-2 transition-opacity hover:opacity-70"
-          href={href}
-          onClick={fakeNav(href)}
-        >
-          {line}
-        </a>
-      ) : (
-        <span className="flex h-[30px] items-center gap-2">{line}</span>
-      )}
-    </RailRow>
-  );
-}
-
-function VariantGlance({
-  jiraKey,
-  run,
-  now,
-}: {
-  jiraKey: string;
-  run: MockRun;
-  now: number;
-}) {
-  const outcome = runOutcome(run);
-  const [open, setOpen] = useState(outcome === null);
-  const isLive = run.status === "running" || run.status === "queued";
-  const duration =
-    run.startedAt === undefined
-      ? null
-      : formatDuration((run.finishedAt ?? now) - run.startedAt);
-
-  return (
-    <Card>
-      <button
-        className="group flex w-full items-center gap-2.5 px-4 py-3 text-left"
-        onClick={() => setOpen((value) => !value)}
-        type="button"
-      >
-        {isLive ? (
-          <BreathingDot className="shrink-0" />
-        ) : (
-          <span
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              outcome ? TONE_DOT[outcome.tone] : "bg-border"
-            )}
-          />
-        )}
-        {outcome ? (
-          <>
-            <span
-              className={cn(
-                "shrink-0 font-medium text-sm",
-                TONE_TEXT[outcome.tone]
-              )}
-            >
-              {outcome.label}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
-              {outcome.summary}
-            </span>
-          </>
-        ) : (
-          <span className="min-w-0 flex-1 text-sm">
-            {run.status === "queued" ? "Queued" : "Triage in progress"}
-            <span className="ml-2 text-muted-foreground text-xs">
-              {run.status === "running" &&
-                `${STAGE_ACTIVITY[run.stages.verifier.status === "running" ? "verifier" : "triage"]}…`}
-            </span>
-          </span>
-        )}
-        <span className="ml-auto shrink-0 text-muted-foreground/70 text-xs tabular-nums">
-          {duration}
-        </span>
-        <CaretDownIcon
-          className={cn(
-            "size-3 shrink-0 text-muted-foreground/40 transition-transform duration-200 group-hover:text-muted-foreground",
-            open && "rotate-180"
-          )}
-        />
-      </button>
-      <Reveal open={open}>
-        <div className="px-4 pb-3">
-          <div className="flex items-baseline gap-2 pb-2 text-muted-foreground/70 text-xs">
-            <span className="font-mono">Run #{run.runNumber}</span>
-            <span>·</span>
-            <span>{HARNESS_LABELS[run.harness]}</span>
-            {run.finishedAt && (
-              <>
-                <span>·</span>
-                <span className="tabular-nums">
-                  {formatDateTime(run.finishedAt)}
-                </span>
-              </>
-            )}
-            <span className="ml-auto">
-              <QuietLink href={runHref(jiraKey)}>Run dashboard</QuietLink>
-            </span>
-          </div>
-          <GlanceStageLine
-            jiraKey={jiraKey}
-            now={now}
-            run={run}
-            stage="verifier"
-          />
-          <GlanceStageLine
-            jiraKey={jiraKey}
-            now={now}
-            run={run}
-            stage="triage"
-          />
-        </div>
-      </Reveal>
-      <RerunNoteLine note={run.rerunNote} />
-    </Card>
-  );
-}
-
-const VARIANTS = [
-  { key: "a", name: "Quiet accordion" },
-  { key: "b", name: "Focus rail" },
-  { key: "c", name: "Single line" },
-];
-
-function ScenarioPicker({
+function ScenarioDock({
   current,
   onSelect,
 }: {
   current: ScenarioKey;
   onSelect: (scenario: ScenarioKey) => void;
 }) {
+  if (process.env.NODE_ENV === "production") {
+    return null;
+  }
   return (
-    <div className="flex items-center gap-1 rounded-full bg-foreground/90 px-2 py-1 text-background shadow-lg">
+    <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full bg-foreground/90 px-2 py-1 text-background shadow-lg">
       {SCENARIO_KEYS.map((key) => (
         <button
           className={cn(
@@ -1213,10 +881,6 @@ export function RunTimelinePrototype({ jiraKey }: { jiraKey: string }) {
     setAnchor(Date.now());
   }, []);
 
-  const variantParam = searchParams.get("variant") ?? "a";
-  const variant = VARIANTS.some((entry) => entry.key === variantParam)
-    ? variantParam
-    : "a";
   const scenarioParam = searchParams.get("scenario");
   const scenario: ScenarioKey = SCENARIO_KEYS.includes(
     scenarioParam as ScenarioKey
@@ -1230,46 +894,42 @@ export function RunTimelinePrototype({ jiraKey }: { jiraKey: string }) {
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
-  const isRunning =
-    anchor !== null && buildScenario(scenario, anchor).status === "running";
-  const now = useTicker(isRunning);
+  const isLive =
+    anchor !== null &&
+    buildScenario(scenario, anchor).status !== "succeeded" &&
+    buildScenario(scenario, anchor).status !== "failed";
+  const now = useTicker(isLive);
 
   if (anchor === null) {
     return <Card className="h-32" />;
   }
 
   const run = buildScenario(scenario, anchor);
-  const tick = run.status === "running" ? now : anchor;
+  const tick =
+    run.status === "running" || run.status === "queued" ? now : anchor;
 
   return (
     <>
-      {variant === "a" && (
-        <VariantAccordion
-          jiraKey={jiraKey}
-          key={`a-${scenario}`}
-          now={tick}
-          run={run}
-        />
-      )}
-      {variant === "b" && (
-        <VariantFocus
-          jiraKey={jiraKey}
-          key={`b-${scenario}`}
-          now={tick}
-          run={run}
-        />
-      )}
-      {variant === "c" && (
-        <VariantGlance
-          jiraKey={jiraKey}
-          key={`c-${scenario}`}
-          now={tick}
-          run={run}
-        />
-      )}
-      <PrototypeSwitcher current={variant} variants={VARIANTS}>
-        <ScenarioPicker current={scenario} onSelect={selectScenario} />
-      </PrototypeSwitcher>
+      <Card key={scenario}>
+        <RunMetaHeader jiraKey={jiraKey} now={tick} run={run} />
+        <div className="px-4 pt-2 pb-3">
+          <QueuedRow now={tick} run={run} />
+          <AccordionStage
+            jiraKey={jiraKey}
+            now={tick}
+            run={run}
+            stage="verifier"
+          />
+          <AccordionStage
+            jiraKey={jiraKey}
+            now={tick}
+            run={run}
+            stage="triage"
+          />
+          <OutcomeRow jiraKey={jiraKey} run={run} />
+        </div>
+      </Card>
+      <ScenarioDock current={scenario} onSelect={selectScenario} />
     </>
   );
 }
