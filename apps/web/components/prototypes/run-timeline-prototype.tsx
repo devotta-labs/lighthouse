@@ -342,8 +342,8 @@ const runOutcome = (run: MockRun): Outcome | null => {
 };
 
 const STAGE_TITLES: Record<StageKey, string> = {
-  triage: "Reproduction",
-  verifier: "Quality check",
+  triage: "Reproducing ticket",
+  verifier: "Checking ticket quality",
 };
 
 const STAGE_ACTIVITY: Record<StageKey, string> = {
@@ -710,12 +710,7 @@ function QueuedRow({ run, now }: { run: MockRun; now: number }) {
       }
     >
       <div className="flex h-[30px] items-center gap-2">
-        <span className="text-foreground text-sm">Queued</span>
-        {waiting && (
-          <span className="text-muted-foreground text-xs">
-            Waiting for a worker to pick this up
-          </span>
-        )}
+        <span className="font-medium text-foreground text-xs">In queue</span>
         <span className="ml-auto text-muted-foreground/70 text-xs tabular-nums">
           {formatDuration(queuedFor)}
         </span>
@@ -753,7 +748,7 @@ function AccordionStage({
       >
         <span
           className={cn(
-            "text-sm",
+            "font-medium text-xs",
             state.status === "pending" || state.status === "skipped"
               ? "text-muted-foreground"
               : "text-foreground"
@@ -761,18 +756,6 @@ function AccordionStage({
         >
           {STAGE_TITLES[stage]}
         </span>
-        {oneLiner && (
-          <span
-            className={cn(
-              "text-xs",
-              gatedTone
-                ? "text-amber-700 dark:text-amber-500"
-                : "text-muted-foreground"
-            )}
-          >
-            {oneLiner}
-          </span>
-        )}
         <span className="ml-auto flex items-center gap-1.5 text-muted-foreground/70 text-xs tabular-nums">
           {meta}
           <CaretDownIcon
@@ -784,7 +767,19 @@ function AccordionStage({
         </span>
       </button>
       <Reveal open={open}>
-        <div className="pt-1 pb-2">
+        <div className="space-y-1.5 pt-1 pb-2">
+          {oneLiner && (
+            <p
+              className={cn(
+                "font-medium text-xs",
+                gatedTone
+                  ? "text-amber-700 dark:text-amber-500"
+                  : "text-foreground"
+              )}
+            >
+              {oneLiner}
+            </p>
+          )}
           <StageDetail jiraKey={jiraKey} run={run} stage={stage} />
         </div>
       </Reveal>
@@ -823,7 +818,7 @@ function OutcomeRow({ jiraKey, run }: { jiraKey: string; run: MockRun }) {
         onClick={fakeNav(runHref(jiraKey))}
       >
         <span className="flex h-[30px] items-center gap-2">
-          <span className={cn("font-medium text-sm", TONE_TEXT[outcome.tone])}>
+          <span className={cn("font-medium text-xs", TONE_TEXT[outcome.tone])}>
             {outcome.label}
           </span>
           <CaretRightIcon className="size-3 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground" />
