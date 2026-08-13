@@ -1,9 +1,8 @@
 "use client";
 
-import { convexAction, convexQuery } from "@convex-dev/react-query";
+import { convexAction } from "@convex-dev/react-query";
 import {
   ClockIcon,
-  FileIcon,
   PlayIcon,
   ToolboxIcon,
   WarningCircleIcon,
@@ -59,61 +58,6 @@ function WidgetRow({
       <span className="text-muted-foreground [&_svg]:size-3.5">{icon}</span>
       <span className="text-muted-foreground">{label}</span>
       <span className="ml-auto font-medium tabular-nums">{children}</span>
-    </div>
-  );
-}
-
-function ArtifactSection({ run }: { run: Doc<"triageRuns"> }) {
-  const { data: artifacts } = useQuery(
-    convexQuery(api.runs.artifactsForRun, { runId: run._id })
-  );
-
-  if (!artifacts || artifacts.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="space-y-2 border-t px-3 py-2.5">
-      <div className="flex items-center text-muted-foreground text-xs">
-        Artifacts
-        <span className="ml-auto tabular-nums">{artifacts.length}</span>
-      </div>
-      <div className="max-h-56 space-y-2 overflow-y-auto">
-        {artifacts.map((artifact) =>
-          artifact.url === null ? null : artifact.fileType.startsWith(
-              "image/"
-            ) ? (
-            <a
-              className="block"
-              href={artifact.url}
-              key={artifact._id}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <img
-                alt={artifact.displayName}
-                className="h-24 w-full rounded-md border bg-card object-cover"
-                src={artifact.url}
-              />
-              <div className="mt-1 truncate text-muted-foreground text-xs">
-                {artifact.displayName}
-              </div>
-            </a>
-          ) : (
-            <a
-              className="flex items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-xs hover:border-muted-foreground/30"
-              download={artifact.fileName}
-              href={artifact.url}
-              key={artifact._id}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 truncate">{artifact.displayName}</span>
-            </a>
-          )
-        )}
-      </div>
     </div>
   );
 }
@@ -221,8 +165,6 @@ export function RunStatusWidget({
           <span className="min-w-0 break-words">{run.error}</span>
         </div>
       )}
-
-      {run.result === undefined && <ArtifactSection run={run} />}
     </div>
   );
 }

@@ -13,7 +13,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     jiraKey?: unknown;
     harness?: unknown;
+    rerunNote?: unknown;
     sandboxName?: unknown;
+    skipVerifier?: unknown;
   } | null;
 
   if (
@@ -25,6 +27,22 @@ export async function POST(request: Request) {
         error:
           "Request body must include a jiraKey and a claude-code or codex harness.",
       },
+      { status: 400 }
+    );
+  }
+
+  if (
+    body.rerunNote !== undefined &&
+    (typeof body.rerunNote !== "string" || body.rerunNote.trim().length === 0)
+  ) {
+    return Response.json({ error: "Invalid rerun note." }, { status: 400 });
+  }
+  if (
+    body.skipVerifier !== undefined &&
+    typeof body.skipVerifier !== "boolean"
+  ) {
+    return Response.json(
+      { error: "skipVerifier must be a boolean." },
       { status: 400 }
     );
   }
@@ -53,7 +71,9 @@ export async function POST(request: Request) {
 
   const started = await startTriageRun(body.jiraKey, body.harness, {
     harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
+    rerunNote: body.rerunNote as string | undefined,
     sandboxName: body.sandboxName,
+    skipVerifier: body.skipVerifier as boolean | undefined,
   });
   if (!started.ok) {
     return Response.json({ error: started.error }, { status: 400 });

@@ -6,7 +6,7 @@ import type {
   HarnessV1SandboxProvider,
 } from "@ai-sdk/harness";
 
-import { provisionCodexAuth, withCodexAuthCheckpoint } from "../auth.ts";
+import { provisionCodexAuth, withCodexAuthCheckpoint } from "./auth.ts";
 
 function createSandbox(initialAuth?: string) {
   const files = new Map<string, string>();

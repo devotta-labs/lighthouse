@@ -54,6 +54,11 @@ export const startRunInternal = internalMutation({
 
     const runId = await ctx.db.insert("triageRuns", {
       harness: args.harness,
+      skipVerifier: true,
+      stages: {
+        triage: { status: "pending" },
+        verifier: { status: "skipped" },
+      },
       status: "queued",
       ticketId,
       ticketSnapshot: args.ticketSnapshot,

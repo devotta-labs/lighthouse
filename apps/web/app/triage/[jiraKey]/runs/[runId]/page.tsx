@@ -1,7 +1,7 @@
 import { api } from "@workspace/backend/convex/_generated/api";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
-import { RunView } from "@/components/run-view";
+import { RunDashboard } from "@/components/run-dashboard";
 import { preloadAuthQuery } from "@/lib/auth-server";
 import { runRouteParamsSchema } from "@/lib/triage/run-route-params";
 
@@ -29,7 +29,11 @@ export default async function TriageRunPage({
       ]}
       flush
     >
-      <RunView preloadedRun={preloadedRun} runId={runId} />
+      <RunDashboard
+        jiraKey={jiraKey}
+        preloadedRun={preloadedRun}
+        runId={runId}
+      />
     </AppShell>
   );
 }

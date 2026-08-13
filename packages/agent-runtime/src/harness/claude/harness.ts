@@ -14,6 +14,7 @@ import type {
   ExecutionHarnessAdapter,
   ExecutionHarnessDefinition,
   ExecutionHarnessReasoningEffort,
+  HarnessEnvironmentVariables,
 } from "../types.ts";
 
 export const DEFAULT_CLAUDE_CODE_MODEL = "claude-opus-5";
@@ -27,27 +28,31 @@ export interface ClaudeCodeExecutionHarnessConfig {
   readonly reasoningEffort: ExecutionHarnessReasoningEffort;
 }
 
-const claudeCodeEnvironment = z.object({
-  CLAUDE_CODE_OAUTH_TOKEN: environmentSetting.pipe(
-    z.string({
-      error: "CLAUDE_CODE_OAUTH_TOKEN is not configured on the server.",
-    })
-  ),
-  TRIAGE_HARNESS_MODEL: environmentSetting,
-  TRIAGE_HARNESS_REASONING_EFFORT: reasoningEffortSetting,
-});
-
 export function resolveClaudeCodeHarnessConfig(
-  environment: Environment
+  environment: Environment,
+  variables: HarnessEnvironmentVariables
 ): ClaudeCodeExecutionHarnessConfig {
-  const parsed = parseHarnessEnvironment(claudeCodeEnvironment, environment);
+  const parsed = parseHarnessEnvironment(
+    z.object({
+      oauthToken: environmentSetting.pipe(
+        z.string({
+          error: "CLAUDE_CODE_OAUTH_TOKEN is not configured on the server.",
+        })
+      ),
+      model: environmentSetting,
+      reasoningEffort: reasoningEffortSetting(variables.reasoningEffort),
+    }),
+    {
+      model: environment[variables.model],
+      oauthToken: environment.CLAUDE_CODE_OAUTH_TOKEN,
+      reasoningEffort: environment[variables.reasoningEffort],
+    }
+  );
   return {
-    oauthToken: parsed.CLAUDE_CODE_OAUTH_TOKEN,
+    oauthToken: parsed.oauthToken,
     provider: "claude-code",
-    ...(parsed.TRIAGE_HARNESS_MODEL
-      ? { model: parsed.TRIAGE_HARNESS_MODEL }
-      : {}),
-    reasoningEffort: parsed.TRIAGE_HARNESS_REASONING_EFFORT,
+    ...(parsed.model ? { model: parsed.model } : {}),
+    reasoningEffort: parsed.reasoningEffort,
   };
 }
 

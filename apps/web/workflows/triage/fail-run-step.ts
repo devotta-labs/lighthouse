@@ -2,9 +2,15 @@ import type { HarnessWorkflowChunk } from "@ai-sdk/workflow-harness";
 import { getWritable } from "workflow";
 
 import { triageRunSink } from "@/lib/triage/convex";
+import type { TriageStage } from "@/workflows/triage/control-plane-step";
 
-async function terminateStream(error: string): Promise<void> {
-  const writer = getWritable<HarnessWorkflowChunk>().getWriter();
+async function terminateStream(
+  error: string,
+  stage: TriageStage
+): Promise<void> {
+  const writer = getWritable<HarnessWorkflowChunk>({
+    namespace: stage,
+  }).getWriter();
   try {
     await writer.write({ errorText: error, type: "error" });
     await writer.write({ type: "finish" });
@@ -24,39 +30,25 @@ export async function failTriageRun({
   convexRunId,
   workflowToken,
   error,
+  stage,
 }: {
   convexRunId: string;
   workflowToken: string;
   error: string;
+  stage: TriageStage;
 }): Promise<void> {
   "use step";
 
   let reportError: unknown;
   try {
-    await triageRunSink(convexRunId, workflowToken).reportFailure(error);
+    await triageRunSink(convexRunId, workflowToken, stage).reportFailure(error);
   } catch (cause) {
     reportError = cause;
   } finally {
-    await terminateStream(error);
+    await terminateStream(error, stage);
   }
 
   if (reportError) {
     throw reportError;
   }
-}
-
-export async function ensureTriageRunReported({
-  convexRunId,
-  workflowToken,
-  jiraKey,
-}: {
-  convexRunId: string;
-  workflowToken: string;
-  jiraKey: string;
-}): Promise<void> {
-  "use step";
-
-  await triageRunSink(convexRunId, workflowToken).reportFailure(
-    `Triage agent for ${jiraKey} finished without submitting a result.`
-  );
 }

@@ -12,14 +12,15 @@ export const environmentSetting = z
   .optional()
   .catch(undefined);
 
-export const reasoningEffortSetting = environmentSetting.pipe(
-  z
-    .enum(["low", "medium", "high"], {
-      error: (issue) =>
-        `TRIAGE_HARNESS_REASONING_EFFORT must be one of low, medium, or high; received ${JSON.stringify(issue.input)}.`,
-    })
-    .default("medium")
-);
+export const reasoningEffortSetting = (environmentVariable: string) =>
+  environmentSetting.pipe(
+    z
+      .enum(["low", "medium", "high"], {
+        error: (issue) =>
+          `${environmentVariable} must be one of low, medium, or high; received ${JSON.stringify(issue.input)}.`,
+      })
+      .default("medium")
+  );
 
 export function parseHarnessEnvironment<Schema extends z.ZodType>(
   schema: Schema,

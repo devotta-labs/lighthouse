@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
+
+const backend = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+process.loadEnvFile(resolve(backend, ".env.local"));
 
 const [name, path] = process.argv.slice(2);
 if (!(name && path)) {
@@ -17,8 +22,16 @@ if (!(url && secret)) {
 }
 
 const client = new ConvexHttpClient(url);
+const authJson = await readFile(path, "utf8");
+const parsedAuth = JSON.parse(authJson);
+if (
+  !(parsedAuth && typeof parsedAuth === "object" && !Array.isArray(parsedAuth))
+) {
+  throw new Error("Codex auth.json must contain a JSON object");
+}
+
 await client.mutation(api.codexCredentials.put, {
-  authJson: await readFile(path, "utf8"),
+  authJson,
   name,
   secret,
 });

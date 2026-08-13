@@ -5,6 +5,7 @@ import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { requireAuthenticatedUser, requireRole } from "./authHelpers";
+import { stagesForRun } from "./runStages";
 import { ticketStatusForVerdict } from "./runs";
 
 const BOARD_LIMIT = 500;
@@ -115,6 +116,7 @@ export const dashboard = query({
         ...run,
         artifacts: isLatestFinishedRun ? artifacts : [],
         harnessFeedback: isLatestFinishedRun ? harnessFeedback : [],
+        stages: stagesForRun(run),
         workflowCapabilityHash: undefined,
       };
     });

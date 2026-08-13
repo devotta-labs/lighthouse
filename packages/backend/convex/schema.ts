@@ -45,6 +45,49 @@ export const harnessFeedbackCategory = v.union(
   v.literal("instructions")
 );
 
+export const triageStage = v.union(v.literal("verifier"), v.literal("triage"));
+
+export const stageStatus = v.union(
+  v.literal("pending"),
+  v.literal("running"),
+  v.literal("succeeded"),
+  v.literal("failed"),
+  v.literal("skipped")
+);
+
+export const runStage = v.object({
+  error: v.optional(v.string()),
+  finishedAt: v.optional(v.number()),
+  startedAt: v.optional(v.number()),
+  status: stageStatus,
+});
+
+export const verifierVerdict = v.object({
+  duplicateCandidates: v.array(
+    v.object({
+      confidence: v.union(
+        v.literal("high"),
+        v.literal("medium"),
+        v.literal("low")
+      ),
+      rationale: v.string(),
+      snippet: v.optional(v.string()),
+      source: v.union(v.literal("jira"), v.literal("community")),
+      title: v.string(),
+      url: v.string(),
+    })
+  ),
+  gate: v.union(v.literal("passed"), v.literal("failed")),
+  rationale: v.string(),
+  sources: v.array(
+    v.object({
+      title: v.string(),
+      url: v.string(),
+    })
+  ),
+  summary: v.string(),
+});
+
 export const ticketSnapshot = v.object({
   affectedVersions: v.array(v.string()),
   comments: v.array(
@@ -97,6 +140,7 @@ export default defineSchema({
     category: harnessFeedbackCategory,
     detail: v.string(),
     runId: v.id("triageRuns"),
+    stage: v.optional(triageStage),
     summary: v.string(),
     ticketId: v.id("tickets"),
   })
@@ -132,7 +176,18 @@ export default defineSchema({
     externalSandboxName: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
     harness: v.optional(executionHarnessProvider),
+    rerunNote: v.optional(v.string()),
     result: v.optional(runResult),
+    skipVerifier: v.optional(v.boolean()),
+    // Keep this optional until wipeRunsForVerifierPipeline has run everywhere.
+    // New runs always write both stages; the compatibility reader handles
+    // legacy runs during the widen-migrate-narrow rollout window.
+    stages: v.optional(
+      v.object({
+        triage: runStage,
+        verifier: runStage,
+      })
+    ),
     startedAt: v.optional(v.number()),
     startedByUserId: v.optional(v.string()),
     status: runStatus,
@@ -140,6 +195,7 @@ export default defineSchema({
     ticketSnapshot,
     workflowCapabilityHash: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),
+    verifierVerdict: v.optional(verifierVerdict),
   })
     .index("by_ticketId", ["ticketId"])
     .index("by_status", ["status"])

@@ -22,14 +22,20 @@ import { Button } from "@workspace/ui/components/button"
 
 ## Authentication development setup
 
-The app uses Better Auth with a local Convex component so native plugins such as
-API keys share the same authentication database. Configure these values on the
-Convex deployment before starting the workspace:
+Start the complete local workspace from the repository root:
 
 ```bash
-pnpm --dir packages/backend exec convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
-pnpm --dir packages/backend exec convex env set SITE_URL http://localhost:3000
+pnpm dev
 ```
+
+Portless exposes the web app at `https://lighthouse.localhost` while assigning
+Next.js a free internal port. The development wrapper starts the project-local
+Convex deployment, configures Better Auth for the Portless URL, injects the
+local Convex URLs into Next.js, and seeds the operator account below.
+
+To wipe all local application and authentication data, stop the development
+server and run `pnpm convex:clear`. The next `pnpm dev` recreates the local
+deployment.
 
 When Convex starts through `pnpm dev`, its development seed creates this
 operator account automatically:
@@ -71,16 +77,16 @@ Better Auth:
 
 ```bash
 curl -c /tmp/lighthouse-auth-cookies \
-  -H 'origin: http://localhost:3000' \
+  -H 'origin: https://lighthouse.localhost' \
   -H 'content-type: application/json' \
   -d '{"email":"admin@dhis2.org","password":"district"}' \
-  http://localhost:3000/api/auth/sign-in/email
+  https://lighthouse.localhost/api/auth/sign-in/email
 
 curl -b /tmp/lighthouse-auth-cookies \
-  -H 'origin: http://localhost:3000' \
+  -H 'origin: https://lighthouse.localhost' \
   -H 'content-type: application/json' \
   -d '{"configId":"harbor","name":"Local Harbor"}' \
-  http://localhost:3000/api/auth/api-key/create
+  https://lighthouse.localhost/api/auth/api-key/create
 ```
 
 The `harbor` server configuration grants exactly the two triage permissions.

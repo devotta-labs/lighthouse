@@ -8,13 +8,9 @@ import {
 } from "@convex-dev/react-query";
 import {
   ArrowCounterClockwiseIcon,
-  ArrowSquareOutIcon,
   CaretDownIcon,
   CaretRightIcon,
   CheckIcon,
-  DotsThreeVerticalIcon,
-  DownloadSimpleIcon,
-  FileIcon,
   ListMagnifyingGlassIcon,
   MegaphoneIcon,
   PlayIcon,
@@ -50,7 +46,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
-import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
 import type { Preloaded } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -74,8 +69,10 @@ import {
   VerdictDot,
 } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import { IssueDialog } from "@/components/issue-dialog";
+import { RerunDialog, type RerunRequest } from "@/components/rerun-dialog";
+import { RunTimeline } from "@/components/run-timeline";
 import {
-  CHECK_VERDICT_LABELS,
   OVERALL_VERDICT_LABELS,
   TICKET_STATUS_LABELS,
   VERDICT_TEXT_STYLES,
@@ -115,212 +112,6 @@ function DashboardCard({
       )}
       {children}
     </section>
-  );
-}
-
-function ResultBlock({
-  run,
-  label,
-  muted,
-}: {
-  run: DashboardRun;
-  label: string;
-  muted?: boolean;
-}) {
-  const now = useTicker(false);
-  if (!run.result) {
-    return null;
-  }
-  const duration = runDuration(run, now);
-
-  return (
-    <DashboardCard className={cn(muted && "bg-muted/30")}>
-      <div className="px-4 pt-3.5 pb-4">
-        <div className="flex items-center gap-2 text-muted-foreground text-xs">
-          {label}
-          <span className="ml-auto tabular-nums">
-            {run.finishedAt ? formatDateTime(run.finishedAt) : null}
-            {duration ? ` · ${duration}` : null}
-          </span>
-        </div>
-        <h2
-          className={cn(
-            "mt-2 flex items-center gap-2 font-semibold text-base",
-            VERDICT_TEXT_STYLES[run.result.overallVerdict]
-          )}
-        >
-          <VerdictDot verdict={run.result.overallVerdict} />
-          {OVERALL_VERDICT_LABELS[run.result.overallVerdict]}
-        </h2>
-        <Response
-          className="mt-2 text-muted-foreground"
-          disallowedElements={["img"]}
-          mode="static"
-        >
-          {run.result.summary}
-        </Response>
-      </div>
-    </DashboardCard>
-  );
-}
-
-function LiveBlock({ jiraKey, run }: { jiraKey: string; run: DashboardRun }) {
-  const now = useTicker(true);
-
-  return (
-    <DashboardCard>
-      <div className="px-4 pt-3.5 pb-4">
-        <div className="flex items-center gap-2.5">
-          <RunStatusPill status={run.status} />
-          {run.harness && (
-            <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
-              <HarnessIcon className="size-3.5" provider={run.harness} />
-              {HARNESS_LABELS[run.harness]}
-            </span>
-          )}
-          <span className="ml-auto font-medium text-xs tabular-nums">
-            {runDuration(run, now) ?? "Waiting to start"}
-          </span>
-        </div>
-        <p className="mt-2.5 text-muted-foreground text-xs">
-          The agent is working on this ticket.
-        </p>
-        <Button
-          className="mt-3 justify-start"
-          nativeButton={false}
-          render={<Link href={`/triage/${jiraKey}/runs/${run._id}`} />}
-          variant="outline"
-        >
-          <ListMagnifyingGlassIcon />
-          See live run
-        </Button>
-      </div>
-    </DashboardCard>
-  );
-}
-
-function FailedBlock({ run }: { run: DashboardRun }) {
-  return (
-    <DashboardCard className="border-red-500/30 bg-red-500/3">
-      <div className="px-4 pt-3.5 pb-4">
-        <div className="flex items-center gap-2.5">
-          <RunStatusPill status="failed" />
-          {run.harness && (
-            <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
-              <HarnessIcon className="size-3.5" provider={run.harness} />
-              {HARNESS_LABELS[run.harness]}
-            </span>
-          )}
-          <span className="ml-auto text-muted-foreground text-xs tabular-nums">
-            {run.finishedAt ? formatDateTime(run.finishedAt) : null}
-          </span>
-        </div>
-        <p className="mt-2.5 break-words font-mono text-red-600 text-xs leading-relaxed dark:text-red-500">
-          {run.error ?? "The run failed without reporting an error."}
-        </p>
-      </div>
-    </DashboardCard>
-  );
-}
-
-function EmptyBlock() {
-  return (
-    <DashboardCard>
-      <div className="flex flex-col items-center px-4 py-10 text-center">
-        <p className="font-medium text-sm">No triage runs yet</p>
-        <p className="mt-1 max-w-sm text-muted-foreground text-xs leading-relaxed">
-          Start a run from the actions panel to have an agent attempt to
-          reproduce this ticket across DHIS2 versions.
-        </p>
-      </div>
-    </DashboardCard>
-  );
-}
-
-function MatrixRow({
-  check,
-}: {
-  check: NonNullable<DashboardRun["result"]>["checks"][number];
-}) {
-  const [open, setOpen] = useState(false);
-  const hasDetails = check.details.trim().length > 0 || check.apps.length > 0;
-
-  return (
-    <div className="border-t">
-      <button
-        aria-expanded={open}
-        className={cn(
-          "flex w-full items-center gap-2.5 px-4 py-2.5 text-left",
-          hasDetails && "transition-colors hover:bg-muted/40"
-        )}
-        disabled={!hasDetails}
-        onClick={() => setOpen((value) => !value)}
-        type="button"
-      >
-        <CaretRightIcon
-          className={cn(
-            "size-3 shrink-0 text-muted-foreground/60 transition-transform",
-            open && "rotate-90",
-            !hasDetails && "invisible"
-          )}
-        />
-        <span className="font-mono text-xs">{check.dhis2Version}</span>
-        <span className="hidden gap-1 truncate sm:flex">
-          {check.apps.map((app) => (
-            <span
-              className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-              key={`${app.id}@${app.version}`}
-            >
-              {app.id}@{app.version}
-            </span>
-          ))}
-        </span>
-        <span
-          className={cn(
-            "ml-auto flex shrink-0 items-center gap-1.5 font-medium text-xs",
-            VERDICT_TEXT_STYLES[check.verdict]
-          )}
-        >
-          <VerdictDot verdict={check.verdict} />
-          {CHECK_VERDICT_LABELS[check.verdict]}
-        </span>
-      </button>
-      {open && (
-        <div className="px-4 pb-3 pl-[38px]">
-          <Response
-            className="text-muted-foreground text-xs"
-            disallowedElements={["img"]}
-            mode="static"
-          >
-            {check.details}
-          </Response>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function MatrixCard({ run, stale }: { run: DashboardRun; stale: boolean }) {
-  const checks = run.result?.checks ?? [];
-
-  return (
-    <DashboardCard
-      action={
-        stale ? (
-          <span className="text-muted-foreground text-xs">
-            from previous run
-            {run.finishedAt ? ` · ${formatDateTime(run.finishedAt)}` : null}
-          </span>
-        ) : undefined
-      }
-      title="Reproduction status"
-    >
-      <div className="pb-1">
-        {checks.map((check) => (
-          <MatrixRow check={check} key={check.dhis2Version} />
-        ))}
-      </div>
-    </DashboardCard>
   );
 }
 
@@ -406,21 +197,19 @@ function RunsCard({
   );
 }
 
-const HARNESS_OPTIONS: ExecutionHarnessProvider[] = ["claude-code", "codex"];
+const HARNESS_OPTIONS: ExecutionHarnessProvider[] = ["codex", "claude-code"];
 
 function TriageRunDialog({
   open,
   onOpenChange,
   jiraKey,
   isCodexConfigured,
-  hasRuns,
   defaultHarness,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   jiraKey: string;
   isCodexConfigured: boolean;
-  hasRuns: boolean;
   defaultHarness: ExecutionHarnessProvider;
 }) {
   const [selected, setSelected] = useState<ExecutionHarnessProvider | null>(
@@ -428,7 +217,6 @@ function TriageRunDialog({
   );
   const [isStarting, startTransition] = useTransition();
   const harness = selected ?? defaultHarness;
-  const actionLabel = hasRuns ? "Re-run triage" : "Start triage";
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -441,7 +229,7 @@ function TriageRunDialog({
     startTransition(async () => {
       const result = await startTriage(jiraKey, harness);
       if (result.ok) {
-        toast.success(hasRuns ? "Triage re-run started" : "Triage started");
+        toast.success("Triage started");
         handleOpenChange(false);
       } else {
         toast.error(result.error);
@@ -453,7 +241,7 @@ function TriageRunDialog({
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{actionLabel}</DialogTitle>
+          <DialogTitle>Start triage</DialogTitle>
           <DialogDescription>
             Choose the harness the agent should use for this run.
           </DialogDescription>
@@ -500,12 +288,47 @@ function TriageRunDialog({
             Cancel
           </Button>
           <Button disabled={isStarting} onClick={submit}>
-            {hasRuns ? <ArrowCounterClockwiseIcon /> : <PlayIcon />}
-            {isStarting ? "Starting…" : actionLabel}
+            <PlayIcon />
+            {isStarting ? "Starting…" : "Start triage"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function EmptyRunCard({
+  isCodexConfigured,
+  jiraKey,
+}: {
+  isCodexConfigured: boolean;
+  jiraKey: string;
+}) {
+  const [isTriageDialogOpen, setIsTriageDialogOpen] = useState(false);
+
+  return (
+    <>
+      <DashboardCard className="shadow-none">
+        <div className="flex flex-col items-start gap-2.5 px-4 py-4">
+          <p className="text-muted-foreground text-xs">No triage runs yet</p>
+          <Button
+            onClick={() => setIsTriageDialogOpen(true)}
+            size="sm"
+            variant="outline"
+          >
+            <PlayIcon />
+            Start triage
+          </Button>
+        </div>
+      </DashboardCard>
+      <TriageRunDialog
+        defaultHarness={isCodexConfigured ? "codex" : "claude-code"}
+        isCodexConfigured={isCodexConfigured}
+        jiraKey={jiraKey}
+        onOpenChange={setIsTriageDialogOpen}
+        open={isTriageDialogOpen}
+      />
+    </>
   );
 }
 
@@ -522,7 +345,8 @@ function ActionsCard({
   const hasRuns = data.runs.length > 0;
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const [isTriageDialogOpen, setIsTriageDialogOpen] = useState(false);
+  const [isIssueDialogOpen, setIsIssueDialogOpen] = useState(false);
+  const [rerunRequest, setRerunRequest] = useState<RerunRequest | null>(null);
   const router = useRouter();
   const { data: myRole } = useQuery(convexQuery(api.users.myRole, {}));
   const isAdmin = myRole === "admin";
@@ -572,10 +396,14 @@ function ActionsCard({
           <DropdownMenuContent align="start">
             {!(isLive || isClosed) && (
               <>
-                <DropdownMenuItem onClick={() => setIsTriageDialogOpen(true)}>
-                  {hasRuns ? <ArrowCounterClockwiseIcon /> : <PlayIcon />}
-                  {hasRuns ? "Re-run triage" : "Start triage"}
-                </DropdownMenuItem>
+                {hasRuns && (
+                  <DropdownMenuItem
+                    onClick={() => setRerunRequest({ skipVerifier: false })}
+                  >
+                    <ArrowCounterClockwiseIcon />
+                    Re-run triage
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                   onClick={() =>
                     moveToDone.mutate({ ticketId: data.ticket._id })
@@ -634,20 +462,19 @@ function ActionsCard({
         )}
         <Button
           className="w-full justify-start"
-          nativeButton={false}
-          render={
-            <a
-              href={data.ticket.jiraUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            />
-          }
+          onClick={() => setIsIssueDialogOpen(true)}
           variant="outline"
         >
-          <ArrowSquareOutIcon />
-          Open in Jira
+          View ticket
         </Button>
       </div>
+      <IssueDialog
+        imported
+        importing={false}
+        jiraKey={isIssueDialogOpen ? data.ticket.jiraKey : null}
+        onImport={() => undefined}
+        onOpenChange={setIsIssueDialogOpen}
+      />
       {latest && (
         <CancelRunDialog
           isPending={cancel.isPending}
@@ -656,13 +483,11 @@ function ActionsCard({
           open={isConfirmingCancel}
         />
       )}
-      <TriageRunDialog
-        defaultHarness={defaultHarness}
-        hasRuns={hasRuns}
-        isCodexConfigured={isCodexConfigured}
+      <RerunDialog
+        harness={defaultHarness}
         jiraKey={data.ticket.jiraKey}
-        onOpenChange={setIsTriageDialogOpen}
-        open={isTriageDialogOpen}
+        onClose={() => setRerunRequest(null)}
+        request={rerunRequest}
       />
       <AlertDialog
         onOpenChange={setIsConfirmingDelete}
@@ -724,97 +549,6 @@ function ContextCard({
             <span className="ml-auto text-right font-medium">{row.value}</span>
           </div>
         ))}
-      </div>
-    </DashboardCard>
-  );
-}
-
-function ArtifactRow({
-  artifact,
-  url,
-}: {
-  artifact: DashboardRun["artifacts"][number];
-  url: string;
-}) {
-  const [isDownloading, setIsDownloading] = useState(false);
-
-  const viewArtifact = () => {
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  const downloadArtifact = async () => {
-    setIsDownloading(true);
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Download failed with status ${response.status}`);
-      }
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = artifact.fileName;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
-    } catch {
-      toast.error("Could not download artifact");
-    } finally {
-      setIsDownloading(false);
-    }
-  };
-
-  return (
-    <div className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs">
-      <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate">{artifact.displayName}</span>
-        <span className="block truncate font-mono text-[11px] text-muted-foreground">
-          {artifact.fileName}
-        </span>
-      </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Actions for ${artifact.displayName}`}
-          disabled={isDownloading}
-          render={<Button size="icon-xs" variant="ghost" />}
-        >
-          <DotsThreeVerticalIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={viewArtifact}>
-            <ArrowSquareOutIcon />
-            View
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={downloadArtifact}>
-            <DownloadSimpleIcon />
-            Download
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
-}
-
-function ArtifactsCard({ run }: { run: DashboardRun | undefined }) {
-  const artifacts = run?.artifacts ?? [];
-  if (artifacts.length === 0) {
-    return null;
-  }
-
-  return (
-    <DashboardCard title="Artifacts">
-      <div className="space-y-2 px-4 pb-4">
-        {artifacts.map((artifact) =>
-          artifact.url ? (
-            <ArtifactRow
-              artifact={artifact}
-              key={artifact._id}
-              url={artifact.url}
-            />
-          ) : null
-        )}
       </div>
     </DashboardCard>
   );
@@ -887,14 +621,6 @@ function TicketDashboardContent({
   const latestFinished = data.runs.find(
     (run) => run.status === "succeeded" || run.status === "failed"
   );
-  const lastGoodResult = data.runs.find(
-    (run) => run.status === "succeeded" && run.result !== undefined
-  );
-  const isLive = isRunActive(latest);
-  const isFailed = latest?.status === "failed";
-  const showPreviousResult =
-    (isLive || isFailed) && lastGoodResult !== undefined;
-
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl space-y-4 p-4 pb-24 lg:p-6">
@@ -913,21 +639,17 @@ function TicketDashboardContent({
         </header>
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-4">
-            {!latest && <EmptyBlock />}
-            {isLive && latest && (
-              <LiveBlock jiraKey={data.ticket.jiraKey} run={latest} />
+            {!latest && data.ticket.status !== "closed" && (
+              <EmptyRunCard
+                isCodexConfigured={isCodexConfigured}
+                jiraKey={data.ticket.jiraKey}
+              />
             )}
-            {isFailed && latest && <FailedBlock run={latest} />}
-            {!(isLive || isFailed) && latestFinished?.result && (
-              <ResultBlock label="Triage result" run={latestFinished} />
-            )}
-            {showPreviousResult && lastGoodResult && (
-              <ResultBlock label="Previous result" muted run={lastGoodResult} />
-            )}
-            {lastGoodResult && (
-              <MatrixCard
-                run={lastGoodResult}
-                stale={latest?._id !== lastGoodResult._id}
+            {latest && (
+              <RunTimeline
+                jiraKey={data.ticket.jiraKey}
+                run={latest}
+                runNumber={data.runs.length}
               />
             )}
             {data.runs.length > 0 && (
@@ -937,7 +659,6 @@ function TicketDashboardContent({
           <aside className="space-y-4">
             <ActionsCard data={data} isCodexConfigured={isCodexConfigured} />
             <ContextCard data={data} jiraMetadata={jiraMetadata} />
-            <ArtifactsCard run={latestFinished} />
             <FeedbackCard run={latestFinished} />
           </aside>
         </div>

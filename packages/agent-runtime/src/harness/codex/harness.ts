@@ -1,7 +1,6 @@
 import { type CodexHarnessSettings, createCodex } from "@ai-sdk/harness-codex";
 import { z } from "zod";
 
-import { agentBrowserSkill } from "../../skills/agent-browser.ts";
 import {
   environmentSetting,
   parseHarnessEnvironment,
@@ -12,6 +11,7 @@ import type {
   ExecutionHarnessAdapter,
   ExecutionHarnessDefinition,
   ExecutionHarnessReasoningEffort,
+  HarnessEnvironmentVariables,
 } from "../types.ts";
 
 export const DEFAULT_CODEX_MODEL = "gpt-5.6-sol";
@@ -31,24 +31,30 @@ const subscriptionBillingOnly = (name: string) =>
     })
   );
 
-const codexEnvironment = z.object({
-  AI_GATEWAY_API_KEY: subscriptionBillingOnly("AI_GATEWAY_API_KEY"),
-  CODEX_API_KEY: subscriptionBillingOnly("CODEX_API_KEY"),
-  OPENAI_API_KEY: subscriptionBillingOnly("OPENAI_API_KEY"),
-  TRIAGE_HARNESS_MODEL: environmentSetting,
-  TRIAGE_HARNESS_REASONING_EFFORT: reasoningEffortSetting,
-});
-
 export function resolveCodexHarnessConfig(
-  environment: Environment
+  environment: Environment,
+  variables: HarnessEnvironmentVariables
 ): CodexExecutionHarnessConfig {
-  const parsed = parseHarnessEnvironment(codexEnvironment, environment);
+  const parsed = parseHarnessEnvironment(
+    z.object({
+      aiGatewayApiKey: subscriptionBillingOnly("AI_GATEWAY_API_KEY"),
+      codexApiKey: subscriptionBillingOnly("CODEX_API_KEY"),
+      model: environmentSetting,
+      openaiApiKey: subscriptionBillingOnly("OPENAI_API_KEY"),
+      reasoningEffort: reasoningEffortSetting(variables.reasoningEffort),
+    }),
+    {
+      aiGatewayApiKey: environment.AI_GATEWAY_API_KEY,
+      codexApiKey: environment.CODEX_API_KEY,
+      model: environment[variables.model],
+      openaiApiKey: environment.OPENAI_API_KEY,
+      reasoningEffort: environment[variables.reasoningEffort],
+    }
+  );
   return {
     provider: "codex",
-    ...(parsed.TRIAGE_HARNESS_MODEL
-      ? { model: parsed.TRIAGE_HARNESS_MODEL }
-      : {}),
-    reasoningEffort: parsed.TRIAGE_HARNESS_REASONING_EFFORT,
+    ...(parsed.model ? { model: parsed.model } : {}),
+    reasoningEffort: parsed.reasoningEffort,
   };
 }
 
@@ -76,9 +82,6 @@ export function createCodexHarnessAdapter(
   config: CodexExecutionHarnessConfig
 ): ExecutionHarnessAdapter<CodexHarness> {
   return {
-    // The Codex harness does not discover project skills.
-    // Inject the browser discovery stub through the typed harness contract.
-    additionalSkills: [agentBrowserSkill],
     harness: createCodex(toCodexHarnessSettings(config)),
     provider: config.provider,
     sandboxEnvironment: {},

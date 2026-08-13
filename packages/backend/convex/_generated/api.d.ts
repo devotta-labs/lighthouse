@@ -18,6 +18,7 @@ import type * as invites from "../invites.js";
 import type * as jira from "../jira.js";
 import type * as migrations from "../migrations.js";
 import type * as onboarding from "../onboarding.js";
+import type * as runStages from "../runStages.js";
 import type * as runs from "../runs.js";
 import type * as seed from "../seed.js";
 import type * as tickets from "../tickets.js";
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   jira: typeof jira;
   migrations: typeof migrations;
   onboarding: typeof onboarding;
+  runStages: typeof runStages;
   runs: typeof runs;
   seed: typeof seed;
   tickets: typeof tickets;

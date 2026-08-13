@@ -4,9 +4,10 @@ import { join, posix, relative, sep } from "node:path";
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
 
-import { provisionCodexAuth } from "../harness/codex/auth.ts";
 import { PACKAGE_DIR } from "../package-dir.ts";
 import { provisionAttachments, type TriageAttachment } from "./attachments.ts";
+import { createCodexAuthSandboxConfig } from "./codex-auth.ts";
+import { provisionTriageResultSchema } from "./triage-result-schema.ts";
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
@@ -139,6 +140,8 @@ export function createDhis2SandboxConfig({
   attachments?: readonly TriageAttachment[];
   codexAuthJson?: string;
 } = {}): HarnessAgentSandboxConfig {
+  const codexAuthConfig = createCodexAuthSandboxConfig(codexAuthJson);
+
   return {
     bootstrapHash: DHIS2_BOOTSTRAP_HASH,
 
@@ -165,7 +168,10 @@ export function createDhis2SandboxConfig({
       ]);
     },
 
-    onSession: async ({ session, sessionWorkDir, abortSignal }) => {
+    onSession: async (sessionOptions) => {
+      const { session, sessionWorkDir, abortSignal } = sessionOptions;
+      const codexAuthProvisioning = codexAuthConfig.onSession?.(sessionOptions);
+
       await Promise.all([
         materializeTemplate({ abortSignal, session, workDir: sessionWorkDir }),
         runOrThrow({
@@ -181,15 +187,8 @@ export function createDhis2SandboxConfig({
           session,
           sessionWorkDir,
         }),
-        ...(codexAuthJson
-          ? [
-              provisionCodexAuth({
-                abortSignal,
-                authJson: codexAuthJson,
-                session,
-              }),
-            ]
-          : []),
+        provisionTriageResultSchema(sessionOptions),
+        ...(codexAuthProvisioning ? [codexAuthProvisioning] : []),
       ]);
     },
   };

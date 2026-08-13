@@ -40,5 +40,18 @@ export function createCodexCredentialPool(
         secret,
       });
     },
+
+    save: async (
+      runId: Id<"triageRuns">,
+      lease: CodexCredentialLease,
+      authJson: string
+    ): Promise<void> => {
+      await client.mutation(api.codexCredentials.save, {
+        authJson,
+        credentialId: lease.credentialId,
+        runId,
+        secret,
+      });
+    },
   };
 }

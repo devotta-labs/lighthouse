@@ -61,11 +61,11 @@
     {
       "includes": [
         "apps/web/app/attachment/page.tsx",
-        "apps/web/components/run-result-card.tsx",
-        "apps/web/components/run-status-widget.tsx"
+        "apps/web/components/artifact-lightbox.tsx"
       ],
       "linter": {
         "rules": {
+          "a11y": { "useMediaCaption": "off" },
           "correctness": { "useImageSize": "off" },
           "performance": { "noImgElement": "off" }
         }

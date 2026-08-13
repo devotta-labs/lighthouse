@@ -81,6 +81,12 @@ const byNewestStatusChange = (a: BoardTicket, b: BoardTicket) =>
   (b.statusChangedAt ?? b._creationTime) -
   (a.statusChangedAt ?? a._creationTime);
 
+const byActiveRunThenNewestStatusChange = (a: BoardTicket, b: BoardTicket) => {
+  const activeRunOrder =
+    Number(b.status === "triaging") - Number(a.status === "triaging");
+  return activeRunOrder || byNewestStatusChange(a, b);
+};
+
 function ProgressIcon({ status }: { status: TicketStatus }) {
   if (status === "triaging") {
     return (
@@ -287,7 +293,11 @@ function Board({ tickets }: { tickets: BoardTicket[] | null }) {
   const forColumn = (column: Column) =>
     tickets
       ?.filter((ticket) => column.statuses.includes(ticket.status))
-      .sort(byNewestStatusChange) ?? [];
+      .sort(
+        column.key === "inProgress"
+          ? byActiveRunThenNewestStatusChange
+          : byNewestStatusChange
+      ) ?? [];
 
   return (
     <div className="flex h-full flex-col gap-3">

@@ -3,6 +3,7 @@ import {
   createCodexCredentialPool,
   createConvexClient,
   createConvexRunSink,
+  createConvexVerifierRunSink,
   type TriageRunSink,
 } from "@workspace/triage-agent";
 
@@ -25,9 +26,19 @@ export function triageRunId(convexRunId: string): Id<"triageRuns"> {
 
 export function triageRunSink(
   convexRunId: string,
-  workflowToken: string
+  workflowToken: string,
+  stage: "verifier" | "triage" = "triage"
 ): TriageRunSink {
   return createConvexRunSink(
+    triageConvexClient(),
+    triageRunId(convexRunId),
+    workflowToken,
+    stage
+  );
+}
+
+export function verifierRunSink(convexRunId: string, workflowToken: string) {
+  return createConvexVerifierRunSink(
     triageConvexClient(),
     triageRunId(convexRunId),
     workflowToken

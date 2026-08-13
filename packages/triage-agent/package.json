@@ -14,11 +14,9 @@
   },
   "dependencies": {
     "@ai-sdk/harness": "^1.0.54",
-    "@ai-sdk/harness-claude-code": "^1.0.55",
-    "@ai-sdk/harness-codex": "^1.0.56",
-    "@ai-sdk/sandbox-vercel": "^1.0.54",
     "@ai-sdk/workflow": "^1.0.48",
     "@vercel/sandbox": "^2.8.0",
+    "@workspace/agent-runtime": "workspace:*",
     "@workspace/backend": "workspace:*",
     "ai": "^7.0.48",
     "convex": "^1.42.3",

@@ -209,6 +209,7 @@ export function RunView({
             key={run.workflowRunId}
             runError={run.error}
             runStatus={run.status}
+            stage="triage"
             startedAt={run.startedAt}
             workedForMs={
               run.startedAt !== undefined && run.finishedAt !== undefined
