@@ -99,7 +99,7 @@ export function VariantC({ runs }: { runs: WorkbenchRun[] }) {
             Pick a version and database, then describe the task.
           </p>
         </div>
-        <div className="shrink-0 border-t p-4">
+        <div className="shrink-0 px-4 pb-4">
           <div className="mx-auto max-w-3xl">
             <WorkbenchComposer autoFocus chipStyle="menus" />
           </div>
