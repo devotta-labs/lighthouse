@@ -1,8 +1,13 @@
 "use client";
 
-import { StopCircleIcon } from "@phosphor-icons/react";
+import { DotsThreeIcon, StopCircleIcon } from "@phosphor-icons/react";
 import { Button } from "@workspace/ui/components/button";
-import { cn } from "@workspace/ui/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu";
 import { toast } from "sonner";
 import { MemberMark, StatusPill } from "../atoms";
 import {
@@ -119,25 +124,29 @@ export function VariantB({ status }: { status: RunStatus }) {
 function StatusCard({ status }: { status: RunStatus }) {
   const active = status === "running" || status === "idle";
   return (
-    <section
-      className={cn(
-        "border p-3",
-        status === "failed" && "border-red-500/30 bg-red-500/5"
-      )}
-    >
+    <section>
       <div className="flex items-center justify-between gap-2">
         <StatusPill status={status} />
         {active && (
-          <Button
-            onClick={() =>
-              toast.info("Would end the run and destroy the sandbox")
-            }
-            size="sm"
-            variant="ghost"
-          >
-            <StopCircleIcon className="size-4" />
-            End run
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="Run actions"
+              render={<Button size="icon-sm" variant="ghost" />}
+            >
+              <DotsThreeIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() =>
+                  toast.info("Would end the run and destroy the sandbox")
+                }
+                variant="destructive"
+              >
+                <StopCircleIcon />
+                End run
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
       <p className="mt-2 text-muted-foreground text-xs leading-relaxed">
