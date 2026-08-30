@@ -1,6 +1,12 @@
 "use client";
 
-import { DatabaseIcon, DotsThreeIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+  DatabaseIcon,
+  DotsThreeIcon,
+  LinkSimpleIcon,
+  PlusIcon,
+} from "@phosphor-icons/react";
+import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
@@ -8,7 +14,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
-import { AddDatabaseDialog, dumpHost, VersionBadge } from "./atoms";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip";
+import { AddDatabaseDialog, dumpPath, VersionBadge } from "./atoms";
 import type { DatabaseDraft, PrototypeDatabase } from "./fixture";
 
 const SECTIONS = [
@@ -16,6 +28,31 @@ const SECTIONS = [
   { key: "harnesses", label: "Harnesses", ready: false },
   { key: "sandboxes", label: "Sandboxes", ready: false },
 ] as const;
+
+function initialsOf(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part.slice(0, 1))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+function AddedByAvatar({ name }: { name: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        aria-label={name}
+        render={
+          <Avatar size="sm">
+            <AvatarFallback>{initialsOf(name)}</AvatarFallback>
+          </Avatar>
+        }
+      />
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 export function VariantC({
   databases,
@@ -61,70 +98,79 @@ export function VariantC({
               Public dumps offered when starting a workbench run.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {databases.map((database) => (
-              <div className="flex flex-col gap-3 border p-4" key={database.id}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <DatabaseIcon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-medium text-sm">
-                      {database.name}
-                    </span>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          aria-label={`Actions for ${database.name}`}
-                          className="-mt-1.5 -mr-2"
-                          size="icon"
-                          variant="ghost"
-                        />
-                      }
-                    >
-                      <DotsThreeIcon weight="bold" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() =>
-                          navigator.clipboard.writeText(database.dumpUrl)
+          <TooltipProvider>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {databases.map((database) => (
+                <div
+                  className="flex flex-col gap-2.5 border p-4"
+                  key={database.id}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <DatabaseIcon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate font-medium text-sm">
+                        {database.name}
+                      </span>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            aria-label={`Actions for ${database.name}`}
+                            className="-mt-1.5 -mr-2"
+                            size="icon"
+                            variant="ghost"
+                          />
                         }
                       >
-                        Copy dump URL
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => onRemove(database.id)}
-                      >
-                        Remove
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                        <DotsThreeIcon weight="bold" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() =>
+                            navigator.clipboard.writeText(database.dumpUrl)
+                          }
+                        >
+                          Copy dump URL
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() => onRemove(database.id)}
+                        >
+                          Remove
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                    <LinkSimpleIcon className="size-3.5 shrink-0" />
+                    <span
+                      className="truncate font-mono text-xs"
+                      title={database.dumpUrl}
+                    >
+                      {dumpPath(database.dumpUrl)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <VersionBadge version={database.baseVersion} />
+                    <AddedByAvatar name={database.addedBy} />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <VersionBadge version={database.baseVersion} />
-                  <span className="truncate text-muted-foreground text-xs">
-                    {dumpHost(database.dumpUrl)}
-                  </span>
-                </div>
-                <span className="text-muted-foreground text-xs">
-                  Added by {database.addedBy} · {database.addedAgo}
-                </span>
-              </div>
-            ))}
-            <AddDatabaseDialog
-              onAdd={onAdd}
-              trigger={
-                <button
-                  className="flex min-h-32 flex-col items-center justify-center gap-1.5 border border-dashed text-muted-foreground text-xs transition-colors hover:border-foreground/40 hover:text-foreground"
-                  type="button"
-                >
-                  <PlusIcon className="size-4" />
-                  Add database
-                </button>
-              }
-            />
-          </div>
+              ))}
+              <AddDatabaseDialog
+                onAdd={onAdd}
+                trigger={
+                  <button
+                    className="flex min-h-32 flex-col items-center justify-center gap-1.5 border border-dashed text-muted-foreground text-xs transition-colors hover:border-foreground/40 hover:text-foreground"
+                    type="button"
+                  >
+                    <PlusIcon className="size-4" />
+                    Add database
+                  </button>
+                }
+              />
+            </div>
+          </TooltipProvider>
           {databases.length === 0 && (
             <p className="text-muted-foreground text-xs">
               No databases yet — the Workbench has nothing to offer until one is

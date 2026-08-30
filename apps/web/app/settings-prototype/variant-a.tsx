@@ -127,7 +127,7 @@ export function VariantA({
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Dump URL</TableHead>
-                  <TableHead>Base version</TableHead>
+                  <TableHead>Version</TableHead>
                   <TableHead>Added</TableHead>
                   <TableHead className="w-10" />
                 </TableRow>

@@ -6,9 +6,9 @@ import {
   type DatabaseDraft,
   type PrototypeDatabase,
 } from "./fixture";
-import { type NavPlacement, PrototypeShell } from "./prototype-shell";
+import { PrototypeShell } from "./prototype-shell";
 import { PrototypeSwitcher } from "./prototype-switcher";
-import { EmptyToggle, NavToggle } from "./toggles";
+import { EmptyToggle } from "./toggles";
 import { VariantA } from "./variant-a";
 import { VariantB } from "./variant-b";
 import { VariantC } from "./variant-c";
@@ -16,11 +16,9 @@ import { VARIANTS, type VariantKey } from "./variants";
 
 export function SettingsPrototype({
   empty,
-  nav,
   variant,
 }: {
   empty: boolean;
-  nav: NavPlacement;
   variant: VariantKey;
 }) {
   const [databases, setDatabases] = useState<PrototypeDatabase[]>(
@@ -46,7 +44,7 @@ export function SettingsPrototype({
   };
 
   return (
-    <PrototypeShell nav={nav}>
+    <PrototypeShell>
       {variant === "a" && (
         <VariantA databases={databases} onAdd={add} onRemove={remove} />
       )}
@@ -58,10 +56,7 @@ export function SettingsPrototype({
       )}
       <Suspense>
         <PrototypeSwitcher current={variant} variants={[...VARIANTS]}>
-          <div className="flex items-center gap-2">
-            <EmptyToggle empty={empty} />
-            <NavToggle nav={nav} />
-          </div>
+          <EmptyToggle empty={empty} />
         </PrototypeSwitcher>
       </Suspense>
     </PrototypeShell>

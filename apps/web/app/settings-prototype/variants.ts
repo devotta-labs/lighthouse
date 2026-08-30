@@ -8,5 +8,5 @@ export type VariantKey = (typeof VARIANTS)[number]["key"];
 
 export function resolveVariant(raw: string | undefined): VariantKey {
   const match = VARIANTS.find((variant) => variant.key === raw);
-  return match?.key ?? "a";
+  return match?.key ?? "c";
 }

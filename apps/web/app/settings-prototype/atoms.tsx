@@ -37,9 +37,11 @@ export function VersionBadge({ version }: { version: string }) {
   );
 }
 
-export function dumpHost(dumpUrl: string): string {
+const leadingSlash = /^\//;
+
+export function dumpPath(dumpUrl: string): string {
   try {
-    return new URL(dumpUrl).host;
+    return new URL(dumpUrl).pathname.replace(leadingSlash, "");
   } catch {
     return dumpUrl;
   }
@@ -65,7 +67,7 @@ export function BaseVersionPicker({
         }
       >
         {value === "" ? (
-          <span className="text-muted-foreground">Base version…</span>
+          <span className="text-muted-foreground">Version…</span>
         ) : (
           value
         )}
@@ -147,7 +149,7 @@ export function AddDatabaseDialog({
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel>Base version</FieldLabel>
+              <FieldLabel>Version</FieldLabel>
               <BaseVersionPicker
                 onChange={setBaseVersion}
                 value={baseVersion}

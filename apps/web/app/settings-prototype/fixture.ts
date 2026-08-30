@@ -21,7 +21,7 @@ export const BASE_VERSIONS = [
 export const DATABASES: PrototypeDatabase[] = [
   {
     addedAgo: "5 days ago",
-    addedBy: "Eirik",
+    addedBy: "Eirik Haugstulen",
     baseVersion: "2.43.0",
     dumpUrl:
       "https://databases.dhis2.org/sierra-leone/2.43/dhis2-db-sierra-leone.sql.gz",
@@ -30,7 +30,7 @@ export const DATABASES: PrototypeDatabase[] = [
   },
   {
     addedAgo: "2 weeks ago",
-    addedBy: "Nora",
+    addedBy: "Nora Berg",
     baseVersion: "2.42.0",
     dumpUrl:
       "https://databases.dhis2.org/sierra-leone/2.42/dhis2-db-sierra-leone.sql.gz",
@@ -39,7 +39,7 @@ export const DATABASES: PrototypeDatabase[] = [
   },
   {
     addedAgo: "2 weeks ago",
-    addedBy: "Nora",
+    addedBy: "Nora Berg",
     baseVersion: "2.41.4",
     dumpUrl:
       "https://databases.dhis2.org/sierra-leone/2.41/dhis2-db-sierra-leone.sql.gz",
@@ -48,7 +48,7 @@ export const DATABASES: PrototypeDatabase[] = [
   },
   {
     addedAgo: "yesterday",
-    addedBy: "Jonas",
+    addedBy: "Jonas Lie",
     baseVersion: "2.42.5",
     dumpUrl: "https://databases.dhis2.org/climate/laos/2.42/laos.sql.gz",
     id: "laos-climate",

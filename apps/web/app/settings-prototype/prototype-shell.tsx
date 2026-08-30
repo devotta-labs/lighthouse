@@ -46,9 +46,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 
-export type NavPlacement = "footer" | "sidebar";
-
-function PrototypeSidebar({ nav }: { nav: NavPlacement }) {
+function PrototypeSidebar() {
   const { isMobile } = useSidebar();
 
   return (
@@ -88,17 +86,6 @@ function PrototypeSidebar({ nav }: { nav: NavPlacement }) {
                   <span>Skills</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              {nav === "sidebar" && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive
-                    render={<Link href="/settings-prototype" />}
-                  >
-                    <GearSixIcon />
-                    <span>Settings</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -110,6 +97,15 @@ function PrototypeSidebar({ nav }: { nav: NavPlacement }) {
                 <SidebarMenuButton render={<Link href="/admin/users" />}>
                   <UsersIcon />
                   <span>People</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive
+                  render={<Link href="/settings-prototype" />}
+                >
+                  <GearSixIcon />
+                  <span>Settings</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -152,17 +148,6 @@ function PrototypeSidebar({ nav }: { nav: NavPlacement }) {
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                {nav === "footer" && (
-                  <>
-                    <DropdownMenuItem
-                      render={<Link href="/settings-prototype" />}
-                    >
-                      <GearSixIcon />
-                      Settings
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
                 <DropdownMenuItem>
                   <SignOutIcon />
                   Log out
@@ -176,16 +161,10 @@ function PrototypeSidebar({ nav }: { nav: NavPlacement }) {
   );
 }
 
-export function PrototypeShell({
-  children,
-  nav,
-}: {
-  children: React.ReactNode;
-  nav: NavPlacement;
-}) {
+export function PrototypeShell({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
-      <PrototypeSidebar nav={nav} />
+      <PrototypeSidebar />
       <SidebarInset className="h-svh min-w-0">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
