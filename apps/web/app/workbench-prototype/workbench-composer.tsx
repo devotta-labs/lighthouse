@@ -30,11 +30,8 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import {
@@ -69,7 +66,7 @@ const HARNESS_ITEMS = Object.fromEntries(
 export function WorkbenchComposer({
   chipStyle = "toggles",
   className,
-  placeholder = "What should the agent do in DHIS2?",
+  placeholder = "Describe the task\u2026",
   defaultText = "",
   autoFocus = false,
 }: {
@@ -148,9 +145,6 @@ export function WorkbenchComposer({
               </PromptInputActionMenuTrigger>
               <PromptInputActionMenuContent>
                 <PromptInputActionAddAttachments label="Attach files" />
-                <div className="px-2 pt-1 pb-1.5 text-[11px] text-muted-foreground">
-                  Files land in <code>./attachments/</code> inside the sandbox.
-                </div>
               </PromptInputActionMenuContent>
             </PromptInputActionMenu>
           </PromptInputTools>
@@ -288,9 +282,6 @@ function VersionMenu({
         }
       />
       <DropdownMenuContent align="start" className="min-w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Version</DropdownMenuLabel>
-        </DropdownMenuGroup>
         <DropdownMenuRadioGroup
           onValueChange={(value) => onPick(value as Version)}
           value={version}
@@ -303,12 +294,7 @@ function VersionMenu({
                 key={candidate}
                 value={candidate}
               >
-                <span>{versionLabel(candidate)}</span>
-                {!allowed && (
-                  <span className="ml-auto pl-4 text-[10px] text-muted-foreground">
-                    older than {versionLabel(database.baseVersion)} base
-                  </span>
-                )}
+                {versionLabel(candidate)}
               </DropdownMenuRadioItem>
             );
           })}
@@ -336,9 +322,6 @@ function DatabaseMenu({
         }
       />
       <DropdownMenuContent align="start" className="min-w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Database</DropdownMenuLabel>
-        </DropdownMenuGroup>
         <DropdownMenuRadioGroup
           onValueChange={(value) => onPick(databaseById(String(value)))}
           value={database.id}
@@ -352,10 +335,6 @@ function DatabaseMenu({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
-          Manage databases on the Settings page.
-        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );
