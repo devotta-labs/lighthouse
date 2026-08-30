@@ -18,10 +18,14 @@ import {
   artifactsForStatus,
   FAILURE_MESSAGE,
   RUN,
-  type RunTurn,
   turnsForStatus,
 } from "./run-fixture";
-import { ARTIFACT_ICONS, FailureMarker, TurnBlocks } from "./transcript";
+import {
+  ARTIFACT_ICONS,
+  FailureMarker,
+  PromptBubble,
+  TurnBlocks,
+} from "./transcript";
 
 export function VariantB({ status }: { status: RunStatus }) {
   const turns = turnsForStatus(status);
@@ -29,40 +33,37 @@ export function VariantB({ status }: { status: RunStatus }) {
   const terminal = status === "ended" || status === "failed";
 
   return (
-    <div className="flex h-full min-h-0">
-      <section className="flex min-w-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-8">
-            {turns.map((turn, index) => (
-              <TurnSection
-                key={turn.id}
-                number={index + 1}
+    <div className="relative flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto xl:pr-96">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8">
+          {turns.map((turn, index) => (
+            <div className="flex flex-col gap-6" key={turn.id}>
+              <PromptBubble text={turn.prompt} />
+              <TurnBlocks
+                blocks={turn.blocks}
                 streaming={index === turns.length - 1 && status === "running"}
-                turn={turn}
               />
-            ))}
-            {status === "failed" && <FailureMarker text={FAILURE_MESSAGE} />}
-            {status === "ended" && (
-              <p className="border-t pt-4 text-center text-muted-foreground text-xs">
-                Run ended — the sandbox was destroyed
-              </p>
-            )}
+            </div>
+          ))}
+          {status === "failed" && <FailureMarker text={FAILURE_MESSAGE} />}
+          {status === "ended" && (
+            <p className="border-t pt-4 text-center text-muted-foreground text-xs">
+              Run ended — the sandbox was destroyed
+            </p>
+          )}
+        </div>
+      </div>
+      {!terminal && (
+        <div className="shrink-0 px-4 pb-4 xl:pr-96">
+          <div className="mx-auto max-w-3xl">
+            <FollowUpComposer status={status} />
           </div>
         </div>
-        {!terminal && (
-          <div className="shrink-0 px-4 pb-4">
-            <div className="mx-auto max-w-3xl">
-              <FollowUpComposer status={status} />
-            </div>
-          </div>
-        )}
-      </section>
-      <aside className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l p-4">
+      )}
+      <aside className="absolute top-4 right-4 hidden max-h-[calc(100%-2rem)] w-80 flex-col gap-5 overflow-y-auto rounded-lg border bg-background p-4 shadow-sm xl:flex">
         <StatusCard status={status} />
         <section>
-          <h3 className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            Details
-          </h3>
+          <h3 className="mb-2 font-medium text-sm">Details</h3>
           <dl className="space-y-2 text-sm">
             <MetaRow label="Version" value={versionLabel(RUN.version)} />
             <MetaRow
@@ -83,9 +84,7 @@ export function VariantB({ status }: { status: RunStatus }) {
           </dl>
         </section>
         <section>
-          <h3 className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            Artifacts
-          </h3>
+          <h3 className="mb-2 font-medium text-sm">Artifacts</h3>
           {artifacts.length === 0 ? (
             <p className="text-muted-foreground text-xs">No artifacts yet</p>
           ) : (
@@ -114,35 +113,6 @@ export function VariantB({ status }: { status: RunStatus }) {
         </section>
       </aside>
     </div>
-  );
-}
-
-function TurnSection({
-  turn,
-  number,
-  streaming,
-}: {
-  turn: RunTurn;
-  number: number;
-  streaming: boolean;
-}) {
-  return (
-    <section>
-      <div className="mb-3 flex items-center gap-3">
-        <span className="shrink-0 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-          Turn {number}
-        </span>
-        <span className="h-px flex-1 bg-border" />
-        <span className="shrink-0 text-muted-foreground text-xs">
-          {formatRelative(turn.startedAt)}
-          {turn.workedFor === null ? "" : ` · worked for ${turn.workedFor}`}
-        </span>
-      </div>
-      <blockquote className="mb-4 border-l-2 pl-3 text-sm leading-relaxed">
-        {turn.prompt}
-      </blockquote>
-      <TurnBlocks blocks={turn.blocks} streaming={streaming} />
-    </section>
   );
 }
 
