@@ -2,6 +2,7 @@
 
 import {
   CaretUpDownIcon,
+  FlaskIcon,
   KanbanIcon,
   SignOutIcon,
   SparkleIcon,
@@ -86,6 +87,15 @@ export function AppSidebar() {
                 >
                   <SparkleIcon />
                   <span>Skills</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={pathname.startsWith("/workbench")}
+                  render={<Link href="/workbench-prototype" />}
+                >
+                  <FlaskIcon />
+                  <span>Workbench</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
