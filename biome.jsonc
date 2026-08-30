@@ -72,6 +72,15 @@
       }
     },
     {
+      "includes": ["apps/web/components/ai-elements/queue.tsx"],
+      "linter": {
+        "rules": {
+          "performance": { "noImgElement": "off" },
+          "style": { "useConsistentTypeDefinitions": "off" }
+        }
+      }
+    },
+    {
       "includes": [
         "apps/web/components/issue-dialog.tsx",
         "apps/web/components/ticket-dialog.tsx"
