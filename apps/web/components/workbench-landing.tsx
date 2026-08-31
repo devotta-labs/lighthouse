@@ -358,9 +358,8 @@ export function WorkbenchLanding({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete run?</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteTarget
-                ? `“${deleteTarget.name}” and its transcript and artifacts will be permanently deleted. Any active work will be stopped. This action cannot be undone.`
-                : "This run will be permanently deleted. This action cannot be undone."}
+              This permanently deletes the run and its data. Active work will be
+              stopped. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
