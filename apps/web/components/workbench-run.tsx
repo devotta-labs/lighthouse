@@ -3,8 +3,6 @@
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   DotsThreeIcon,
-  DownloadSimpleIcon,
-  FileIcon,
   PlayIcon,
   StopCircleIcon,
   TrashIcon,
@@ -24,11 +22,11 @@ import {
   MarkerIcon,
 } from "@workspace/ui/components/marker";
 import type { Preloaded } from "convex/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ArtifactGallery } from "@/components/artifact-gallery";
 import { HARNESS_LABELS } from "@/components/harness-icon";
 import { WorkbenchComposer } from "@/components/workbench-composer";
 import { WorkbenchStatusPill } from "@/components/workbench-status";
@@ -245,30 +243,7 @@ export function WorkbenchRun({
           {artifacts.length === 0 ? (
             <p className="text-muted-foreground text-xs">No artifacts yet</p>
           ) : (
-            <ul className="divide-y border">
-              {artifacts.map((artifact) => (
-                <li key={artifact._id}>
-                  {artifact.url ? (
-                    <Link
-                      className="flex items-center gap-2 px-2.5 py-2 text-sm transition-colors hover:bg-accent/50"
-                      href={artifact.url}
-                      rel="noopener"
-                      target="_blank"
-                    >
-                      <FileIcon className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {artifact.displayName}
-                      </span>
-                      <DownloadSimpleIcon className="size-4" />
-                    </Link>
-                  ) : (
-                    <span className="block px-2.5 py-2 text-muted-foreground text-sm">
-                      {artifact.displayName}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <ArtifactGallery artifacts={artifacts} />
           )}
         </section>
       </aside>
