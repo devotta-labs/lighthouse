@@ -2,8 +2,10 @@
 
 import {
   ArrowUpIcon,
+  AsteriskIcon,
   CaretDownIcon,
   DatabaseIcon,
+  OpenAiLogoIcon,
   PaperclipIcon,
   PlusIcon,
   StackIcon,
@@ -53,6 +55,20 @@ const supportsVersion = (
 ): boolean =>
   versionRank(version) >= versionRank(lineForPatch(database.baseVersion));
 
+const firstSupportedVersion = (
+  database: WorkbenchDatabase | undefined
+): Dhis2VersionKey =>
+  DHIS2_VERSIONS.find(
+    (candidate) => !database || supportsVersion(database, candidate.key)
+  )?.key ?? DHIS2_VERSIONS[0].key;
+
+const HarnessLogo = ({ harness }: { harness: ExecutionHarnessProvider }) =>
+  harness === "claude-code" ? (
+    <AsteriskIcon aria-hidden className="size-4 text-[#D97757]" weight="bold" />
+  ) : (
+    <OpenAiLogoIcon aria-hidden className="size-4" />
+  );
+
 const uploadAttachments = async (
   files: readonly File[],
   generateUploadUrl: () => Promise<string>
@@ -97,7 +113,9 @@ export function WorkbenchComposer({
   const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>(
     databases?.[0]?._id
   );
-  const [version, setVersion] = useState<Dhis2VersionKey>("2.43");
+  const [version, setVersion] = useState<Dhis2VersionKey>(() =>
+    firstSupportedVersion(databases?.[0])
+  );
   const selectedDatabase = databases?.find(
     (database) => database._id === databaseId
   );
@@ -226,11 +244,7 @@ export function WorkbenchComposer({
                     return;
                   }
                   setDatabaseId(next._id);
-                  if (!supportsVersion(next, version)) {
-                    setVersion(
-                      lineForPatch(next.baseVersion) as Dhis2VersionKey
-                    );
-                  }
+                  setVersion(firstSupportedVersion(next));
                 }}
                 value={databaseId}
               >
@@ -311,6 +325,7 @@ export function WorkbenchComposer({
               <DropdownMenuTrigger
                 render={
                   <Button size="sm" type="button" variant="ghost">
+                    <HarnessLogo harness={harness} />
                     {harness === "claude-code" ? "Claude Code" : "Codex"}
                     <CaretDownIcon />
                   </Button>
@@ -324,9 +339,11 @@ export function WorkbenchComposer({
                   value={harness}
                 >
                   <DropdownMenuRadioItem value="claude-code">
+                    <HarnessLogo harness="claude-code" />
                     Claude Code
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="codex">
+                    <HarnessLogo harness="codex" />
                     Codex
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
