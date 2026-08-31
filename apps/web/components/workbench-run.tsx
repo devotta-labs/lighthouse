@@ -230,7 +230,7 @@ export function WorkbenchRun({
         </section>
         <section>
           <h3 className="mb-2 font-medium text-sm">Details</h3>
-          <dl className="space-y-2 text-sm">
+          <dl className="space-y-2 text-xs">
             <MetaRow label="Version" value={run.version} />
             <MetaRow label="Database" value={run.databaseName} />
             <MetaRow label="Harness" value={HARNESS_LABELS[run.harness]} />
