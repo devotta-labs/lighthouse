@@ -6,6 +6,8 @@ import {
   BrainIcon,
   CaretRightIcon,
   CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
   FileTextIcon,
   FlagCheckeredIcon,
   GlobeIcon,
@@ -52,7 +54,7 @@ import {
   type ToolUIPart,
 } from "ai";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { formatDuration } from "@/lib/format-duration";
@@ -101,6 +103,8 @@ const LAYOUT_TRANSITION = {
   duration: 0.22,
   ease: [0.32, 0.72, 0, 1] as const,
 };
+
+const COPY_CONFIRMATION_MS = 1500;
 
 const isPendingTool = (part: TriageToolPart) =>
   PENDING_TOOL_STATES.has(part.state);
@@ -603,31 +607,69 @@ function ActivityGroup({ items }: { items: ActivityItem[] }) {
 
 export function UserPrompt({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const resetCopiedTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const clampable = text.length > 400;
+
+  useEffect(
+    () => () => {
+      clearTimeout(resetCopiedTimeout.current);
+    },
+    []
+  );
+
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      clearTimeout(resetCopiedTimeout.current);
+      resetCopiedTimeout.current = setTimeout(
+        () => setCopied(false),
+        COPY_CONFIRMATION_MS
+      );
+    } catch {
+      setCopied(false);
+    }
+  };
+
   return (
     <Message align="end">
       <MessageContent>
-        <Bubble align="end" className="max-w-[85%]" variant="muted">
-          <BubbleContent className="rounded-lg px-3.5 py-2.5">
-            <p
-              className={cn(
-                "whitespace-pre-wrap break-words text-sm leading-relaxed",
-                clampable && !expanded && "line-clamp-6"
-              )}
-            >
-              {text}
-            </p>
-            {clampable && (
-              <button
-                className="mt-1.5 font-medium text-muted-foreground text-xs transition-colors hover:text-foreground"
-                onClick={() => setExpanded((value) => !value)}
-                type="button"
+        <div className="flex w-full flex-col items-end gap-1">
+          <Bubble align="end" className="max-w-[85%]" variant="muted">
+            <BubbleContent className="rounded-lg px-3.5 py-2.5">
+              <p
+                className={cn(
+                  "whitespace-pre-wrap break-words text-sm leading-relaxed",
+                  clampable && !expanded && "line-clamp-6"
+                )}
               >
-                {expanded ? "Show less" : "Show more"}
-              </button>
+                {text}
+              </p>
+              {clampable && (
+                <button
+                  className="mt-1.5 font-medium text-muted-foreground text-xs transition-colors hover:text-foreground"
+                  onClick={() => setExpanded((value) => !value)}
+                  type="button"
+                >
+                  {expanded ? "Show less" : "Show more"}
+                </button>
+              )}
+            </BubbleContent>
+          </Bubble>
+          <button
+            aria-label={copied ? "Copied message" : "Copy message"}
+            className="flex size-5 items-center justify-center rounded-sm text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground"
+            onClick={copyPrompt}
+            type="button"
+          >
+            {copied ? (
+              <CheckIcon className="size-3" weight="bold" />
+            ) : (
+              <CopyIcon className="size-3" />
             )}
-          </BubbleContent>
-        </Bubble>
+          </button>
+        </div>
       </MessageContent>
     </Message>
   );
