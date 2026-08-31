@@ -131,7 +131,7 @@ export function WorkbenchRun({
         <div className="shrink-0 px-4 pb-4 xl:pr-96">
           <div className="mx-auto max-w-3xl">
             {queuedTurns.length > 0 && (
-              <div className="border border-b-0 bg-background px-3 py-2">
+              <div className="mx-auto w-[95%] border border-b-0 bg-background px-3 py-2">
                 <p className="mb-1.5 font-medium text-muted-foreground text-xs">
                   {queuedTurns.length} queued
                 </p>
