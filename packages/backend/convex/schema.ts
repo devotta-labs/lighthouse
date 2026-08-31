@@ -27,6 +27,21 @@ export const executionHarnessProvider = v.union(
   v.literal("codex")
 );
 
+export const workbenchRunStatus = v.union(
+  v.literal("running"),
+  v.literal("idle"),
+  v.literal("ended"),
+  v.literal("failed")
+);
+
+export const workbenchTurnStatus = v.union(
+  v.literal("queued"),
+  v.literal("running"),
+  v.literal("finished"),
+  v.literal("cancelled"),
+  v.literal("failed")
+);
+
 export const overallVerdict = v.union(
   v.literal("reproduced"),
   v.literal("notReproducible"),
@@ -123,13 +138,15 @@ export default defineSchema({
     displayName: v.string(),
     fileName: v.string(),
     fileType: v.string(),
-    runId: v.id("triageRuns"),
+    runId: v.union(v.id("triageRuns"), v.id("workbenchRuns")),
     storageId: v.id("_storage"),
   }).index("by_runId", ["runId"]),
 
   codexCredentials: defineTable({
     authJson: v.string(),
-    leasedByRunId: v.optional(v.id("triageRuns")),
+    leasedByRunId: v.optional(
+      v.union(v.id("triageRuns"), v.id("workbenchRuns"))
+    ),
     name: v.string(),
     updatedAt: v.number(),
   })
@@ -200,6 +217,53 @@ export default defineSchema({
     .index("by_ticketId", ["ticketId"])
     .index("by_status", ["status"])
     .index("by_harness_and_status", ["harness", "status"]),
+
+  databases: defineTable({
+    addedByUserId: v.string(),
+    baseVersion: v.string(),
+    dumpUrl: v.string(),
+    name: v.string(),
+  }),
+
+  workbenchRuns: defineTable({
+    codexAuthJson: v.optional(v.string()),
+    databaseId: v.id("databases"),
+    databaseName: v.string(),
+    dumpUrl: v.string(),
+    externalSandboxName: v.optional(v.string()),
+    harness: executionHarnessProvider,
+    idleStopScheduledId: v.optional(v.id("_scheduled_functions")),
+    lastTurnFinishedAt: v.optional(v.number()),
+    prompt: v.string(),
+    sandboxState: v.union(v.literal("running"), v.literal("stopped")),
+    startedByUserId: v.string(),
+    status: workbenchRunStatus,
+    version: v.string(),
+    workflowCapabilityHash: v.string(),
+  })
+    .index("by_status", ["status", "lastTurnFinishedAt"])
+    .index("by_startedByUserId", ["startedByUserId"]),
+
+  workbenchTurns: defineTable({
+    attachments: v.optional(
+      v.array(
+        v.object({
+          fileName: v.string(),
+          storageId: v.id("_storage"),
+        })
+      )
+    ),
+    error: v.optional(v.string()),
+    finishedAt: v.optional(v.number()),
+    index: v.number(),
+    prompt: v.string(),
+    resumeFrom: v.optional(v.any()),
+    runId: v.id("workbenchRuns"),
+    startedAt: v.number(),
+    status: workbenchTurnStatus,
+    workflowCapabilityHash: v.optional(v.string()),
+    workflowRunId: v.optional(v.string()),
+  }).index("by_runId", ["runId", "index"]),
 
   userProfiles: defineTable({
     onboardingCompletedAt: v.optional(v.number()),

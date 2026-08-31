@@ -7,18 +7,20 @@ export interface CodexCredentialLease {
   credentialId: Id<"codexCredentials">;
 }
 
+export type CredentialLeaseRunId = Id<"triageRuns"> | Id<"workbenchRuns">;
+
 export function createCodexCredentialPool(
   client: ConvexHttpClient,
   secret: string
 ) {
   return {
     acquire: async (
-      runId: Id<"triageRuns">
+      runId: CredentialLeaseRunId
     ): Promise<CodexCredentialLease | null> =>
       await client.mutation(api.codexCredentials.acquire, { runId, secret }),
 
     release: async (
-      runId: Id<"triageRuns">,
+      runId: CredentialLeaseRunId,
       lease: CodexCredentialLease
     ): Promise<void> => {
       await client.mutation(api.codexCredentials.release, {
@@ -29,7 +31,7 @@ export function createCodexCredentialPool(
     },
 
     saveAndRelease: async (
-      runId: Id<"triageRuns">,
+      runId: CredentialLeaseRunId,
       lease: CodexCredentialLease,
       authJson: string
     ): Promise<void> => {
@@ -42,7 +44,7 @@ export function createCodexCredentialPool(
     },
 
     save: async (
-      runId: Id<"triageRuns">,
+      runId: CredentialLeaseRunId,
       lease: CodexCredentialLease,
       authJson: string
     ): Promise<void> => {
@@ -55,3 +57,5 @@ export function createCodexCredentialPool(
     },
   };
 }
+
+export type CodexCredentialPool = ReturnType<typeof createCodexCredentialPool>;

@@ -2,6 +2,8 @@ import { v } from "convex/values";
 
 import { env, mutation, query } from "./_generated/server";
 
+const runId = v.union(v.id("triageRuns"), v.id("workbenchRuns"));
+
 function authorize(secret: string): void {
   if (!env.CODEX_CREDENTIAL_POOL_SECRET) {
     throw new Error("CODEX_CREDENTIAL_POOL_SECRET is not configured in Convex");
@@ -56,7 +58,7 @@ export const put = mutation({
 
 export const acquire = mutation({
   args: {
-    runId: v.id("triageRuns"),
+    runId,
     secret: v.string(),
   },
   handler: async (ctx, args) => {
@@ -85,7 +87,11 @@ export const acquire = mutation({
           continue;
         }
         const leaseholder = await ctx.db.get(credential.leasedByRunId);
-        if (!leaseholder || leaseholder.status === "failed") {
+        if (
+          !leaseholder ||
+          leaseholder.status === "failed" ||
+          leaseholder.status === "ended"
+        ) {
           available = credential;
           break;
         }
@@ -108,7 +114,7 @@ export const saveAndRelease = mutation({
   args: {
     authJson: v.string(),
     credentialId: v.id("codexCredentials"),
-    runId: v.id("triageRuns"),
+    runId,
     secret: v.string(),
   },
   handler: async (ctx, args) => {
@@ -131,7 +137,7 @@ export const save = mutation({
   args: {
     authJson: v.string(),
     credentialId: v.id("codexCredentials"),
-    runId: v.id("triageRuns"),
+    runId,
     secret: v.string(),
   },
   handler: async (ctx, args) => {
@@ -151,7 +157,7 @@ export const save = mutation({
 export const release = mutation({
   args: {
     credentialId: v.id("codexCredentials"),
-    runId: v.id("triageRuns"),
+    runId,
     secret: v.string(),
   },
   handler: async (ctx, args) => {

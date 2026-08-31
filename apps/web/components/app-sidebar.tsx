@@ -2,9 +2,11 @@
 
 import {
   CaretUpDownIcon,
+  GearIcon,
   KanbanIcon,
   SignOutIcon,
   SparkleIcon,
+  TerminalWindowIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
 import { api } from "@workspace/backend/convex/_generated/api";
@@ -79,6 +81,15 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
+                  isActive={pathname.startsWith("/workbench")}
+                  render={<Link href="/workbench" />}
+                >
+                  <TerminalWindowIcon />
+                  <span>Workbench</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
                   isActive={
                     pathname === "/skills" || pathname.startsWith("/skills/")
                   }
@@ -103,6 +114,15 @@ export function AppSidebar() {
                   >
                     <UsersIcon />
                     <span>People</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/settings"}
+                    render={<Link href="/settings" />}
+                  >
+                    <GearIcon />
+                    <span>Settings</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>

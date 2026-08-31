@@ -73,3 +73,24 @@ export async function requireRunCapability(
 
   return run;
 }
+
+export async function requireWorkbenchTurnCapability(
+  ctx: RunAuthContext,
+  turnId: Id<"workbenchTurns">,
+  workflowToken: string
+) {
+  const turn = await ctx.db.get(turnId);
+  if (
+    !(
+      turn?.workflowCapabilityHash &&
+      constantTimeEqual(
+        await sha256(workflowToken),
+        turn.workflowCapabilityHash
+      )
+    )
+  ) {
+    throw new Error("Not authenticated");
+  }
+
+  return turn;
+}

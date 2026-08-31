@@ -1,7 +1,7 @@
 import {
+  type Dhis2Attachment,
   planAttachmentFiles,
-  type TriageAttachment,
-} from "../sandbox/attachments.ts";
+} from "@workspace/dhis2-agent-core";
 import { adfToText } from "./adf.ts";
 
 export const JIRA_BASE_URL = "https://dhis2.atlassian.net";
@@ -50,7 +50,7 @@ export function issueDescription(issue: JiraIssue): string {
   return adfToText(issue.fields.description);
 }
 
-export function issueAttachments(issue: JiraIssue): TriageAttachment[] {
+export function issueAttachments(issue: JiraIssue): Dhis2Attachment[] {
   return (issue.fields.attachment ?? []).map((attachment) => ({
     filename: attachment.filename,
     mimeType: attachment.mimeType,

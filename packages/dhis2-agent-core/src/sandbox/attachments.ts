@@ -6,7 +6,7 @@ type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
 >[0]["session"];
 
-export interface TriageAttachment {
+export interface Dhis2Attachment {
   filename: string;
   mimeType: string;
   size: number;
@@ -17,7 +17,7 @@ export const ATTACHMENTS_DIR = "attachments";
 
 const PROVISIONED_MARKER = ".provisioned";
 
-export type PlannedAttachment = TriageAttachment & { path: string };
+export type PlannedAttachment = Dhis2Attachment & { path: string };
 
 function sanitizeFilename(filename: string): string {
   const base = posix
@@ -27,7 +27,7 @@ function sanitizeFilename(filename: string): string {
 }
 
 export function planAttachmentFiles(
-  attachments: readonly TriageAttachment[]
+  attachments: readonly Dhis2Attachment[]
 ): PlannedAttachment[] {
   const used = new Set<string>();
   return attachments.map((attachment) => {
@@ -49,7 +49,7 @@ export async function provisionAttachments({
 }: {
   session: SandboxSession;
   sessionWorkDir: string;
-  attachments: readonly TriageAttachment[];
+  attachments: readonly Dhis2Attachment[];
   abortSignal?: AbortSignal;
 }): Promise<void> {
   if (attachments.length === 0) {
@@ -62,12 +62,27 @@ export async function provisionAttachments({
     PROVISIONED_MARKER
   );
   const marker = await session.readTextFile({ abortSignal, path: markerPath });
-  if (marker !== null && marker !== undefined) {
-    return;
+  let provisioned = new Set<string>();
+  if (marker) {
+    try {
+      const paths = JSON.parse(marker) as unknown;
+      if (Array.isArray(paths)) {
+        provisioned = new Set(
+          paths.filter((path): path is string => typeof path === "string")
+        );
+      }
+    } catch {
+      provisioned = new Set();
+    }
   }
 
+  const planned = planAttachmentFiles(attachments);
+  const pending = planned.filter(
+    (attachment) => !provisioned.has(attachment.path)
+  );
+
   await Promise.all(
-    planAttachmentFiles(attachments).map(async (attachment) => {
+    pending.map(async (attachment) => {
       const response = await fetch(attachment.url, { signal: abortSignal });
       if (!response.ok) {
         throw new Error(
@@ -84,7 +99,10 @@ export async function provisionAttachments({
 
   await session.writeTextFile({
     abortSignal,
-    content: "",
+    content: JSON.stringify([
+      ...provisioned,
+      ...pending.map((attachment) => attachment.path),
+    ]),
     path: markerPath,
   });
 }

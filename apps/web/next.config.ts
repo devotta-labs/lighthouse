@@ -6,9 +6,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
       "../../pnpm-workspace.yaml",
-      "../../packages/triage-agent/bootstrap/*.sh",
-      "../../packages/triage-agent/dhis2/**/*",
-      "../../packages/triage-agent/src/skills/screen-recording/*.mjs",
+      "../../packages/dhis2-agent-core/bootstrap/*.sh",
+      "../../packages/dhis2-agent-core/dhis2/**/*",
+      "../../packages/dhis2-agent-core/src/skills/screen-recording/*.mjs",
     ],
   },
   outputFileTracingRoot: resolve(process.cwd(), "../.."),
@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
   ],
   transpilePackages: [
     "@workspace/backend",
+    "@workspace/dhis2-agent-core",
     "@workspace/ui",
     "@workspace/triage-agent",
   ],

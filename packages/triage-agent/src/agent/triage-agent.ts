@@ -4,6 +4,7 @@ import {
   type HarnessDiagnostic,
 } from "@ai-sdk/harness/agent";
 import type { Sandbox } from "@vercel/sandbox";
+import type { Dhis2Attachment } from "@workspace/dhis2-agent-core";
 import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai";
 
 import {
@@ -14,7 +15,6 @@ import {
   type ExecutionHarnessReasoningEffort,
   withCodexAuthCheckpoint,
 } from "../harness/index.ts";
-import type { TriageAttachment } from "../sandbox/attachments.ts";
 import { createDhis2SandboxConfig } from "../sandbox/dhis2-sandbox.ts";
 import { createTriageSandboxProvider } from "../sandbox/provider.ts";
 import { TRIAGE_SKILLS } from "../skills/index.ts";
@@ -23,7 +23,7 @@ import type { createTriageTools } from "./tools.ts";
 
 interface SharedTriageAgentOptions<TOOLS extends ToolSet> {
   additionalInstructions?: string;
-  attachments?: readonly TriageAttachment[];
+  attachments?: readonly Dhis2Attachment[];
   codexAuth?: {
     authJson: string;
     checkpoint: (authJson: string) => Promise<void>;
