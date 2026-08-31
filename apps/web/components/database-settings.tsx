@@ -97,10 +97,10 @@ export function DatabaseSettings({
             Databases
           </span>
           <span className="border-transparent border-l-2 px-3 py-1.5 text-muted-foreground text-sm">
-            Harnesses <span className="ml-1.5 text-[10px] uppercase">soon</span>
+            Harnesses
           </span>
           <span className="border-transparent border-l-2 px-3 py-1.5 text-muted-foreground text-sm">
-            Sandboxes <span className="ml-1.5 text-[10px] uppercase">soon</span>
+            Sandboxes
           </span>
         </nav>
         <section className="flex min-w-0 flex-col gap-3">
@@ -201,12 +201,6 @@ export function DatabaseSettings({
               />
             </div>
           </TooltipProvider>
-          {databases.length === 0 && (
-            <p className="text-muted-foreground text-xs">
-              No databases yet — the Workbench has nothing to offer until one is
-              added.
-            </p>
-          )}
         </section>
       </div>
     </div>
