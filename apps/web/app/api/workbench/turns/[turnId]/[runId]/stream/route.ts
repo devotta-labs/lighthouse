@@ -10,12 +10,12 @@ const turnIndexSchema = z.coerce.number().int().positive();
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ runId: string; turnIndex: string }> }
+  { params }: { params: Promise<{ runId: string; turnId: string }> }
 ) {
   if (!(await isAuthenticated())) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const { runId, turnIndex: rawTurnIndex } = await params;
+  const { runId, turnId: rawTurnIndex } = await params;
   const turnIndex = turnIndexSchema.safeParse(rawTurnIndex);
   if (!turnIndex.success) {
     return Response.json({ error: "Invalid turn index" }, { status: 404 });
