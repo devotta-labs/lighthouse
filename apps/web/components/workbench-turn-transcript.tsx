@@ -110,51 +110,53 @@ function StreamedTurn({
     transport,
   });
   const streaming = status === "submitted" || status === "streaming";
+  const agentMessages = useMemo(() => {
+    const byId = new Map<string, TriageUIMessage>();
+    for (const message of messages) {
+      if (message.role !== "user") {
+        byId.set(message.id, message);
+      }
+    }
+    return [...byId.values()];
+  }, [messages]);
 
   return (
     <div className="flex flex-col gap-4">
-      {messages.map((message) => {
-        if (message.role === "user") {
-          return null;
-        }
-        return (
-          <div className="flex flex-col gap-3" key={message.id}>
-            {message.parts.map((rawPart, index) => {
-              const part = rawPart as TranscriptPart;
-              const key = `${message.id}-${part.type}-${index}`;
-              if (part.type === "text" && part.text) {
-                return <Response key={key}>{part.text}</Response>;
-              }
-              if (part.type === "reasoning" && part.text) {
-                return (
-                  <details className="text-muted-foreground text-xs" key={key}>
-                    <summary className="cursor-pointer">
-                      Agent reasoning
-                    </summary>
-                    <p className="mt-2 whitespace-pre-wrap">{part.text}</p>
-                  </details>
-                );
-              }
-              if (part.type.startsWith("tool-")) {
-                return (
-                  <Marker key={key}>
-                    <MarkerContent>{labelForToolPart(part)}</MarkerContent>
-                  </Marker>
-                );
-              }
-              return null;
-            })}
-          </div>
-        );
-      })}
-      {messages.length === 0 && turnStatus === "running" && !error && (
+      {agentMessages.map((message) => (
+        <div className="flex flex-col gap-3" key={message.id}>
+          {message.parts.map((rawPart, index) => {
+            const part = rawPart as TranscriptPart;
+            const key = `${message.id}-${part.type}-${index}`;
+            if (part.type === "text" && part.text) {
+              return <Response key={key}>{part.text}</Response>;
+            }
+            if (part.type === "reasoning" && part.text) {
+              return (
+                <details className="text-muted-foreground text-xs" key={key}>
+                  <summary className="cursor-pointer">Agent reasoning</summary>
+                  <p className="mt-2 whitespace-pre-wrap">{part.text}</p>
+                </details>
+              );
+            }
+            if (part.type.startsWith("tool-")) {
+              return (
+                <Marker key={key}>
+                  <MarkerContent>{labelForToolPart(part)}</MarkerContent>
+                </Marker>
+              );
+            }
+            return null;
+          })}
+        </div>
+      ))}
+      {agentMessages.length === 0 && turnStatus === "running" && !error && (
         <Marker>
           <MarkerContent>
             Waiting for the first output from the agent…
           </MarkerContent>
         </Marker>
       )}
-      {streaming && (
+      {streaming && turnStatus === "running" && (
         <Marker>
           <MarkerIcon>
             <CircleNotchIcon className="animate-spin" />

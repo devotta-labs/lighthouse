@@ -285,13 +285,12 @@ export function WorkbenchComposer({
           className="hidden"
           multiple
           onChange={(event) => {
-            if (event.currentTarget.files) {
-              setFiles((current) => [
-                ...current,
-                ...Array.from(event.currentTarget.files ?? []),
-              ]);
+            const input = event.currentTarget;
+            const selected = Array.from(input.files ?? []);
+            if (selected.length > 0) {
+              setFiles((current) => [...current, ...selected]);
             }
-            event.currentTarget.value = "";
+            input.value = "";
           }}
           ref={fileInput}
           type="file"
