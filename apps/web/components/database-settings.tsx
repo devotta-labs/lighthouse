@@ -26,12 +26,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@workspace/ui/components/field";
+import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import {
   Select,
@@ -105,12 +100,6 @@ export function DatabaseSettings({
           </span>
         </nav>
         <section className="flex min-w-0 flex-col gap-3">
-          <div>
-            <h2 className="font-medium text-sm">Databases</h2>
-            <p className="mt-0.5 text-muted-foreground text-xs">
-              Public dumps offered when starting a Workbench run.
-            </p>
-          </div>
           <TooltipProvider>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {databases.map((database) => (
@@ -287,7 +276,6 @@ function AddDatabaseDialog({
                 type="url"
                 value={dumpUrl}
               />
-              <FieldDescription>Public .sql.gz</FieldDescription>
             </Field>
             <Field>
               <FieldLabel>Version</FieldLabel>
@@ -307,9 +295,6 @@ function AddDatabaseDialog({
                   ))}
                 </SelectContent>
               </Select>
-              <FieldDescription>
-                Offered on that version and newer, never older.
-              </FieldDescription>
             </Field>
           </FieldGroup>
           <DialogFooter>
