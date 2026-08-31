@@ -46,17 +46,39 @@ export function toWorkflowUsageSummary(
 
 function captureStreamResult(
   agent: HarnessWorkflowAgent,
-  capture: (result: HarnessWorkflowStreamResult) => void
+  capture: (result: HarnessWorkflowStreamResult) => void,
+  captureError: (error: string) => void
 ): HarnessWorkflowAgent {
+  const observe = (
+    result: HarnessWorkflowStreamResult
+  ): HarnessWorkflowStreamResult => ({
+    finishReason: result.finishReason,
+    totalUsage: result.totalUsage,
+    toUIMessageStream: () =>
+      result.toUIMessageStream().pipeThrough(
+        new TransformStream({
+          transform(chunk, controller) {
+            if (chunk.type === "error") {
+              const errorText = (chunk as { errorText?: unknown }).errorText;
+              if (typeof errorText === "string" && errorText.length > 0) {
+                captureError(errorText);
+              }
+            }
+            controller.enqueue(chunk);
+          },
+        })
+      ),
+  });
+
   return {
     continueStream: async (options) => {
-      const result = await agent.continueStream(options);
+      const result = observe(await agent.continueStream(options));
       capture(result);
       return result;
     },
     createSession: (options) => agent.createSession(options),
     stream: async (options) => {
-      const result = await agent.stream(options);
+      const result = observe(await agent.stream(options));
       capture(result);
       return result;
     },
@@ -74,12 +96,23 @@ export async function runHarnessTimeSlice(
 ): Promise<HarnessWorkflowState> {
   const { agent, onNativeUsage, ...timeSliceOptions } = options;
   let streamResult: HarnessWorkflowStreamResult | undefined;
+  let harnessError: string | undefined;
   const state = await runHarnessAgentTimeSlice({
     ...timeSliceOptions,
-    agent: captureStreamResult(agent, (result) => {
-      streamResult = result;
-    }),
+    agent: captureStreamResult(
+      agent,
+      (result) => {
+        streamResult = result;
+      },
+      (error) => {
+        harnessError ??= error;
+      }
+    ),
   });
+
+  if (state.status === "failed" && harnessError !== undefined) {
+    return { ...state, error: harnessError };
+  }
 
   if (
     state.status !== "finished" ||

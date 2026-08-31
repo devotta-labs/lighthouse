@@ -22,15 +22,19 @@ const continueFrom: HarnessV1ContinueTurnState = {
   type: "continue-turn",
 };
 
-function streamResult(usage: unknown): HarnessWorkflowStreamResult {
+function streamResult(
+  usage: unknown,
+  chunks: HarnessWorkflowChunk[] = [{ type: "start" }, { type: "finish" }]
+): HarnessWorkflowStreamResult {
   return {
     finishReason: Promise.resolve({ unified: "stop" }),
     totalUsage: Promise.resolve(usage),
     toUIMessageStream: () =>
       new ReadableStream<HarnessWorkflowChunk>({
         start(controller) {
-          controller.enqueue({ type: "start" });
-          controller.enqueue({ type: "finish" });
+          for (const chunk of chunks) {
+            controller.enqueue(chunk);
+          }
           controller.close();
         },
       }),
@@ -178,6 +182,39 @@ test("defers to native workflow usage when the upstream runner reports it", asyn
   });
   assert.equal(nativeUsageReports, 1);
   assert.equal(destroyed, 1);
+});
+
+test("preserves the underlying harness stream error", async () => {
+  const agent: HarnessWorkflowAgent = {
+    continueStream: async () => assert.fail("turn should not continue"),
+    createSession: async () =>
+      session({
+        onDestroy: () => {},
+        unfinished: false,
+      }),
+    stream: async () =>
+      streamResult(undefined, [
+        { type: "start" },
+        {
+          errorText: "Selected model is at capacity. Please try again.",
+          type: "error",
+        },
+        { type: "finish" },
+      ]),
+  };
+
+  const state = await runHarnessTimeSlice({
+    agent,
+    destroyOnFinish: true,
+    state: createHarnessWorkflowState({
+      prompt: "upgrade this database",
+      sessionId: "workbench-1",
+    }),
+    writable: new WritableStream(),
+  });
+
+  assert.equal(state.status, "failed");
+  assert.equal(state.error, "Selected model is at capacity. Please try again.");
 });
 
 test("normalizes finite flat AI SDK usage only", () => {

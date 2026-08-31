@@ -601,7 +601,7 @@ function ActivityGroup({ items }: { items: ActivityItem[] }) {
   );
 }
 
-function UserPrompt({ text }: { text: string }) {
+export function UserPrompt({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const clampable = text.length > 400;
   return (
@@ -633,7 +633,7 @@ function UserPrompt({ text }: { text: string }) {
   );
 }
 
-function TranscriptMessage({
+export function TranscriptMessage({
   message,
   streaming,
 }: {
@@ -681,7 +681,7 @@ function TranscriptMessage({
   );
 }
 
-function findFinalResponse(messages: TriageUIMessage[]) {
+export function findFinalResponse(messages: TriageUIMessage[]) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
     if (!message || message.role === "user") {
@@ -698,7 +698,7 @@ function findFinalResponse(messages: TriageUIMessage[]) {
   return null;
 }
 
-function WorkedForHeader({
+export function WorkedForHeader({
   label,
   open,
   onToggle,
@@ -724,13 +724,13 @@ function WorkedForHeader({
   );
 }
 
-function createRunStreamConnection(stage: "verifier" | "triage") {
+export function createTranscriptStreamConnection(api: string) {
   let controller: AbortController | null = null;
 
   const boundTransport = () => {
     const signal = controller?.signal;
     return new WorkflowChatTransport<TriageUIMessage>({
-      api: `/api/triage/stages/${stage}`,
+      api,
       fetch: (input, init) => fetch(input, { ...init, signal }),
     });
   };
@@ -767,7 +767,9 @@ export function RunTranscript({
   footer?: React.ReactNode;
   stage: "verifier" | "triage";
 }) {
-  const [connection] = useState(() => createRunStreamConnection(stage));
+  const [connection] = useState(() =>
+    createTranscriptStreamConnection(`/api/triage/stages/${stage}`)
+  );
   const [workOpen, setWorkOpen] = useState(false);
   const [loaderWord] = useState(
     () =>

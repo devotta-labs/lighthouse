@@ -1,94 +1,52 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { WorkflowChatTransport } from "@ai-sdk/workflow";
-import {
-  CheckCircleIcon,
-  CircleNotchIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
+import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { TriageUIMessage } from "@workspace/triage-agent";
-import { Bubble, BubbleContent } from "@workspace/ui/components/bubble";
 import {
   Marker,
   MarkerContent,
   MarkerIcon,
 } from "@workspace/ui/components/marker";
-import { Message, MessageContent } from "@workspace/ui/components/message";
+import { PixelLoader } from "@workspace/ui/components/pixel-loader";
 import { Response } from "@workspace/ui/components/response";
-import type { ChatTransport } from "ai";
 import { useEffect, useMemo, useState } from "react";
 
-interface TranscriptPart {
-  state?: string;
-  text?: string;
-  type: string;
-}
-
-const labelForToolPart = (part: TranscriptPart): string => {
-  const toolName = part.type.replace(/^tool-/, "").replace(/-/g, " ");
-  if (part.state === "output-available") {
-    return `Completed ${toolName}`;
-  }
-  if (part.state === "output-error") {
-    return `${toolName} failed`;
-  }
-  return `Using ${toolName}`;
-};
-
-const createTurnStreamConnection = (turnIndex: number) => {
-  let controller: AbortController | null = null;
-
-  const boundTransport = () => {
-    const signal = controller?.signal;
-    return new WorkflowChatTransport<TriageUIMessage>({
-      api: `/api/workbench/turns/${turnIndex}`,
-      fetch: (input, init) => fetch(input, { ...init, signal }),
-    });
-  };
-
-  const transport: ChatTransport<TriageUIMessage> = {
-    reconnectToStream: (options) => boundTransport().reconnectToStream(options),
-    sendMessages: (options) => boundTransport().sendMessages(options),
-  };
-
-  return {
-    connect: () => {
-      const current = new AbortController();
-      controller = current;
-      return () => current.abort();
-    },
-    transport,
-  };
-};
+import {
+  createTranscriptStreamConnection,
+  findFinalResponse,
+  TranscriptMessage,
+  UserPrompt,
+  WorkedForHeader,
+} from "@/components/run-transcript";
+import { formatDuration } from "@/lib/format-duration";
 
 export function WorkbenchTurnTranscript({
   error,
+  finishedAt,
   prompt,
+  startedAt,
   status,
   turnIndex,
   workflowRunId,
 }: {
   error?: string;
+  finishedAt?: number;
   prompt: string;
+  startedAt: number;
   status: "running" | "finished" | "cancelled" | "failed";
   turnIndex: number;
   workflowRunId?: string;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <Message align="end">
-        <MessageContent>
-          <Bubble align="end" variant="muted">
-            <BubbleContent className="whitespace-pre-wrap text-sm">
-              {prompt}
-            </BubbleContent>
-          </Bubble>
-        </MessageContent>
-      </Message>
+      <UserPrompt text={prompt} />
       {workflowRunId ? (
         <StreamedTurn
+          finishedAt={finishedAt}
+          startedAt={startedAt}
           status={status}
+          turnError={error}
           turnIndex={turnIndex}
           workflowRunId={workflowRunId}
         />
@@ -102,7 +60,7 @@ export function WorkbenchTurnTranscript({
           <MarkerContent>This turn was cancelled.</MarkerContent>
         </Marker>
       )}
-      {status === "failed" && (
+      {status === "failed" && !workflowRunId && (
         <Marker className="text-red-600">
           <MarkerIcon>
             <WarningCircleIcon />
@@ -115,15 +73,24 @@ export function WorkbenchTurnTranscript({
 }
 
 function StreamedTurn({
+  finishedAt,
   status: turnStatus,
+  startedAt,
+  turnError,
   turnIndex,
   workflowRunId,
 }: {
+  finishedAt?: number;
   status: "running" | "finished" | "cancelled" | "failed";
+  startedAt: number;
+  turnError?: string;
   turnIndex: number;
   workflowRunId: string;
 }) {
-  const [connection] = useState(() => createTurnStreamConnection(turnIndex));
+  const [connection] = useState(() =>
+    createTranscriptStreamConnection(`/api/workbench/turns/${turnIndex}`)
+  );
+  const [workOpen, setWorkOpen] = useState(false);
 
   useEffect(() => connection.connect(), [connection]);
 
@@ -138,39 +105,38 @@ function StreamedTurn({
     () => messages.filter((message) => message.role !== "user"),
     [messages]
   );
+  const collapsed =
+    turnStatus === "finished" && !streaming && agentMessages.length > 0;
+  const finalResponse = useMemo(
+    () => (collapsed ? findFinalResponse(agentMessages) : null),
+    [agentMessages, collapsed]
+  );
+  const workedForMs = finishedAt === undefined ? null : finishedAt - startedAt;
+  const workedLabel =
+    workedForMs === null
+      ? "Worked"
+      : `Worked for ${formatDuration(workedForMs)}`;
 
   return (
     <div className="flex flex-col gap-4">
-      {agentMessages.map((message, messageIndex) => (
-        <div
-          className="flex flex-col gap-3"
-          key={`${message.id}-${messageIndex}`}
-        >
-          {message.parts.map((rawPart, index) => {
-            const part = rawPart as TranscriptPart;
-            const key = `${message.id}-${messageIndex}-${part.type}-${index}`;
-            if (part.type === "text" && part.text) {
-              return <Response key={key}>{part.text}</Response>;
-            }
-            if (part.type === "reasoning" && part.text) {
-              return (
-                <details className="text-muted-foreground text-xs" key={key}>
-                  <summary className="cursor-pointer">Agent reasoning</summary>
-                  <p className="mt-2 whitespace-pre-wrap">{part.text}</p>
-                </details>
-              );
-            }
-            if (part.type.startsWith("tool-")) {
-              return (
-                <Marker key={key}>
-                  <MarkerContent>{labelForToolPart(part)}</MarkerContent>
-                </Marker>
-              );
-            }
-            return null;
-          })}
-        </div>
-      ))}
+      {collapsed && (
+        <WorkedForHeader
+          label={workedLabel}
+          onToggle={() => setWorkOpen((value) => !value)}
+          open={workOpen}
+        />
+      )}
+      {(!collapsed || workOpen) &&
+        agentMessages.map((message, index) => (
+          <TranscriptMessage
+            key={`${message.id}-${index}`}
+            message={message}
+            streaming={streaming && index === agentMessages.length - 1}
+          />
+        ))}
+      {collapsed && !workOpen && finalResponse && (
+        <Response key={finalResponse.key}>{finalResponse.text}</Response>
+      )}
       {agentMessages.length === 0 && turnStatus === "running" && !error && (
         <Marker>
           <MarkerContent>
@@ -180,10 +146,9 @@ function StreamedTurn({
       )}
       {streaming && turnStatus === "running" && (
         <Marker>
-          <MarkerIcon>
-            <CircleNotchIcon className="animate-spin" />
-          </MarkerIcon>
-          <MarkerContent>Working…</MarkerContent>
+          <MarkerContent>
+            <PixelLoader label="Working" startedAt={startedAt} />
+          </MarkerContent>
         </Marker>
       )}
       {error && turnStatus !== "cancelled" && (
@@ -194,8 +159,18 @@ function StreamedTurn({
           <MarkerContent>{error.message}</MarkerContent>
         </Marker>
       )}
+      {turnStatus === "failed" && (
+        <Marker className="text-red-600">
+          <MarkerIcon>
+            <WarningCircleIcon />
+          </MarkerIcon>
+          <MarkerContent>
+            {turnError ?? "This turn failed without an error message."}
+          </MarkerContent>
+        </Marker>
+      )}
       {turnStatus === "finished" && !streaming && (
-        <Marker>
+        <Marker variant="separator">
           <MarkerIcon>
             <CheckCircleIcon className="text-emerald-600" />
           </MarkerIcon>

@@ -101,8 +101,10 @@ export function WorkbenchRun({
           {visibleTurns.map((turn) => (
             <WorkbenchTurnTranscript
               error={turn.error}
+              finishedAt={turn.finishedAt}
               key={turn._id}
               prompt={turn.prompt}
+              startedAt={turn.startedAt}
               status={turn.status}
               turnIndex={turn.index}
               workflowRunId={turn.workflowRunId}
