@@ -80,6 +80,7 @@ export const list = query({
       currentUserId: user._id,
       runs: runs.map((run) => ({
         ...run,
+        canManage: canManageRun(user, run),
         startedByName: names.get(run.startedByUserId) ?? "Unknown member",
         workflowCapabilityHash: undefined,
       })),
@@ -137,6 +138,60 @@ export const generateAttachmentUploadUrl = mutation({
   handler: async (ctx) => {
     await requireAuthenticatedUser(ctx);
     return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const rename = mutation({
+  args: {
+    name: v.string(),
+    runId: v.id("workbenchRuns"),
+  },
+  handler: async (ctx, args) => {
+    const user = await authComponent.getAuthUser(ctx);
+    const run = await ctx.db.get(args.runId);
+    if (!(run && canManageRun(user, run))) {
+      throw new Error("Forbidden");
+    }
+    const name = args.name.trim();
+    if (!name) {
+      throw new Error("Run name is required");
+    }
+    if (name.length > 120) {
+      throw new Error("Run name must be 120 characters or fewer");
+    }
+    await ctx.db.patch(args.runId, { name });
+  },
+});
+
+export const remove = mutation({
+  args: { runId: v.id("workbenchRuns") },
+  handler: async (ctx, args) => {
+    const user = await authComponent.getAuthUser(ctx);
+    const run = await ctx.db.get(args.runId);
+    if (!(run && canManageRun(user, run))) {
+      throw new Error("Forbidden");
+    }
+    const [turns, artifacts] = await Promise.all([
+      ctx.db
+        .query("workbenchTurns")
+        .withIndex("by_runId", (q) => q.eq("runId", args.runId))
+        .collect(),
+      ctx.db
+        .query("artifacts")
+        .withIndex("by_runId", (q) => q.eq("runId", args.runId))
+        .collect(),
+    ]);
+    for (const turn of turns) {
+      for (const attachment of turn.attachments ?? []) {
+        await ctx.storage.delete(attachment.storageId);
+      }
+      await ctx.db.delete(turn._id);
+    }
+    for (const artifact of artifacts) {
+      await ctx.storage.delete(artifact.storageId);
+      await ctx.db.delete(artifact._id);
+    }
+    await ctx.db.delete(args.runId);
   },
 });
 

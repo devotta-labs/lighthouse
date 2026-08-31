@@ -90,3 +90,39 @@ export async function POST(
   await destroyWorkbenchSandbox(result.externalSandboxName).catch(() => {});
   return Response.json({ ok: true });
 }
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ runId: string }> }
+) {
+  if (!(await isAuthenticated())) {
+    return Response.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  const token = await getToken();
+  if (!token) {
+    return Response.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  const { runId: rawRunId } = await params;
+  const runId = rawRunId as Id<"workbenchRuns">;
+  const client = workbenchConvexClient(token);
+  try {
+    const result = await client.mutation(api.workbenchRuns.end, { runId });
+    await Promise.all(
+      (result.workflowRunIds ?? []).map(async (workflowRunId) => {
+        await getRun(workflowRunId)
+          .cancel()
+          .catch(() => {});
+      })
+    );
+    await checkpointAndReleaseCodex(
+      runId,
+      result.harness,
+      result.externalSandboxName
+    ).catch(() => {});
+    await destroyWorkbenchSandbox(result.externalSandboxName).catch(() => {});
+    await client.mutation(api.workbenchRuns.remove, { runId });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json({ error: String(error) }, { status: 400 });
+  }
+}

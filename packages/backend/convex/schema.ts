@@ -234,6 +234,7 @@ export default defineSchema({
     harness: executionHarnessProvider,
     idleStopScheduledId: v.optional(v.id("_scheduled_functions")),
     lastTurnFinishedAt: v.optional(v.number()),
+    name: v.optional(v.string()),
     prompt: v.string(),
     sandboxState: v.union(v.literal("running"), v.literal("stopped")),
     startedByUserId: v.string(),
