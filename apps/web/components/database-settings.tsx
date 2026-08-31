@@ -7,6 +7,7 @@ import {
   LinkSimpleIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
+import { DHIS2_VERSIONS } from "@workspace/backend/constants";
 import { api } from "@workspace/backend/convex/_generated/api";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
@@ -51,8 +52,8 @@ import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-const PATCH_VERSIONS = ["2.43.1", "2.42.5", "2.42.0", "2.41.0"];
-const PATCH_VERSION_ITEMS = PATCH_VERSIONS.map((version) => ({
+const DATABASE_VERSIONS = DHIS2_VERSIONS.map((version) => version.key);
+const DATABASE_VERSION_ITEMS = DATABASE_VERSIONS.map((version) => ({
   label: version,
   value: version,
 }));
@@ -262,7 +263,7 @@ function AddDatabaseDialog({
         <DialogHeader>
           <DialogTitle>Add database</DialogTitle>
           <DialogDescription>
-            Register a public DHIS2 dump for Workbench runs.
+            Register a public database for Workbench runs.
           </DialogDescription>
         </DialogHeader>
         <form className="flex flex-col gap-5" onSubmit={submit}>
@@ -286,14 +287,12 @@ function AddDatabaseDialog({
                 type="url"
                 value={dumpUrl}
               />
-              <FieldDescription>
-                A .sql.gz anyone can download without credentials.
-              </FieldDescription>
+              <FieldDescription>Public .sql.gz</FieldDescription>
             </Field>
             <Field>
               <FieldLabel>Version</FieldLabel>
               <Select
-                items={PATCH_VERSION_ITEMS}
+                items={DATABASE_VERSION_ITEMS}
                 onValueChange={(value) => setBaseVersion(value ?? "")}
                 value={baseVersion || null}
               >
@@ -301,7 +300,7 @@ function AddDatabaseDialog({
                   <SelectValue placeholder="Version…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {PATCH_VERSIONS.map((version) => (
+                  {DATABASE_VERSIONS.map((version) => (
                     <SelectItem key={version} value={version}>
                       {version}
                     </SelectItem>

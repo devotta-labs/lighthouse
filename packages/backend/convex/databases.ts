@@ -1,11 +1,18 @@
 import { v } from "convex/values";
 
+import { DHIS2_VERSIONS } from "../src/constants";
+
 import { components } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
 import { requireAuthenticatedUser, requireRole } from "./authHelpers";
 
-const VERSION_PATTERN = /^2\.\d{2}\.\d+$/;
+const DATABASE_VERSIONS = new Set<string>(
+  DHIS2_VERSIONS.map((version) => version.key)
+);
+
+const versionLine = (version: string): string =>
+  version.split(".").slice(0, 2).join(".");
 
 interface AuthUser {
   _id: string;
@@ -29,6 +36,7 @@ export const list = query({
     return databases.map((database) => ({
       ...database,
       addedByName: users.get(database.addedByUserId) ?? "Unknown member",
+      baseVersion: versionLine(database.baseVersion),
     }));
   },
 });
@@ -47,8 +55,8 @@ export const add = mutation({
     if (!name) {
       throw new Error("Database name is required");
     }
-    if (!VERSION_PATTERN.test(baseVersion)) {
-      throw new Error("Version must be a DHIS2 patch such as 2.42.5");
+    if (!DATABASE_VERSIONS.has(baseVersion)) {
+      throw new Error("Unsupported DHIS2 version");
     }
     let url: URL;
     try {
@@ -88,14 +96,14 @@ export const seedDefaults = mutation({
     }
     await ctx.db.insert("databases", {
       addedByUserId: user._id,
-      baseVersion: "2.41.0",
+      baseVersion: "2.41",
       dumpUrl:
         "https://databases.dhis2.org/sierra-leone/2.41/dhis2-db-sierra-leone.sql.gz",
       name: "Sierra Leone demo",
     });
     await ctx.db.insert("databases", {
       addedByUserId: user._id,
-      baseVersion: "2.42.5",
+      baseVersion: "2.42",
       dumpUrl: "https://databases.dhis2.org/climate/laos/2.42/laos.sql.gz",
       name: "Laos climate",
     });
