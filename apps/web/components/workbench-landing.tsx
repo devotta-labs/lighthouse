@@ -8,6 +8,12 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@workspace/ui/components/input-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
 import type { Preloaded } from "convex/react";
 import Link from "next/link";
@@ -35,6 +41,9 @@ const relativeTime = (timestamp: number): string => {
   }
   return `${Math.round(hours / 24)}d ago`;
 };
+
+const NO_DATABASE_TOOLTIP =
+  "An admin must add a database in Settings before you can start a Workbench run.";
 
 export function WorkbenchLanding({
   preloadedDatabases,
@@ -139,10 +148,20 @@ export function WorkbenchLanding({
         </div>
         <div className="shrink-0 px-4 pb-4">
           <div className="mx-auto max-w-3xl">
-            <WorkbenchComposer
-              databases={databases}
-              disabled={databases.length === 0}
-            />
+            {databases.length === 0 ? (
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger render={<div />}>
+                    <WorkbenchComposer databases={databases} disabled />
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    {NO_DATABASE_TOOLTIP}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            ) : (
+              <WorkbenchComposer databases={databases} />
+            )}
           </div>
         </div>
       </section>
