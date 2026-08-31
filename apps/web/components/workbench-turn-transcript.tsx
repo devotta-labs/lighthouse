@@ -162,7 +162,7 @@ function StreamedTurn({
           <MarkerContent>Working…</MarkerContent>
         </Marker>
       )}
-      {error && (
+      {error && turnStatus !== "cancelled" && (
         <Marker className="text-red-600">
           <MarkerIcon>
             <WarningCircleIcon />
