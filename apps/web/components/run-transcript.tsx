@@ -659,7 +659,7 @@ export function UserPrompt({ text }: { text: string }) {
           </Bubble>
           <button
             aria-label={copied ? "Copied message" : "Copy message"}
-            className="flex size-5 items-center justify-center rounded-sm text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground"
+            className="mr-2 flex size-5 items-center justify-center rounded-sm text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground"
             onClick={copyPrompt}
             type="button"
           >
