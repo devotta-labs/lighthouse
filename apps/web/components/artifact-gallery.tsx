@@ -1,6 +1,5 @@
 "use client";
 
-import { FileIcon } from "@phosphor-icons/react";
 import { ScrollArea } from "@workspace/ui/components/scroll-area";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
@@ -8,6 +7,7 @@ import { useState } from "react";
 import {
   ArtifactLightbox,
   ArtifactMediaTile,
+  downloadArtifact,
   isMediaArtifact,
   type RunArtifact,
 } from "@/components/artifact-lightbox";
@@ -30,6 +30,7 @@ export function ArtifactGallery({
             if (artifact.url === null) {
               return null;
             }
+            const artifactUrl = artifact.url;
             const mediaIndex = media.findIndex(
               (entry) => entry._id === artifact._id
             );
@@ -41,20 +42,23 @@ export function ArtifactGallery({
                 onOpen={() => setOpenIndex(mediaIndex)}
               />
             ) : (
-              <a
+              <button
+                aria-label={`Download ${artifact.displayName}`}
                 className="flex size-24 shrink-0 flex-col items-center justify-center gap-2 rounded-md border px-2 transition-colors hover:bg-muted/40"
-                download={artifact.fileName}
-                href={artifact.url}
                 key={artifact._id}
-                rel="noopener noreferrer"
-                target="_blank"
+                onClick={() => {
+                  void downloadArtifact({
+                    fileName: artifact.fileName,
+                    url: artifactUrl,
+                  });
+                }}
                 title={artifact.displayName}
+                type="button"
               >
-                <FileIcon className="size-6 shrink-0 text-muted-foreground" />
                 <span className="w-full truncate text-center text-[10px] text-muted-foreground">
                   {artifact.displayName}
                 </span>
-              </a>
+              </button>
             );
           })}
         </div>

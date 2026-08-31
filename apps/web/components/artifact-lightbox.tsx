@@ -39,7 +39,10 @@ export const isMediaArtifact = (
 const isVideoArtifact = (artifact: MediaArtifact): boolean =>
   artifact.fileType.startsWith("video/");
 
-const downloadArtifact = async (artifact: MediaArtifact) => {
+export const downloadArtifact = async (artifact: {
+  fileName: string;
+  url: string;
+}) => {
   try {
     const response = await fetch(artifact.url);
     if (!response.ok) {
