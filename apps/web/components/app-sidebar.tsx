@@ -81,15 +81,6 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={pathname.startsWith("/workbench")}
-                  render={<Link href="/workbench" />}
-                >
-                  <TerminalWindowIcon />
-                  <span>Workbench</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
                   isActive={
                     pathname === "/skills" || pathname.startsWith("/skills/")
                   }
@@ -107,6 +98,15 @@ export function AppSidebar() {
             <SidebarGroupLabel>Admin</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname.startsWith("/workbench")}
+                    render={<Link href="/workbench" />}
+                  >
+                    <TerminalWindowIcon />
+                    <span>Workbench</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     isActive={pathname === "/admin/users"}
