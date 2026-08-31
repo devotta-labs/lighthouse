@@ -17,7 +17,7 @@ import {
 import { Message, MessageContent } from "@workspace/ui/components/message";
 import { Response } from "@workspace/ui/components/response";
 import type { ChatTransport } from "ai";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 interface TranscriptPart {
   state?: string;
@@ -36,10 +36,31 @@ const labelForToolPart = (part: TranscriptPart): string => {
   return `Using ${toolName}`;
 };
 
-const createTransport = (turnIndex: number): ChatTransport<TriageUIMessage> =>
-  new WorkflowChatTransport<TriageUIMessage>({
-    api: `/api/workbench/turns/${turnIndex}`,
-  });
+const createTurnStreamConnection = (turnIndex: number) => {
+  let controller: AbortController | null = null;
+
+  const boundTransport = () => {
+    const signal = controller?.signal;
+    return new WorkflowChatTransport<TriageUIMessage>({
+      api: `/api/workbench/turns/${turnIndex}`,
+      fetch: (input, init) => fetch(input, { ...init, signal }),
+    });
+  };
+
+  const transport: ChatTransport<TriageUIMessage> = {
+    reconnectToStream: (options) => boundTransport().reconnectToStream(options),
+    sendMessages: (options) => boundTransport().sendMessages(options),
+  };
+
+  return {
+    connect: () => {
+      const current = new AbortController();
+      controller = current;
+      return () => current.abort();
+    },
+    transport,
+  };
+};
 
 export function WorkbenchTurnTranscript({
   error,
@@ -102,12 +123,15 @@ function StreamedTurn({
   turnIndex: number;
   workflowRunId: string;
 }) {
-  const transport = useMemo(() => createTransport(turnIndex), [turnIndex]);
+  const [connection] = useState(() => createTurnStreamConnection(turnIndex));
+
+  useEffect(() => connection.connect(), [connection]);
+
   const { messages, status, error } = useChat<TriageUIMessage>({
     id: workflowRunId,
     resume: true,
     throttle: 100,
-    transport,
+    transport: connection.transport,
   });
   const streaming = status === "submitted" || status === "streaming";
   const agentMessages = useMemo(
