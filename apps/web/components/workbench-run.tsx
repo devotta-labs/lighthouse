@@ -29,6 +29,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { HARNESS_LABELS } from "@/components/harness-icon";
 import { WorkbenchComposer } from "@/components/workbench-composer";
 import { WorkbenchStatusPill } from "@/components/workbench-status";
 import { WorkbenchTurnTranscript } from "@/components/workbench-turn-transcript";
@@ -41,9 +42,6 @@ const relativeTime = (timestamp: number): string => {
   const hours = Math.round(minutes / 60);
   return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
 };
-
-const harnessLabel = (harness: "claude-code" | "codex"): string =>
-  harness === "claude-code" ? "Claude Code" : "Codex";
 
 export function WorkbenchRun({
   preloadedRun,
@@ -233,7 +231,7 @@ export function WorkbenchRun({
           <dl className="space-y-2 text-sm">
             <MetaRow label="Version" value={run.version} />
             <MetaRow label="Database" value={run.databaseName} />
-            <MetaRow label="Harness" value={harnessLabel(run.harness)} />
+            <MetaRow label="Harness" value={HARNESS_LABELS[run.harness]} />
             <MetaRow label="Started by" value={run.startedByName} />
             <MetaRow label="Started" value={relativeTime(run._creationTime)} />
             <MetaRow label="Turns" value={String(visibleTurns.length)} />

@@ -31,7 +31,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { HarnessIcon } from "@/components/harness-icon";
+import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
 
 export interface WorkbenchDatabase {
   _id: Id<"databases">;
@@ -88,10 +88,12 @@ export function WorkbenchComposer({
   databases,
   runId,
   disabled = false,
+  isCodexConfigured = false,
 }: {
   databases?: readonly WorkbenchDatabase[];
   runId?: Id<"workbenchRuns">;
   disabled?: boolean;
+  isCodexConfigured?: boolean;
 }) {
   const router = useRouter();
   const generateUploadUrl = useMutation(
@@ -101,8 +103,9 @@ export function WorkbenchComposer({
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
-  const [harness, setHarness] =
-    useState<ExecutionHarnessProvider>("claude-code");
+  const [harness, setHarness] = useState<ExecutionHarnessProvider>(() =>
+    isCodexConfigured ? "codex" : "claude-code"
+  );
   const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>(
     databases?.[0]?._id
   );
@@ -319,7 +322,7 @@ export function WorkbenchComposer({
                 render={
                   <Button size="sm" type="button" variant="ghost">
                     <HarnessIcon className="size-4" provider={harness} />
-                    {harness === "claude-code" ? "Claude Code" : "Codex"}
+                    {HARNESS_LABELS[harness]}
                     <CaretDownIcon />
                   </Button>
                 }
@@ -333,11 +336,19 @@ export function WorkbenchComposer({
                 >
                   <DropdownMenuRadioItem value="claude-code">
                     <HarnessIcon className="size-4" provider="claude-code" />
-                    Claude Code
+                    {HARNESS_LABELS["claude-code"]}
                   </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="codex">
+                  <DropdownMenuRadioItem
+                    disabled={!isCodexConfigured}
+                    value="codex"
+                  >
                     <HarnessIcon className="size-4" provider="codex" />
-                    Codex
+                    {HARNESS_LABELS.codex}
+                    {!isCodexConfigured && (
+                      <span className="ml-auto text-muted-foreground text-xs">
+                        Not configured
+                      </span>
+                    )}
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>

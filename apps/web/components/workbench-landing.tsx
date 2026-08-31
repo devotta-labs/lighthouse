@@ -46,9 +46,11 @@ const NO_DATABASE_TOOLTIP =
   "An admin must add a database in Settings before you can start a Workbench run.";
 
 export function WorkbenchLanding({
+  isCodexConfigured,
   preloadedDatabases,
   preloadedRuns,
 }: {
+  isCodexConfigured: boolean;
   preloadedDatabases: Preloaded<typeof api.databases.list>;
   preloadedRuns: Preloaded<typeof api.workbenchRuns.list>;
 }) {
@@ -152,7 +154,11 @@ export function WorkbenchLanding({
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger render={<div />}>
-                    <WorkbenchComposer databases={databases} disabled />
+                    <WorkbenchComposer
+                      databases={databases}
+                      disabled
+                      isCodexConfigured={isCodexConfigured}
+                    />
                   </TooltipTrigger>
                   <TooltipContent side="top">
                     {NO_DATABASE_TOOLTIP}
@@ -160,7 +166,10 @@ export function WorkbenchLanding({
                 </Tooltip>
               </TooltipProvider>
             ) : (
-              <WorkbenchComposer databases={databases} />
+              <WorkbenchComposer
+                databases={databases}
+                isCodexConfigured={isCodexConfigured}
+              />
             )}
           </div>
         </div>
