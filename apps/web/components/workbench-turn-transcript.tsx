@@ -110,23 +110,21 @@ function StreamedTurn({
     transport,
   });
   const streaming = status === "submitted" || status === "streaming";
-  const agentMessages = useMemo(() => {
-    const byId = new Map<string, TriageUIMessage>();
-    for (const message of messages) {
-      if (message.role !== "user") {
-        byId.set(message.id, message);
-      }
-    }
-    return [...byId.values()];
-  }, [messages]);
+  const agentMessages = useMemo(
+    () => messages.filter((message) => message.role !== "user"),
+    [messages]
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      {agentMessages.map((message) => (
-        <div className="flex flex-col gap-3" key={message.id}>
+      {agentMessages.map((message, messageIndex) => (
+        <div
+          className="flex flex-col gap-3"
+          key={`${message.id}-${messageIndex}`}
+        >
           {message.parts.map((rawPart, index) => {
             const part = rawPart as TranscriptPart;
-            const key = `${message.id}-${part.type}-${index}`;
+            const key = `${message.id}-${messageIndex}-${part.type}-${index}`;
             if (part.type === "text" && part.text) {
               return <Response key={key}>{part.text}</Response>;
             }
