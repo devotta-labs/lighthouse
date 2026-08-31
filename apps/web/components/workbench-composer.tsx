@@ -2,10 +2,8 @@
 
 import {
   ArrowUpIcon,
-  AsteriskIcon,
   CaretDownIcon,
   DatabaseIcon,
-  OpenAiLogoIcon,
   PaperclipIcon,
   PlusIcon,
   StackIcon,
@@ -32,6 +30,8 @@ import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { toast } from "sonner";
+
+import { HarnessIcon } from "@/components/harness-icon";
 
 export interface WorkbenchDatabase {
   _id: Id<"databases">;
@@ -61,13 +61,6 @@ const firstSupportedVersion = (
   DHIS2_VERSIONS.find(
     (candidate) => !database || supportsVersion(database, candidate.key)
   )?.key ?? DHIS2_VERSIONS[0].key;
-
-const HarnessLogo = ({ harness }: { harness: ExecutionHarnessProvider }) =>
-  harness === "claude-code" ? (
-    <AsteriskIcon aria-hidden className="size-4 text-[#D97757]" weight="bold" />
-  ) : (
-    <OpenAiLogoIcon aria-hidden className="size-4" />
-  );
 
 const uploadAttachments = async (
   files: readonly File[],
@@ -325,7 +318,7 @@ export function WorkbenchComposer({
               <DropdownMenuTrigger
                 render={
                   <Button size="sm" type="button" variant="ghost">
-                    <HarnessLogo harness={harness} />
+                    <HarnessIcon className="size-4" provider={harness} />
                     {harness === "claude-code" ? "Claude Code" : "Codex"}
                     <CaretDownIcon />
                   </Button>
@@ -339,11 +332,11 @@ export function WorkbenchComposer({
                   value={harness}
                 >
                   <DropdownMenuRadioItem value="claude-code">
-                    <HarnessLogo harness="claude-code" />
+                    <HarnessIcon className="size-4" provider="claude-code" />
                     Claude Code
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="codex">
-                    <HarnessLogo harness="codex" />
+                    <HarnessIcon className="size-4" provider="codex" />
                     Codex
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
