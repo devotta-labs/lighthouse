@@ -178,12 +178,13 @@ export function WorkbenchRun({
           <div className="flex items-start justify-between gap-3">
             <div>
               <WorkbenchStatusPill status={run.status} />
-              <p className="mt-2 text-muted-foreground text-xs">
-                {run.status === "running" && "The agent is working on a turn."}
-                {run.status === "idle" && "Ready for a follow-up."}
-                {run.status === "ended" && "The sandbox was destroyed."}
-                {run.status === "failed" && "The run ended with an error."}
-              </p>
+              {run.status !== "running" && (
+                <p className="mt-2 text-muted-foreground text-xs">
+                  {run.status === "idle" && "Ready for a follow-up."}
+                  {run.status === "ended" && "The sandbox was destroyed."}
+                  {run.status === "failed" && "The run ended with an error."}
+                </p>
+              )}
             </div>
             {canManage && !terminal && (
               <DropdownMenu>
