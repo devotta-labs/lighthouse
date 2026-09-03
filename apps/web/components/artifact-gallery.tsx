@@ -6,9 +6,9 @@ import { useState } from "react";
 
 import {
   ArtifactLightbox,
-  ArtifactMediaTile,
+  ArtifactPreviewTile,
   downloadArtifact,
-  isMediaArtifact,
+  isPreviewableArtifact,
   type RunArtifact,
 } from "@/components/artifact-lightbox";
 
@@ -20,7 +20,7 @@ export function ArtifactGallery({
   className?: string;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const media = artifacts.filter(isMediaArtifact);
+  const previewableArtifacts = artifacts.filter(isPreviewableArtifact);
 
   return (
     <>
@@ -31,15 +31,16 @@ export function ArtifactGallery({
               return null;
             }
             const artifactUrl = artifact.url;
-            const mediaIndex = media.findIndex(
+            const previewIndex = previewableArtifacts.findIndex(
               (entry) => entry._id === artifact._id
             );
-            const mediaArtifact = mediaIndex >= 0 ? media[mediaIndex] : null;
-            return mediaArtifact ? (
-              <ArtifactMediaTile
-                artifact={mediaArtifact}
+            const previewableArtifact =
+              previewIndex >= 0 ? previewableArtifacts[previewIndex] : null;
+            return previewableArtifact ? (
+              <ArtifactPreviewTile
+                artifact={previewableArtifact}
                 key={artifact._id}
-                onOpen={() => setOpenIndex(mediaIndex)}
+                onOpen={() => setOpenIndex(previewIndex)}
               />
             ) : (
               <button
@@ -64,8 +65,8 @@ export function ArtifactGallery({
         </div>
       </ScrollArea>
       <ArtifactLightbox
+        artifacts={previewableArtifacts}
         index={openIndex}
-        media={media}
         onClose={() => setOpenIndex(null)}
         onIndexChange={setOpenIndex}
       />

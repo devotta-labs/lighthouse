@@ -5,6 +5,7 @@ import {
   CaretDownIcon,
   CaretUpIcon,
   DownloadSimpleIcon,
+  FileMdIcon,
   PlayIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -16,6 +17,8 @@ import {
   DialogContent,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
+import { Response } from "@workspace/ui/components/response";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -23,20 +26,30 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export type RunArtifact = Doc<"artifacts"> & { url: string | null };
-export type MediaArtifact = Doc<"artifacts"> & { url: string };
+export type PreviewableArtifact = Doc<"artifacts"> & { url: string };
 
-export const isMediaArtifact = (
+const MARKDOWN_FILE_PATTERN = /\.(?:md|markdown)$/i;
+
+export const isMarkdownArtifact = (
+  artifact: Pick<Doc<"artifacts">, "fileName" | "fileType">
+): boolean =>
+  artifact.fileType === "text/markdown" ||
+  artifact.fileType === "text/x-markdown" ||
+  MARKDOWN_FILE_PATTERN.test(artifact.fileName);
+
+export const isPreviewableArtifact = (
   artifact: RunArtifact
-): artifact is MediaArtifact =>
+): artifact is PreviewableArtifact =>
   artifact.url !== null &&
   (artifact.fileType.startsWith("image/") ||
-    artifact.fileType.startsWith("video/"));
+    artifact.fileType.startsWith("video/") ||
+    isMarkdownArtifact(artifact));
 
-const isVideoArtifact = (artifact: MediaArtifact): boolean =>
+const isVideoArtifact = (artifact: PreviewableArtifact): boolean =>
   artifact.fileType.startsWith("video/");
 
 export const downloadArtifact = async (artifact: {
@@ -60,13 +73,15 @@ export const downloadArtifact = async (artifact: {
   }
 };
 
-export function ArtifactMediaTile({
+export function ArtifactPreviewTile({
   artifact,
   onOpen,
 }: {
-  artifact: MediaArtifact;
+  artifact: PreviewableArtifact;
   onOpen: () => void;
 }) {
+  const isMarkdown = isMarkdownArtifact(artifact);
+
   return (
     <button
       className="group relative block size-24 shrink-0 cursor-pointer overflow-hidden rounded-md border bg-muted text-left"
@@ -74,7 +89,11 @@ export function ArtifactMediaTile({
       title={artifact.displayName}
       type="button"
     >
-      {isVideoArtifact(artifact) ? (
+      {isMarkdown ? (
+        <span className="flex h-full w-full items-center justify-center text-muted-foreground transition-colors group-hover:text-foreground">
+          <FileMdIcon className="size-9" weight="thin" />
+        </span>
+      ) : isVideoArtifact(artifact) ? (
         <>
           <video
             className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
@@ -96,14 +115,95 @@ export function ArtifactMediaTile({
           src={artifact.url}
         />
       )}
-      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-4 pb-1 text-[10px] text-white">
+      <span
+        className={cn(
+          "absolute inset-x-0 bottom-0 truncate px-1.5 pt-4 pb-1 text-[10px]",
+          isMarkdown
+            ? "bg-gradient-to-t from-muted via-muted/90 to-transparent text-muted-foreground"
+            : "bg-gradient-to-t from-black/70 to-transparent text-white"
+        )}
+      >
         {artifact.displayName}
       </span>
     </button>
   );
 }
 
-function MediaView({ artifact }: { artifact: MediaArtifact }) {
+function MarkdownView({ artifact }: { artifact: PreviewableArtifact }) {
+  const [markdown, setMarkdown] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setMarkdown(null);
+    setFailed(false);
+
+    const loadMarkdown = async () => {
+      try {
+        const response = await fetch(artifact.url, {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Preview failed with status ${response.status}`);
+        }
+        const content = await response.text();
+        if (!controller.signal.aborted) {
+          setMarkdown(content);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setFailed(true);
+        }
+      }
+    };
+
+    void loadMarkdown();
+    return () => controller.abort();
+  }, [artifact.url]);
+
+  if (failed) {
+    return (
+      <div
+        className="flex h-full items-center justify-center p-8 text-center text-muted-foreground text-sm"
+        role="alert"
+      >
+        This Markdown document could not be previewed. You can still open or
+        download it.
+      </div>
+    );
+  }
+
+  if (markdown === null) {
+    return (
+      <div className="mx-auto w-full max-w-4xl space-y-4 p-6 sm:p-10">
+        <Skeleton className="h-8 w-2/3" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="mt-8 h-28 w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <article
+      className="mx-auto w-full max-w-4xl p-6 sm:p-10"
+      data-markdown-preview
+    >
+      <Response mode="static">{markdown}</Response>
+    </article>
+  );
+}
+
+function ArtifactView({ artifact }: { artifact: PreviewableArtifact }) {
+  if (isMarkdownArtifact(artifact)) {
+    return (
+      <div className="h-full w-full overflow-y-auto bg-background">
+        <MarkdownView artifact={artifact} />
+      </div>
+    );
+  }
+
   if (isVideoArtifact(artifact)) {
     return (
       <video
@@ -132,9 +232,11 @@ function SidebarRow({
   onSelect,
 }: {
   active: boolean;
-  artifact: MediaArtifact;
+  artifact: PreviewableArtifact;
   onSelect: () => void;
 }) {
+  const isMarkdown = isMarkdownArtifact(artifact);
+
   return (
     <Tooltip>
       <TooltipTrigger
@@ -150,7 +252,11 @@ function SidebarRow({
             type="button"
           >
             <span className="relative size-9 shrink-0 overflow-hidden rounded border bg-muted">
-              {isVideoArtifact(artifact) ? (
+              {isMarkdown ? (
+                <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                  <FileMdIcon className="size-5" weight="thin" />
+                </span>
+              ) : isVideoArtifact(artifact) ? (
                 <>
                   <video
                     className="h-full w-full object-cover"
@@ -184,19 +290,20 @@ const pillArrow =
   "flex size-6 items-center justify-center rounded-full transition-colors hover:bg-white/20 disabled:pointer-events-none disabled:opacity-30";
 
 export function ArtifactLightbox({
-  media,
+  artifacts,
   index,
   onClose,
   onIndexChange,
 }: {
-  media: MediaArtifact[];
+  artifacts: PreviewableArtifact[];
   index: number | null;
   onClose: () => void;
   onIndexChange: (index: number) => void;
 }) {
-  const current = index === null ? null : (media[index] ?? null);
+  const current = index === null ? null : (artifacts[index] ?? null);
   const canPrev = index !== null && index > 0;
-  const canNext = index !== null && index < media.length - 1;
+  const canNext = index !== null && index < artifacts.length - 1;
+  const currentIsMarkdown = current !== null && isMarkdownArtifact(current);
 
   useEffect(() => {
     if (index === null) {
@@ -205,16 +312,16 @@ export function ArtifactLightbox({
     const onKeyDown = (event: KeyboardEvent) => {
       const isVideoTarget = event.target instanceof HTMLVideoElement;
       const goPrev =
-        event.key === "ArrowUp" ||
+        (event.key === "ArrowUp" && !currentIsMarkdown) ||
         (event.key === "ArrowLeft" && !isVideoTarget);
       const goNext =
-        event.key === "ArrowDown" ||
+        (event.key === "ArrowDown" && !currentIsMarkdown) ||
         (event.key === "ArrowRight" && !isVideoTarget);
       if (goPrev && index > 0) {
         event.preventDefault();
         onIndexChange(index - 1);
       }
-      if (goNext && index < media.length - 1) {
+      if (goNext && index < artifacts.length - 1) {
         event.preventDefault();
         onIndexChange(index + 1);
       }
@@ -222,7 +329,7 @@ export function ArtifactLightbox({
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () =>
       window.removeEventListener("keydown", onKeyDown, { capture: true });
-  }, [index, media.length, onIndexChange]);
+  }, [artifacts.length, currentIsMarkdown, index, onIndexChange]);
 
   return (
     <Dialog
@@ -239,9 +346,16 @@ export function ArtifactLightbox({
       >
         {current && index !== null && (
           <>
-            <div className="relative flex min-w-0 items-center justify-center bg-neutral-950 p-4 sm:p-6">
-              <MediaView artifact={current} />
-              {media.length > 1 && (
+            <div
+              className={cn(
+                "relative flex min-w-0 items-center justify-center",
+                currentIsMarkdown
+                  ? "bg-background"
+                  : "bg-neutral-950 p-4 sm:p-6"
+              )}
+            >
+              <ArtifactView artifact={current} />
+              {artifacts.length > 1 && (
                 <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/10 px-1.5 py-1 text-white backdrop-blur">
                   <button
                     aria-label="Previous"
@@ -253,7 +367,7 @@ export function ArtifactLightbox({
                     <CaretUpIcon className="size-3.5" />
                   </button>
                   <span className="min-w-10 select-none text-center text-xs">
-                    {index + 1} / {media.length}
+                    {index + 1} / {artifacts.length}
                   </span>
                   <button
                     aria-label="Next"
@@ -292,12 +406,12 @@ export function ArtifactLightbox({
               </div>
               <div className="hidden min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 sm:block">
                 <TooltipProvider delay={700}>
-                  {media.map((artifact, mediaIndex) => (
+                  {artifacts.map((artifact, artifactIndex) => (
                     <SidebarRow
-                      active={mediaIndex === index}
+                      active={artifactIndex === index}
                       artifact={artifact}
                       key={artifact._id}
-                      onSelect={() => onIndexChange(mediaIndex)}
+                      onSelect={() => onIndexChange(artifactIndex)}
                     />
                   ))}
                 </TooltipProvider>
