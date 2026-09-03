@@ -7,6 +7,7 @@ import { internalMutation, internalQuery } from "./_generated/server";
 
 const CLEANUP_RETRY_DELAY_MS = 5 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 20;
+const IDLE_STOP_WATCHDOG_DELAY_MS = 10 * 1000;
 const LEGACY_SECRET_BATCH_SIZE = 50;
 const ABANDONED_UPLOAD_RETENTION_MS = 24 * 60 * 60 * 1000;
 const UPLOAD_CLEANUP_BATCH_SIZE = 20;
@@ -25,31 +26,52 @@ async function releaseCredential(
 }
 
 export const claimIdleStop = internalMutation({
-  args: { idleSince: v.number(), runId: v.id("workbenchRuns") },
+  args: {
+    idleSince: v.number(),
+    recoverBefore: v.optional(v.number()),
+    runId: v.id("workbenchRuns"),
+  },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
+    const canRecover = Boolean(
+      run?.cleanupKind === "stop" &&
+        run.cleanupStartedAt !== undefined &&
+        args.recoverBefore !== undefined &&
+        run.cleanupStartedAt <= args.recoverBefore
+    );
     if (
       !(
         run &&
         run.status === "idle" &&
         run.lastTurnFinishedAt === args.idleSince &&
-        !run.cleanupKind
+        (!run.cleanupKind || canRecover)
       )
     ) {
-      return false;
+      return null;
     }
+    const cleanupStartedAt = Date.now();
+    const watchdogId = await ctx.scheduler.runAfter(
+      IDLE_STOP_WATCHDOG_DELAY_MS,
+      internal.workbenchLifecycleActions.stopIdleSandbox,
+      {
+        idleSince: args.idleSince,
+        recoverBefore: cleanupStartedAt,
+        runId: args.runId,
+      }
+    );
     await ctx.db.patch(args.runId, {
       cleanupError: undefined,
       cleanupKind: "stop",
-      cleanupStartedAt: Date.now(),
-      idleStopScheduledId: undefined,
+      cleanupStartedAt,
+      idleStopScheduledId: watchdogId,
     });
-    return true;
+    return cleanupStartedAt;
   },
 });
 
 export const finishIdleStop = internalMutation({
   args: {
+    cleanupStartedAt: v.number(),
     error: v.optional(v.string()),
     idleSince: v.number(),
     runId: v.id("workbenchRuns"),
@@ -60,10 +82,16 @@ export const finishIdleStop = internalMutation({
       !(
         run &&
         run.cleanupKind === "stop" &&
+        run.cleanupStartedAt === args.cleanupStartedAt &&
         run.lastTurnFinishedAt === args.idleSince
       )
     ) {
       return;
+    }
+    if (run.idleStopScheduledId) {
+      await ctx.scheduler
+        .cancel(run.idleStopScheduledId)
+        .catch(() => undefined);
     }
     const queued = await ctx.db
       .query("workbenchTurns")
@@ -79,7 +107,7 @@ export const finishIdleStop = internalMutation({
         { idleSince: args.idleSince, runId: args.runId }
       );
     }
-    if (!args.error) {
+    if (!(args.error || queued)) {
       await releaseCredential(ctx, args.runId);
     }
     await ctx.db.patch(args.runId, {
@@ -104,6 +132,17 @@ export const staleIdleRuns = internalQuery({
       .filter((candidate) => !candidate.cleanupKind)
       .slice(0, CLEANUP_BATCH_SIZE);
   },
+});
+
+export const staleStopClaims = internalQuery({
+  args: { cutoff: v.number() },
+  handler: async (ctx, args) =>
+    await ctx.db
+      .query("workbenchRuns")
+      .withIndex("by_cleanupKind", (q) =>
+        q.eq("cleanupKind", "stop").lt("cleanupStartedAt", args.cutoff)
+      )
+      .take(CLEANUP_BATCH_SIZE),
 });
 
 export const pendingDeletes = internalQuery({
