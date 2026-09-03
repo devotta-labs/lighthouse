@@ -220,12 +220,18 @@ export default defineSchema({
 
   databases: defineTable({
     addedByUserId: v.string(),
+    addedByName: v.optional(v.string()),
     baseVersion: v.string(),
     dumpUrl: v.string(),
     name: v.string(),
   }),
 
   workbenchRuns: defineTable({
+    cleanupError: v.optional(v.string()),
+    cleanupKind: v.optional(v.union(v.literal("stop"), v.literal("delete"))),
+    cleanupStartedAt: v.optional(v.number()),
+    // Legacy fields retained temporarily so existing documents continue to
+    // validate. New code neither writes nor exposes them.
     codexAuthJson: v.optional(v.string()),
     databaseId: v.id("databases"),
     databaseName: v.string(),
@@ -236,13 +242,17 @@ export default defineSchema({
     lastTurnFinishedAt: v.optional(v.number()),
     name: v.optional(v.string()),
     prompt: v.string(),
-    sandboxState: v.union(v.literal("running"), v.literal("stopped")),
+    sandboxState: v.optional(
+      v.union(v.literal("running"), v.literal("stopped"))
+    ),
     startedByUserId: v.string(),
+    startedByName: v.optional(v.string()),
     status: workbenchRunStatus,
     version: v.string(),
-    workflowCapabilityHash: v.string(),
+    workflowCapabilityHash: v.optional(v.string()),
   })
     .index("by_status", ["status", "lastTurnFinishedAt"])
+    .index("by_cleanupKind", ["cleanupKind", "cleanupStartedAt"])
     .index("by_startedByUserId", ["startedByUserId"]),
 
   workbenchTurns: defineTable({
@@ -251,6 +261,7 @@ export default defineSchema({
         v.object({
           fileName: v.string(),
           storageId: v.id("_storage"),
+          uploadId: v.optional(v.id("workbenchUploads")),
         })
       )
     ),
@@ -263,8 +274,28 @@ export default defineSchema({
     startedAt: v.number(),
     status: workbenchTurnStatus,
     workflowCapabilityHash: v.optional(v.string()),
+    workflowCapabilityToken: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),
-  }).index("by_runId", ["runId", "index"]),
+  })
+    .index("by_runId", ["runId", "index"])
+    .index("by_runId_and_status_and_index", ["runId", "status", "index"]),
+
+  workbenchUploads: defineTable({
+    consumedAt: v.optional(v.number()),
+    contentType: v.string(),
+    createdAt: v.number(),
+    fileName: v.string(),
+    ownerUserId: v.string(),
+    size: v.number(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("ready"),
+      v.literal("consumed")
+    ),
+    storageId: v.optional(v.id("_storage")),
+  })
+    .index("by_ownerUserId_and_status", ["ownerUserId", "status"])
+    .index("by_storageId", ["storageId"]),
 
   userProfiles: defineTable({
     onboardingCompletedAt: v.optional(v.number()),

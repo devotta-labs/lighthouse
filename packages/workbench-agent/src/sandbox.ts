@@ -1,46 +1,64 @@
 import { Sandbox } from "@vercel/sandbox";
 import { getVercelAuth } from "@workspace/agent-runtime";
+import { workbenchSandboxName } from "@workspace/backend/workbench";
 
-export const workbenchSessionId = (runId: string): string =>
-  `workbench-${runId}`;
+export {
+  workbenchSandboxName,
+  workbenchSessionId,
+} from "@workspace/backend/workbench";
 
-export const workbenchSandboxName = (runId: string): string =>
-  `ai-sdk-harness-session-${workbenchSessionId(runId)}`;
+export const getWorkbenchSandbox = async (runId: string): Promise<Sandbox> =>
+  await Sandbox.get({
+    ...getVercelAuth(),
+    name: workbenchSandboxName(runId),
+  });
 
-export const getWorkbenchSandbox = async (name: string): Promise<Sandbox> =>
-  await Sandbox.get({ ...getVercelAuth(), name });
-
-export const destroyWorkbenchSandbox = async (
-  name: string | undefined
-): Promise<void> => {
-  if (!name) {
-    return;
-  }
-  const sandbox = await getWorkbenchSandbox(name);
-  await sandbox.delete();
+const isMissingSandboxError = (error: unknown): boolean => {
+  const message = (
+    error instanceof Error ? error.message : String(error)
+  ).toLowerCase();
+  return message.includes("404") || message.includes("not found");
 };
 
-export const stopWorkbenchSandbox = async (
-  name: string | undefined
-): Promise<void> => {
-  if (!name) {
-    return;
+export const destroyWorkbenchSandbox = async (runId: string): Promise<void> => {
+  try {
+    const sandbox = await getWorkbenchSandbox(runId);
+    await sandbox.delete();
+  } catch (error) {
+    if (!isMissingSandboxError(error)) {
+      throw error;
+    }
   }
-  const sandbox = await getWorkbenchSandbox(name);
-  await sandbox.stop();
+};
+
+export const stopWorkbenchSandbox = async (runId: string): Promise<void> => {
+  try {
+    const sandbox = await getWorkbenchSandbox(runId);
+    await sandbox.stop();
+  } catch (error) {
+    if (!isMissingSandboxError(error)) {
+      throw error;
+    }
+  }
 };
 
 export const readWorkbenchCodexAuth = async (
-  name: string
+  runId: string
 ): Promise<string | undefined> => {
-  const sandbox = await getWorkbenchSandbox(name);
-  const home = await sandbox.runCommand("sh", ["-lc", 'printf %s "$HOME"']);
-  const homePath = (await home.stdout()).trim();
-  if (home.exitCode !== 0 || !homePath) {
-    return;
+  try {
+    const sandbox = await getWorkbenchSandbox(runId);
+    const home = await sandbox.runCommand("sh", ["-lc", 'printf %s "$HOME"']);
+    const homePath = (await home.stdout()).trim();
+    if (home.exitCode !== 0 || !homePath) {
+      return;
+    }
+    const content = await sandbox.readFileToBuffer({
+      path: `${homePath}/.codex/auth.json`,
+    });
+    return content?.toString("utf8");
+  } catch (error) {
+    if (!isMissingSandboxError(error)) {
+      throw error;
+    }
   }
-  const content = await sandbox.readFileToBuffer({
-    path: `${homePath}/.codex/auth.json`,
-  });
-  return content?.toString("utf8");
 };

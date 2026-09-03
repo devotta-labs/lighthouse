@@ -19,12 +19,31 @@ export function createCodexCredentialPool(
     ): Promise<CodexCredentialLease | null> =>
       await client.mutation(api.codexCredentials.acquire, { runId, secret }),
 
+    checkpoint: async (
+      runId: CredentialLeaseRunId,
+      authJson: string,
+      release: boolean
+    ): Promise<boolean> =>
+      await client.mutation(api.codexCredentials.checkpoint, {
+        authJson,
+        release,
+        runId,
+        secret,
+      }),
+
     release: async (
       runId: CredentialLeaseRunId,
       lease: CodexCredentialLease
     ): Promise<void> => {
       await client.mutation(api.codexCredentials.release, {
         credentialId: lease.credentialId,
+        runId,
+        secret,
+      });
+    },
+
+    releaseRun: async (runId: CredentialLeaseRunId): Promise<void> => {
+      await client.mutation(api.codexCredentials.releaseRun, {
         runId,
         secret,
       });

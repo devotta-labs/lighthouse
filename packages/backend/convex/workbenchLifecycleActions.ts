@@ -3,7 +3,10 @@
 import { Sandbox } from "@vercel/sandbox";
 import { v } from "convex/values";
 
+import { workbenchSandboxName } from "../src/workbench";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { ActionCtx } from "./_generated/server";
 import { internalAction } from "./_generated/server";
 
 const AUTO_END_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
@@ -18,38 +21,98 @@ const getVercelAuth = () => {
   return { projectId, teamId, token };
 };
 
-const getSandbox = async (name: string): Promise<Sandbox> =>
-  await Sandbox.get({ ...getVercelAuth(), name });
+const getSandbox = async (runId: Id<"workbenchRuns">): Promise<Sandbox> =>
+  await Sandbox.get({
+    ...getVercelAuth(),
+    name: workbenchSandboxName(runId),
+  });
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+const isMissingSandboxError = (error: unknown): boolean => {
+  const message = errorMessage(error).toLowerCase();
+  return message.includes("404") || message.includes("not found");
+};
+
+const deleteSandbox = async (runId: Id<"workbenchRuns">): Promise<void> => {
+  try {
+    const sandbox = await getSandbox(runId);
+    await sandbox.delete();
+  } catch (error) {
+    if (!isMissingSandboxError(error)) {
+      throw error;
+    }
+  }
+};
+
+const finishDelete = async (
+  ctx: ActionCtx,
+  runId: Id<"workbenchRuns">
+): Promise<void> => {
+  try {
+    await deleteSandbox(runId);
+    await ctx.runMutation(internal.workbenchLifecycle.finishDelete, { runId });
+  } catch (error) {
+    await ctx.runMutation(internal.workbenchLifecycle.finishDelete, {
+      error: errorMessage(error),
+      runId,
+    });
+  }
+};
 
 export const stopIdleSandbox = internalAction({
-  args: { runId: v.id("workbenchRuns") },
+  args: { idleSince: v.number(), runId: v.id("workbenchRuns") },
   handler: async (ctx, args) => {
-    const run = await ctx.runQuery(internal.workbenchLifecycle.getRun, args);
-    if (!(run?.status === "idle" && run.sandboxState === "running")) {
+    const claimed = await ctx.runMutation(
+      internal.workbenchLifecycle.claimIdleStop,
+      args
+    );
+    if (!claimed) {
       return;
     }
-    if (run.externalSandboxName) {
-      const sandbox = await getSandbox(run.externalSandboxName);
+    let error: string | undefined;
+    try {
+      const sandbox = await getSandbox(args.runId);
       await sandbox.stop();
+    } catch (cause) {
+      if (!isMissingSandboxError(cause)) {
+        error = errorMessage(cause);
+      }
     }
-    await ctx.runMutation(internal.workbenchLifecycle.markStopped, args);
+    await ctx.runMutation(internal.workbenchLifecycle.finishIdleStop, {
+      ...(error ? { error } : {}),
+      ...args,
+    });
   },
 });
 
 export const endExpiredRuns = internalAction({
   args: {},
   handler: async (ctx) => {
-    const runs = await ctx.runQuery(internal.workbenchLifecycle.staleIdleRuns, {
-      cutoff: Date.now() - AUTO_END_DELAY_MS,
+    await ctx.runMutation(internal.workbenchLifecycle.clearLegacySecrets, {
+      cursor: null,
     });
-    for (const run of runs) {
-      if (run.externalSandboxName) {
-        const sandbox = await getSandbox(run.externalSandboxName);
-        await sandbox.delete();
+    const cutoff = Date.now() - AUTO_END_DELAY_MS;
+    const [pending, stale] = await Promise.all([
+      ctx.runQuery(internal.workbenchLifecycle.pendingDeletes, {}),
+      ctx.runQuery(internal.workbenchLifecycle.staleIdleRuns, { cutoff }),
+    ]);
+    const pendingIds = new Set(pending.map((run) => run._id));
+    for (const run of pending) {
+      await finishDelete(ctx, run._id);
+    }
+    for (const run of stale) {
+      if (pendingIds.has(run._id)) {
+        continue;
       }
-      await ctx.runMutation(internal.workbenchLifecycle.markEnded, {
-        runId: run._id,
-      });
+      const claimed = await ctx.runMutation(
+        internal.workbenchLifecycle.claimExpiredRun,
+        { cutoff, runId: run._id }
+      );
+      if (claimed) {
+        await finishDelete(ctx, run._id);
+      }
     }
   },
 });

@@ -92,6 +92,26 @@ export function WorkbenchRun({
     }
   };
 
+  const removeQueuedTurn = async (turnId: string): Promise<void> => {
+    try {
+      const response = await fetch(`/api/workbench/turns/${turnId}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const result = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(
+          result?.error ?? `Request failed with status ${response.status}`
+        );
+      }
+    } catch (error) {
+      toast.error("Could not remove queued turn", {
+        description: String(error),
+      });
+    }
+  };
+
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto xl:pr-96">
@@ -104,7 +124,7 @@ export function WorkbenchRun({
               prompt={turn.prompt}
               startedAt={turn.startedAt}
               status={turn.status}
-              turnIndex={turn.index}
+              turnId={turn._id}
               workflowRunId={turn.workflowRunId}
             />
           ))}
@@ -146,11 +166,7 @@ export function WorkbenchRun({
                         aria-label="Remove queued turn"
                         className="opacity-0 group-hover:opacity-100"
                         onClick={() => {
-                          fetch(`/api/workbench/turns/${turn._id}`, {
-                            method: "DELETE",
-                          }).catch(() =>
-                            toast.error("Could not remove queued turn")
-                          );
+                          removeQueuedTurn(turn._id).catch(() => undefined);
                         }}
                         size="icon"
                         variant="ghost"

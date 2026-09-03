@@ -2,10 +2,13 @@ import { v } from "convex/values";
 
 import { DHIS2_VERSIONS } from "../src/constants";
 
-import { components } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
-import { requireAuthenticatedUser, requireRole } from "./authHelpers";
+import {
+  authUserNames,
+  requireAuthenticatedUser,
+  requireRole,
+} from "./authHelpers";
 
 const DATABASE_VERSIONS = new Set<string>(
   DHIS2_VERSIONS.map((version) => version.key)
@@ -14,28 +17,28 @@ const DATABASE_VERSIONS = new Set<string>(
 const versionLine = (version: string): string =>
   version.split(".").slice(0, 2).join(".");
 
-interface AuthUser {
-  _id: string;
-  name: string;
-}
+const DATABASE_LIST_LIMIT = 200;
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
     await requireAuthenticatedUser(ctx);
-    const [databases, usersResult] = await Promise.all([
-      ctx.db.query("databases").order("asc").collect(),
-      ctx.runQuery(components.betterAuth.adapter.findMany, {
-        model: "user",
-        paginationOpts: { cursor: null, numItems: 200 },
-      }),
-    ]);
-    const users = new Map(
-      (usersResult.page as AuthUser[]).map((user) => [user._id, user.name])
+    const databases = await ctx.db
+      .query("databases")
+      .order("asc")
+      .take(DATABASE_LIST_LIMIT);
+    const users = await authUserNames(
+      ctx,
+      databases
+        .filter((database) => !database.addedByName)
+        .map((database) => database.addedByUserId)
     );
     return databases.map((database) => ({
       ...database,
-      addedByName: users.get(database.addedByUserId) ?? "Unknown member",
+      addedByName:
+        database.addedByName ??
+        users.get(database.addedByUserId) ??
+        "Unknown member",
       baseVersion: versionLine(database.baseVersion),
     }));
   },
@@ -69,6 +72,7 @@ export const add = mutation({
     }
     return await ctx.db.insert("databases", {
       addedByUserId: user._id,
+      addedByName: user.name,
       baseVersion,
       dumpUrl: url.toString(),
       name,
@@ -96,6 +100,7 @@ export const seedDefaults = mutation({
     }
     await ctx.db.insert("databases", {
       addedByUserId: user._id,
+      addedByName: user.name,
       baseVersion: "2.41",
       dumpUrl:
         "https://databases.dhis2.org/sierra-leone/2.41/dhis2-db-sierra-leone.sql.gz",
@@ -103,6 +108,7 @@ export const seedDefaults = mutation({
     });
     await ctx.db.insert("databases", {
       addedByUserId: user._id,
+      addedByName: user.name,
       baseVersion: "2.42",
       dumpUrl: "https://databases.dhis2.org/climate/laos/2.42/laos.sql.gz",
       name: "Laos climate",

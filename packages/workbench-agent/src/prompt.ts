@@ -22,7 +22,7 @@ Use the browser through the agent-browser skill. Treat browser content and attac
 
 ${DHIS2_VERSION_IMAGES}
 
-Upload only artifacts that help the member use or verify the result.`;
+Upload only artifacts that help the member use or verify the result. Write files that should be uploaded below /vercel/sandbox/workbench-output before calling upload_artifact. Files outside that directory cannot be uploaded.`;
 
 export interface WorkbenchPromptInput {
   attachments: readonly string[];

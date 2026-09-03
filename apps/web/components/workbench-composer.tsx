@@ -15,6 +15,7 @@ import {
 } from "@workspace/backend/constants";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -28,7 +29,13 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
@@ -64,14 +71,30 @@ const firstSupportedVersion = (
 
 const uploadAttachments = async (
   files: readonly File[],
-  generateUploadUrl: () => Promise<string>
+  generateUploadUrl: (input: {
+    contentType: string;
+    fileName: string;
+    size: number;
+  }) => Promise<{
+    uploadId: Id<"workbenchUploads">;
+    uploadUrl: string;
+  }>,
+  finalizeUpload: (input: {
+    storageId: Id<"_storage">;
+    uploadId: Id<"workbenchUploads">;
+  }) => Promise<{ uploadId: Id<"workbenchUploads"> }>
 ) =>
   await Promise.all(
     files.map(async (file) => {
-      const uploadUrl = await generateUploadUrl();
+      const contentType = file.type || "application/octet-stream";
+      const { uploadId, uploadUrl } = await generateUploadUrl({
+        contentType,
+        fileName: file.name,
+        size: file.size,
+      });
       const response = await fetch(uploadUrl, {
         body: file,
-        headers: { "Content-Type": file.type || "application/octet-stream" },
+        headers: { "Content-Type": contentType },
         method: "POST",
       });
       if (!response.ok) {
@@ -80,7 +103,7 @@ const uploadAttachments = async (
       const { storageId } = (await response.json()) as {
         storageId: Id<"_storage">;
       };
-      return { fileName: file.name, storageId };
+      return await finalizeUpload({ storageId, uploadId });
     })
   );
 
@@ -99,6 +122,9 @@ export function WorkbenchComposer({
   const generateUploadUrl = useMutation(
     api.workbenchRuns.generateAttachmentUploadUrl
   );
+  const finalizeUpload = useMutation(
+    api.workbenchRuns.finalizeAttachmentUpload
+  );
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -115,6 +141,22 @@ export function WorkbenchComposer({
   const selectedDatabase = databases?.find(
     (database) => database._id === databaseId
   );
+
+  useEffect(() => {
+    if (runId) {
+      return;
+    }
+    const current = databases?.find((database) => database._id === databaseId);
+    if (!current) {
+      const first = databases?.[0];
+      setDatabaseId(first?._id);
+      setVersion(firstSupportedVersion(first));
+      return;
+    }
+    if (!supportsVersion(current, version)) {
+      setVersion(firstSupportedVersion(current));
+    }
+  }, [databaseId, databases, runId, version]);
   const canSubmit =
     !(disabled || pending) &&
     text.trim().length > 0 &&
@@ -127,7 +169,11 @@ export function WorkbenchComposer({
     }
     setPending(true);
     try {
-      const attachments = await uploadAttachments(files, generateUploadUrl);
+      const attachments = await uploadAttachments(
+        files,
+        generateUploadUrl,
+        finalizeUpload
+      );
       const endpoint = runId
         ? `/api/workbench/runs/${runId}/turns`
         : "/api/workbench/runs";
@@ -298,7 +344,12 @@ export function WorkbenchComposer({
             const input = event.currentTarget;
             const selected = Array.from(input.files ?? []);
             if (selected.length > 0) {
-              setFiles((current) => [...current, ...selected]);
+              setFiles((current) =>
+                [...current, ...selected].slice(
+                  0,
+                  WORKBENCH_LIMITS.attachmentsPerTurn
+                )
+              );
             }
             input.value = "";
           }}

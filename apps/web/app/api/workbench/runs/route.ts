@@ -1,41 +1,41 @@
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
-
-import { isAuthenticated } from "@/lib/auth-server";
+import { getToken } from "@/lib/auth-server";
+import {
+  readJsonRequest,
+  workbenchRunRequestSchema,
+} from "@/lib/workbench/request-schema";
 import { startWorkbenchRun } from "@/lib/workbench/start-turn";
 
-interface RequestBody {
-  attachments?: Array<{ fileName: string; storageId: Id<"_storage"> }>;
-  databaseId?: Id<"databases">;
-  harness?: ExecutionHarnessProvider;
-  prompt?: string;
-  version?: string;
-}
-
-const isHarness = (value: unknown): value is ExecutionHarnessProvider =>
-  value === "claude-code" || value === "codex";
-
 export async function POST(request: Request) {
-  if (!(await isAuthenticated())) {
+  const token = await getToken();
+  if (!token) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const body = (await request.json().catch(() => null)) as RequestBody | null;
-  if (
-    !(
-      body?.databaseId &&
-      body.prompt?.trim() &&
-      body.version &&
-      isHarness(body.harness)
-    )
-  ) {
-    return Response.json({ error: "Invalid Workbench run" }, { status: 400 });
+  const parsed = workbenchRunRequestSchema.safeParse(
+    await readJsonRequest(request)
+  );
+  if (!parsed.success) {
+    return Response.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid Workbench run" },
+      { status: 400 }
+    );
   }
   const result = await startWorkbenchRun({
-    attachments: body.attachments,
-    databaseId: body.databaseId,
-    harness: body.harness,
-    prompt: body.prompt,
-    version: body.version,
+    attachments: parsed.data.attachments?.map(({ uploadId }) => ({
+      uploadId: uploadId as Id<"workbenchUploads">,
+    })),
+    authToken: token,
+    databaseId: parsed.data.databaseId as Id<"databases">,
+    harness: parsed.data.harness,
+    prompt: parsed.data.prompt,
+    version: parsed.data.version,
   });
-  return Response.json(result, { status: result.ok ? 201 : 500 });
+  const status = result.ok
+    ? 201
+    : result.error?.includes("Not authenticated")
+      ? 401
+      : result.error?.includes("Forbidden")
+        ? 403
+        : 400;
+  return Response.json(result, { status });
 }

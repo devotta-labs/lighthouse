@@ -13,8 +13,6 @@ import {
   buildWorkbenchPrompt,
   createWorkbenchAgent,
   createWorkbenchTools,
-  getWorkbenchSandbox,
-  workbenchSandboxName,
 } from "@workspace/workbench-agent";
 import { FatalError, getWritable } from "workflow";
 
@@ -75,11 +73,6 @@ export async function runWorkbenchSlice({
     throw new FatalError("No Codex credential is currently available");
   }
 
-  const sandboxName = workbenchSandboxName(input.convexRunId);
-  const sandbox =
-    data.run.sandboxState === "stopped"
-      ? await getWorkbenchSandbox(sandboxName).catch(() => undefined)
-      : undefined;
   const attachments = data.turn.attachments
     .filter(
       (attachment): attachment is { fileName: string; url: string } =>
@@ -93,12 +86,10 @@ export async function runWorkbenchSlice({
     }));
   const agent = createWorkbenchAgent({
     attachments,
-    codexAuthJson: credential?.authJson ?? data.codexAuthJson,
+    codexAuthJson: credential?.authJson,
     dumpUrl: data.run.dumpUrl,
     executionHarness,
     image: imageForVersion(data.run.version),
-    overwriteCodexAuth: data.run.sandboxState === "stopped",
-    sandbox,
     tools: createWorkbenchTools(workbenchRunSink(turnId, input.workflowToken)),
   });
 
@@ -109,10 +100,6 @@ export async function runWorkbenchSlice({
     writable: getWritable({
       namespace: `workbench-turn-${data.turn.index}`,
     }),
-  });
-  await client.mutation(api.workbenchRuns.markSandboxRunning, {
-    turnId,
-    workflowToken: input.workflowToken,
   });
   return nextState;
 }

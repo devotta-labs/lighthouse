@@ -29,8 +29,13 @@ import { cn } from "@workspace/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-export type RunArtifact = Doc<"artifacts"> & { url: string | null };
-export type PreviewableArtifact = Doc<"artifacts"> & { url: string };
+type ArtifactMetadata = Pick<
+  Doc<"artifacts">,
+  "_creationTime" | "_id" | "displayName" | "fileName" | "fileType" | "runId"
+>;
+
+export type RunArtifact = ArtifactMetadata & { url: string | null };
+export type PreviewableArtifact = ArtifactMetadata & { url: string };
 
 const MARKDOWN_FILE_PATTERN = /\.(?:md|markdown)$/i;
 

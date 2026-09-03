@@ -170,3 +170,42 @@ export const release = mutation({
     await ctx.db.patch(args.credentialId, { leasedByRunId: undefined });
   },
 });
+
+export const checkpoint = mutation({
+  args: {
+    authJson: v.string(),
+    release: v.boolean(),
+    runId,
+    secret: v.string(),
+  },
+  handler: async (ctx, args) => {
+    authorize(args.secret);
+    const credential = await ctx.db
+      .query("codexCredentials")
+      .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", args.runId))
+      .unique();
+    if (!credential) {
+      return false;
+    }
+    await ctx.db.patch(credential._id, {
+      authJson: args.authJson,
+      leasedByRunId: args.release ? undefined : args.runId,
+      updatedAt: Date.now(),
+    });
+    return true;
+  },
+});
+
+export const releaseRun = mutation({
+  args: { runId, secret: v.string() },
+  handler: async (ctx, args) => {
+    authorize(args.secret);
+    const credential = await ctx.db
+      .query("codexCredentials")
+      .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", args.runId))
+      .unique();
+    if (credential) {
+      await ctx.db.patch(credential._id, { leasedByRunId: undefined });
+    }
+  },
+});

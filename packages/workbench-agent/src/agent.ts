@@ -1,5 +1,4 @@
 import { HarnessAgent, type HarnessDiagnostic } from "@ai-sdk/harness/agent";
-import type { Sandbox } from "@vercel/sandbox";
 import {
   createAgentSandboxProvider,
   type ExecutionHarnessAdapter,
@@ -23,8 +22,6 @@ export interface WorkbenchAgentOptions<Tools extends ToolSet> {
   executionHarness: ExecutionHarnessAdapter;
   image: string;
   onLog?: (event: HarnessDiagnostic) => void;
-  overwriteCodexAuth?: boolean;
-  sandbox?: Sandbox;
   tools: Tools;
 }
 
@@ -36,7 +33,6 @@ export const createWorkbenchAgent = <Tools extends ToolSet>(
     env: { ...options.executionHarness.sandboxEnvironment },
     resources: { vcpus: 8 },
     runtime: "node24",
-    sandbox: options.sandbox,
     timeout: WORKBENCH_SANDBOX_TIMEOUT_MS,
   });
 
@@ -51,7 +47,6 @@ export const createWorkbenchAgent = <Tools extends ToolSet>(
       codexAuthJson: options.codexAuthJson,
       dumpUrl: options.dumpUrl,
       image: options.image,
-      overwriteCodexAuth: options.overwriteCodexAuth,
     }),
     skills: [
       ...SKILL_REGISTRY.map((entry) => entry.skill),

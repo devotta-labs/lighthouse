@@ -4,10 +4,11 @@ import { internal } from "./_generated/api";
 
 const crons = cronJobs();
 
-crons.hourly(
+crons.cron(
   "end Workbench runs idle for seven days",
-  { minuteUTC: 17 },
-  internal.workbenchLifecycleActions.endExpiredRuns
+  "17 * * * *",
+  internal.workbenchLifecycleActions.endExpiredRuns,
+  {}
 );
 
 export default crons;

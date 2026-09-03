@@ -1,29 +1,44 @@
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 
-import { isAuthenticated } from "@/lib/auth-server";
+import { getToken } from "@/lib/auth-server";
+import {
+  readJsonRequest,
+  workbenchTurnRequestSchema,
+} from "@/lib/workbench/request-schema";
 import { enqueueWorkbenchTurn } from "@/lib/workbench/start-turn";
-
-interface RequestBody {
-  attachments?: Array<{ fileName: string; storageId: Id<"_storage"> }>;
-  prompt?: string;
-}
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  if (!(await isAuthenticated())) {
+  const token = await getToken();
+  if (!token) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const body = (await request.json().catch(() => null)) as RequestBody | null;
-  if (!body?.prompt?.trim()) {
-    return Response.json({ error: "Prompt is required" }, { status: 400 });
+  const parsed = workbenchTurnRequestSchema.safeParse(
+    await readJsonRequest(request)
+  );
+  if (!parsed.success) {
+    return Response.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid Workbench turn" },
+      { status: 400 }
+    );
   }
   const { runId } = await params;
   const result = await enqueueWorkbenchTurn({
-    attachments: body.attachments,
-    prompt: body.prompt,
+    attachments: parsed.data.attachments?.map(({ uploadId }) => ({
+      uploadId: uploadId as Id<"workbenchUploads">,
+    })),
+    authToken: token,
+    prompt: parsed.data.prompt,
     runId: runId as Id<"workbenchRuns">,
   });
-  return Response.json(result, { status: result.ok ? 201 : 500 });
+  const status = result.ok
+    ? 201
+    : result.error?.includes("Not authenticated")
+      ? 401
+      : result.error?.includes("Forbidden")
+        ? 403
+        : 400;
+  return Response.json(result, { status });
 }

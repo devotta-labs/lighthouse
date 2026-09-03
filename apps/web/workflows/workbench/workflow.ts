@@ -1,5 +1,4 @@
 import { finalizeHarnessWorkflow } from "@ai-sdk/workflow-harness";
-import { sleep } from "workflow";
 
 import {
   completeWorkbenchTurn,
@@ -17,11 +16,7 @@ export async function workbenchTurnWorkflow(input: WorkbenchTurnWorkflowInput) {
   "use workflow";
 
   try {
-    let status = await workbenchTurnStatus(input);
-    while (status === "queued") {
-      await sleep("5s");
-      status = await workbenchTurnStatus(input);
-    }
+    const status = await workbenchTurnStatus(input);
     if (status === "deleted" || status === "cancelled") {
       return null;
     }

@@ -1,10 +1,45 @@
 import type { GenericCtx } from "@convex-dev/better-auth";
+import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 
 type AuthContext = Pick<QueryCtx, "auth">;
 type RunAuthContext = Pick<QueryCtx, "db">;
+
+const AUTH_USER_LOOKUP_BATCH_SIZE = 100;
+
+const batches = <T>(values: readonly T[], size: number): T[][] => {
+  const result: T[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    result.push(values.slice(index, index + size));
+  }
+  return result;
+};
+
+export async function authUserNames(
+  ctx: QueryCtx,
+  rawUserIds: readonly string[]
+): Promise<Map<string, string>> {
+  const userIds = Array.from(new Set(rawUserIds));
+  if (userIds.length === 0) {
+    return new Map();
+  }
+  const pages = await Promise.all(
+    batches(userIds, AUTH_USER_LOOKUP_BATCH_SIZE).map(async (batch) =>
+      ctx.runQuery(components.betterAuth.adapter.findMany, {
+        model: "user",
+        paginationOpts: { cursor: null, numItems: batch.length },
+        select: ["_id", "name"],
+        where: [{ field: "_id", operator: "in", value: batch }],
+      })
+    )
+  );
+  const users = pages.flatMap(
+    (page) => page.page as Array<{ _id: string; name: string }>
+  );
+  return new Map(users.map((user) => [user._id, user.name]));
+}
 
 export async function requireAuthenticatedUser(ctx: AuthContext) {
   const identity = await ctx.auth.getUserIdentity();

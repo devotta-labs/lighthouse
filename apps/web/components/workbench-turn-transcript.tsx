@@ -2,6 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import {
   Marker,
@@ -27,7 +28,7 @@ export function WorkbenchTurnTranscript({
   prompt,
   startedAt,
   status,
-  turnIndex,
+  turnId,
   workflowRunId,
 }: {
   error?: string;
@@ -35,7 +36,7 @@ export function WorkbenchTurnTranscript({
   prompt: string;
   startedAt: number;
   status: "running" | "finished" | "cancelled" | "failed";
-  turnIndex: number;
+  turnId: Id<"workbenchTurns">;
   workflowRunId?: string;
 }) {
   return (
@@ -47,7 +48,7 @@ export function WorkbenchTurnTranscript({
           startedAt={startedAt}
           status={status}
           turnError={error}
-          turnIndex={turnIndex}
+          turnId={turnId}
           workflowRunId={workflowRunId}
         />
       ) : status === "running" ? (
@@ -77,18 +78,18 @@ function StreamedTurn({
   status: turnStatus,
   startedAt,
   turnError,
-  turnIndex,
+  turnId,
   workflowRunId,
 }: {
   finishedAt?: number;
   status: "running" | "finished" | "cancelled" | "failed";
   startedAt: number;
   turnError?: string;
-  turnIndex: number;
+  turnId: Id<"workbenchTurns">;
   workflowRunId: string;
 }) {
   const [connection] = useState(() =>
-    createTranscriptStreamConnection(`/api/workbench/turns/${turnIndex}`)
+    createTranscriptStreamConnection(`/api/workbench/turns/${turnId}`)
   );
   const [workOpen, setWorkOpen] = useState(false);
 

@@ -3,15 +3,18 @@ import { api } from "@workspace/backend/convex/_generated/api";
 import {
   destroyWorkbenchSandbox,
   readWorkbenchCodexAuth,
-  workbenchSandboxName,
+  stopWorkbenchSandbox,
 } from "@workspace/workbench-agent";
-
 import {
   workbenchConvexClient,
   workbenchCredentialPool,
   workbenchRunId,
   workbenchTurnId,
 } from "@/lib/workbench/convex";
+import {
+  createWorkflowCapability,
+  launchPromotedWorkbenchTurns,
+} from "@/lib/workbench/start-turn";
 import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
 
 export async function completeWorkbenchTurn(
@@ -27,39 +30,40 @@ export async function completeWorkbenchTurn(
     turnId: workbenchTurnId(input.turnId),
     workflowToken: input.workflowToken,
   });
-  let codexAuthJson: string | undefined;
-  let codexLease:
-    | Awaited<ReturnType<ReturnType<typeof workbenchCredentialPool>["acquire"]>>
-    | undefined;
-  if (data.run.harness === "codex") {
-    codexAuthJson = await readWorkbenchCodexAuth(
-      workbenchSandboxName(input.convexRunId)
-    );
-    if (codexAuthJson) {
-      const pool = workbenchCredentialPool();
-      codexLease =
-        (await pool.acquire(workbenchRunId(input.convexRunId))) ?? undefined;
-      if (codexLease) {
-        await pool.save(
-          workbenchRunId(input.convexRunId),
-          codexLease,
-          codexAuthJson
-        );
-      }
-    }
-  }
+  const nextCapability = createWorkflowCapability();
   const completion = await client.mutation(api.workbenchRuns.completeTurn, {
-    ...(codexAuthJson ? { codexAuthJson } : {}),
+    nextWorkflowCapabilityHash: nextCapability.hash,
+    nextWorkflowCapabilityToken: nextCapability.token,
     resumeFrom: state.resumeFrom,
     turnId: workbenchTurnId(input.turnId),
     workflowToken: input.workflowToken,
   });
-  if (codexAuthJson && codexLease && completion.nextTurnId === null) {
-    await workbenchCredentialPool().saveAndRelease(
+  if (!completion.completed) {
+    return;
+  }
+  let activeNextTurn = false;
+  if (completion.nextTurnId && completion.nextWorkflowToken) {
+    const launch = await launchPromotedWorkbenchTurns(
+      client,
       workbenchRunId(input.convexRunId),
-      codexLease,
-      codexAuthJson
+      completion.nextTurnId,
+      completion.nextWorkflowToken
     );
+    activeNextTurn = Boolean(launch.launchedTurnId);
+  }
+  if (data.run.harness === "codex") {
+    const codexAuthJson = await readWorkbenchCodexAuth(input.convexRunId);
+    if (codexAuthJson) {
+      await workbenchCredentialPool().checkpoint(
+        workbenchRunId(input.convexRunId),
+        codexAuthJson,
+        !activeNextTurn
+      );
+    } else if (!activeNextTurn) {
+      await workbenchCredentialPool().releaseRun(
+        workbenchRunId(input.convexRunId)
+      );
+    }
   }
 }
 
@@ -75,43 +79,46 @@ export async function failWorkbenchTurn(
       workflowToken: input.workflowToken,
     })
     .catch(() => "deleted" as const);
-  if (status === "cancelled" || status === "deleted") {
+  if (status !== "running") {
     return;
   }
-  await client
-    .mutation(api.workbenchRuns.failTurn, {
-      error,
-      turnId: workbenchTurnId(input.turnId),
-      workflowToken: input.workflowToken,
-    })
-    .catch(() => {});
-  const data = await client
-    .query(api.workbenchRuns.workflowData, {
-      turnId: workbenchTurnId(input.turnId),
-      workflowToken: input.workflowToken,
-    })
-    .catch(() => null);
+  const data = await client.query(api.workbenchRuns.workflowData, {
+    turnId: workbenchTurnId(input.turnId),
+    workflowToken: input.workflowToken,
+  });
   if (data?.run.harness === "codex") {
-    const pool = workbenchCredentialPool();
-    const lease = await pool.acquire(workbenchRunId(input.convexRunId));
-    if (lease) {
-      const authJson = await readWorkbenchCodexAuth(
-        workbenchSandboxName(input.convexRunId)
-      ).catch(() => undefined);
-      if (authJson) {
-        await pool.saveAndRelease(
-          workbenchRunId(input.convexRunId),
-          lease,
-          authJson
-        );
-      } else {
-        await pool.release(workbenchRunId(input.convexRunId), lease);
-      }
+    const authJson = await readWorkbenchCodexAuth(input.convexRunId);
+    if (authJson) {
+      await workbenchCredentialPool().checkpoint(
+        workbenchRunId(input.convexRunId),
+        authJson,
+        true
+      );
+    } else {
+      await workbenchCredentialPool().releaseRun(
+        workbenchRunId(input.convexRunId)
+      );
     }
   }
-  await destroyWorkbenchSandbox(workbenchSandboxName(input.convexRunId)).catch(
-    () => {}
-  );
+  await (data.resumeFrom
+    ? stopWorkbenchSandbox(input.convexRunId)
+    : destroyWorkbenchSandbox(input.convexRunId));
+  const nextCapability = createWorkflowCapability();
+  const failure = await client.mutation(api.workbenchRuns.failTurn, {
+    error,
+    nextWorkflowCapabilityHash: nextCapability.hash,
+    nextWorkflowCapabilityToken: nextCapability.token,
+    turnId: workbenchTurnId(input.turnId),
+    workflowToken: input.workflowToken,
+  });
+  if (failure.nextTurnId && failure.nextWorkflowToken) {
+    await launchPromotedWorkbenchTurns(
+      client,
+      workbenchRunId(input.convexRunId),
+      failure.nextTurnId,
+      failure.nextWorkflowToken
+    );
+  }
 }
 
 export async function workbenchTurnStatus(input: WorkbenchTurnWorkflowInput) {

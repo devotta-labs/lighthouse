@@ -50,5 +50,6 @@ describe("Workbench prompt", () => {
     assert.match(WORKBENCH_INSTRUCTIONS, /admin\/district/);
     assert.match(WORKBENCH_INSTRUCTIONS, /resourceTables\/analytics/);
     assert.match(WORKBENCH_INSTRUCTIONS, /directly observed/);
+    assert.match(WORKBENCH_INSTRUCTIONS, /workbench-output/);
   });
 });
