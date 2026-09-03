@@ -8,6 +8,8 @@ import { internalMutation, internalQuery } from "./_generated/server";
 const CLEANUP_RETRY_DELAY_MS = 5 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 20;
 const LEGACY_SECRET_BATCH_SIZE = 50;
+const ABANDONED_UPLOAD_RETENTION_MS = 24 * 60 * 60 * 1000;
+const UPLOAD_CLEANUP_BATCH_SIZE = 20;
 
 async function releaseCredential(
   ctx: Pick<MutationCtx, "db">,
@@ -133,7 +135,6 @@ export const claimExpiredRun = internalMutation({
         .cancel(run.idleStopScheduledId)
         .catch(() => undefined);
     }
-    await releaseCredential(ctx, args.runId);
     await ctx.db.patch(args.runId, {
       cleanupError: undefined,
       cleanupKind: "delete",
@@ -155,6 +156,9 @@ export const finishDelete = internalMutation({
     const run = await ctx.db.get(args.runId);
     if (run?.cleanupKind !== "delete") {
       return;
+    }
+    if (!args.error) {
+      await releaseCredential(ctx, args.runId);
     }
     await ctx.db.patch(
       args.runId,
@@ -199,6 +203,42 @@ export const clearLegacySecrets = internalMutation({
         0,
         internal.workbenchLifecycle.clearLegacySecrets,
         { cursor: page.continueCursor }
+      );
+    }
+    return null;
+  },
+});
+
+const abandonedUploadStatus = v.union(v.literal("pending"), v.literal("ready"));
+
+export const cleanupAbandonedUploads = internalMutation({
+  args: { status: abandonedUploadStatus },
+  handler: async (ctx, args): Promise<null> => {
+    const cutoff = Date.now() - ABANDONED_UPLOAD_RETENTION_MS;
+    const uploads = await ctx.db
+      .query("workbenchUploads")
+      .withIndex("by_status_and_createdAt", (q) =>
+        q.eq("status", args.status).lt("createdAt", cutoff)
+      )
+      .take(UPLOAD_CLEANUP_BATCH_SIZE);
+    for (const upload of uploads) {
+      if (upload.storageId) {
+        await ctx.storage.delete(upload.storageId);
+      }
+      await ctx.db.delete(upload._id);
+    }
+
+    const nextStatus =
+      uploads.length === UPLOAD_CLEANUP_BATCH_SIZE
+        ? args.status
+        : args.status === "pending"
+          ? "ready"
+          : null;
+    if (nextStatus) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.workbenchLifecycle.cleanupAbandonedUploads,
+        { status: nextStatus }
       );
     }
     return null;

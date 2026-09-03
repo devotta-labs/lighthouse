@@ -1,4 +1,3 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import {
   type CodexCredentialPool,
@@ -8,6 +7,7 @@ import type { WorkbenchRunSink } from "@workspace/workbench-agent";
 import { ConvexHttpClient } from "convex/browser";
 
 const DEFAULT_CONVEX_URL = "http://127.0.0.1:3210";
+const DEFAULT_CONVEX_SITE_URL = "http://127.0.0.1:3211";
 
 export const workbenchConvexClient = (authToken?: string) => {
   const client = new ConvexHttpClient(
@@ -38,29 +38,27 @@ export const workbenchRunSink = (
   workflowToken: string
 ): WorkbenchRunSink => ({
   uploadArtifact: async ({ data, displayName, fileName, fileType }) => {
-    const client = workbenchConvexClient();
-    const uploadUrl = await client.mutation(
-      api.workbenchRuns.generateArtifactUploadUrl,
-      { turnId, workflowToken }
+    const uploadUrl = new URL(
+      "/workbench/artifacts",
+      process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? DEFAULT_CONVEX_SITE_URL
     );
+    uploadUrl.searchParams.set("displayName", displayName);
+    uploadUrl.searchParams.set("fileName", fileName);
+    uploadUrl.searchParams.set("turnId", turnId);
     const response = await fetch(uploadUrl, {
       body: new Uint8Array(data),
-      headers: { "Content-Type": fileType },
+      headers: {
+        Authorization: `Bearer ${workflowToken}`,
+        "Content-Type": fileType,
+      },
       method: "POST",
     });
     if (!response.ok) {
       throw new Error(`Artifact upload failed with status ${response.status}`);
     }
-    const { storageId } = (await response.json()) as {
-      storageId: Id<"_storage">;
+    const { artifactId } = (await response.json()) as {
+      artifactId: Id<"artifacts">;
     };
-    return await client.mutation(api.workbenchRuns.addArtifact, {
-      displayName,
-      fileName,
-      fileType,
-      storageId,
-      turnId,
-      workflowToken,
-    });
+    return artifactId;
   },
 });

@@ -73,36 +73,32 @@ export async function failWorkbenchTurn(
 ): Promise<void> {
   "use step";
   const client = workbenchConvexClient();
-  const status = await client
-    .query(api.workbenchRuns.turnStatus, {
-      turnId: workbenchTurnId(input.turnId),
-      workflowToken: input.workflowToken,
-    })
-    .catch(() => "deleted" as const);
-  if (status !== "running") {
+  const status = await client.query(api.workbenchRuns.turnStatus, {
+    turnId: workbenchTurnId(input.turnId),
+    workflowToken: input.workflowToken,
+  });
+  if (status !== "running" && status !== "failed") {
     return;
   }
   const data = await client.query(api.workbenchRuns.workflowData, {
     turnId: workbenchTurnId(input.turnId),
     workflowToken: input.workflowToken,
   });
-  if (data?.run.harness === "codex") {
-    const authJson = await readWorkbenchCodexAuth(input.convexRunId);
-    if (authJson) {
-      await workbenchCredentialPool().checkpoint(
-        workbenchRunId(input.convexRunId),
-        authJson,
-        true
-      );
-    } else {
-      await workbenchCredentialPool().releaseRun(
-        workbenchRunId(input.convexRunId)
-      );
+  if (status === "running") {
+    if (data.run.harness === "codex") {
+      const authJson = await readWorkbenchCodexAuth(input.convexRunId);
+      if (authJson) {
+        await workbenchCredentialPool().checkpoint(
+          workbenchRunId(input.convexRunId),
+          authJson,
+          false
+        );
+      }
     }
+    await (data.resumeFrom
+      ? stopWorkbenchSandbox(input.convexRunId)
+      : destroyWorkbenchSandbox(input.convexRunId));
   }
-  await (data.resumeFrom
-    ? stopWorkbenchSandbox(input.convexRunId)
-    : destroyWorkbenchSandbox(input.convexRunId));
   const nextCapability = createWorkflowCapability();
   const failure = await client.mutation(api.workbenchRuns.failTurn, {
     error,
@@ -112,11 +108,19 @@ export async function failWorkbenchTurn(
     workflowToken: input.workflowToken,
   });
   if (failure.nextTurnId && failure.nextWorkflowToken) {
-    await launchPromotedWorkbenchTurns(
+    const launch = await launchPromotedWorkbenchTurns(
       client,
       workbenchRunId(input.convexRunId),
       failure.nextTurnId,
       failure.nextWorkflowToken
+    );
+    if (launch.launchedTurnId) {
+      return;
+    }
+  }
+  if (data.run.harness === "codex") {
+    await workbenchCredentialPool().releaseRun(
+      workbenchRunId(input.convexRunId)
     );
   }
 }

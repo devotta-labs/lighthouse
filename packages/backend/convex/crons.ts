@@ -11,4 +11,11 @@ crons.cron(
   {}
 );
 
+crons.cron(
+  "remove abandoned Workbench uploads",
+  "37 * * * *",
+  internal.workbenchLifecycle.cleanupAbandonedUploads,
+  { status: "pending" }
+);
+
 export default crons;

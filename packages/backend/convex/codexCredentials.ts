@@ -87,10 +87,14 @@ export const acquire = mutation({
           continue;
         }
         const leaseholder = await ctx.db.get(credential.leasedByRunId);
+        const cleanupPending = Boolean(
+          leaseholder && "databaseId" in leaseholder && leaseholder.cleanupKind
+        );
         if (
           !leaseholder ||
-          leaseholder.status === "failed" ||
-          leaseholder.status === "ended"
+          ((leaseholder.status === "failed" ||
+            leaseholder.status === "ended") &&
+            !cleanupPending)
         ) {
           available = credential;
           break;

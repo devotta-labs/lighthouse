@@ -18,7 +18,7 @@ import { activateQueuedWorkbenchTurn } from "@/lib/workbench/start-turn";
 
 const actionSchema = z.object({ action: z.enum(["cancel", "end"]) }).strict();
 
-const checkpointAndReleaseCodex = async (
+const checkpointCodex = async (
   runId: Id<"workbenchRuns">,
   harness: "claude-code" | "codex" | undefined
 ): Promise<void> => {
@@ -26,11 +26,18 @@ const checkpointAndReleaseCodex = async (
     return;
   }
   const pool = workbenchCredentialPool();
-  const authJson = await readWorkbenchCodexAuth(runId).catch(() => undefined);
+  const authJson = await readWorkbenchCodexAuth(runId);
   if (authJson) {
-    await pool.checkpoint(runId, authJson, true);
-  } else {
-    await pool.releaseRun(runId);
+    await pool.checkpoint(runId, authJson, false);
+  }
+};
+
+const releaseCodex = async (
+  runId: Id<"workbenchRuns">,
+  harness: "claude-code" | "codex" | undefined
+): Promise<void> => {
+  if (harness === "codex") {
+    await workbenchCredentialPool().releaseRun(runId);
   }
 };
 
@@ -68,9 +75,14 @@ export async function POST(
       if (result.workflowRunId) {
         await cancelWorkflow(result.workflowRunId);
       }
-      await checkpointAndReleaseCodex(runId, result.harness);
-      await stopWorkbenchSandbox(runId);
+      await checkpointCodex(runId, result.harness);
+      await (result.canResume
+        ? stopWorkbenchSandbox(runId)
+        : destroyWorkbenchSandbox(runId));
       const activation = await activateQueuedWorkbenchTurn(client, runId);
+      if (!activation.launchedTurnId) {
+        await releaseCodex(runId, result.harness);
+      }
       if (activation.error) {
         return errorResponse(activation.error, 500);
       }
@@ -79,9 +91,10 @@ export async function POST(
 
     const result = await client.mutation(api.workbenchRuns.end, { runId });
     await Promise.all(result.workflowRunIds.map(cancelWorkflow));
-    await checkpointAndReleaseCodex(runId, result.harness);
+    await checkpointCodex(runId, result.harness);
     try {
       await destroyWorkbenchSandbox(runId);
+      await releaseCodex(runId, result.harness);
       await client.mutation(api.workbenchRuns.finishDeleteCleanup, { runId });
     } catch (error) {
       await client.mutation(api.workbenchRuns.finishDeleteCleanup, {
@@ -110,9 +123,10 @@ export async function DELETE(
   try {
     const result = await client.mutation(api.workbenchRuns.end, { runId });
     await Promise.all(result.workflowRunIds.map(cancelWorkflow));
-    await checkpointAndReleaseCodex(runId, result.harness);
+    await checkpointCodex(runId, result.harness);
     try {
       await destroyWorkbenchSandbox(runId);
+      await releaseCodex(runId, result.harness);
       await client.mutation(api.workbenchRuns.finishDeleteCleanup, { runId });
     } catch (error) {
       await client.mutation(api.workbenchRuns.finishDeleteCleanup, {

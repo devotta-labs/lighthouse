@@ -295,6 +295,7 @@ export default defineSchema({
     storageId: v.optional(v.id("_storage")),
   })
     .index("by_ownerUserId_and_status", ["ownerUserId", "status"])
+    .index("by_status_and_createdAt", ["status", "createdAt"])
     .index("by_storageId", ["storageId"]),
 
   userProfiles: defineTable({

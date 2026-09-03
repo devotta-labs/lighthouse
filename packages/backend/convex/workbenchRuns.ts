@@ -5,7 +5,13 @@ import { WORKBENCH_LIMITS } from "../src/workbench";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { mutation, query } from "./_generated/server";
+import {
+  httpAction,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
 import {
   authUserNames,
   requireRole,
@@ -40,6 +46,35 @@ const validatePrompt = (rawPrompt: string): string => {
     );
   }
   return prompt;
+};
+
+interface ArtifactMetadataInput {
+  displayName: string;
+  fileName: string;
+  fileType: string;
+}
+
+const validateArtifactMetadata = ({
+  displayName: rawDisplayName,
+  fileName: rawFileName,
+  fileType: rawFileType,
+}: ArtifactMetadataInput): ArtifactMetadataInput => {
+  const displayName = rawDisplayName.trim();
+  const fileName = rawFileName.trim();
+  const fileType = rawFileType.trim();
+  if (
+    !(
+      fileName &&
+      fileName.length <= WORKBENCH_LIMITS.fileNameCharacters &&
+      displayName &&
+      displayName.length <= 120 &&
+      fileType &&
+      fileType.length <= 200
+    )
+  ) {
+    throw new Error("Artifact metadata is invalid");
+  }
+  return { displayName, fileName, fileType };
 };
 
 const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
@@ -833,13 +868,27 @@ export const cancelCurrentTurn = mutation({
     if (!current) {
       throw new Error("Running turn not found");
     }
+    const previousFinished = await ctx.db
+      .query("workbenchTurns")
+      .withIndex("by_runId_and_status_and_index", (q) =>
+        q
+          .eq("runId", args.runId)
+          .eq("status", "finished")
+          .lt("index", current.index)
+      )
+      .order("desc")
+      .first();
     const now = Date.now();
     await ctx.db.patch(current._id, {
       finishedAt: now,
       status: "cancelled",
     });
     await transitionToIdle(ctx, run, now);
-    return { harness: run.harness, workflowRunId: current.workflowRunId };
+    return {
+      canResume: previousFinished?.resumeFrom !== undefined,
+      harness: run.harness,
+      workflowRunId: current.workflowRunId,
+    };
   },
 });
 
@@ -945,18 +994,25 @@ export const remove = mutation({
   },
 });
 
-export const generateArtifactUploadUrl = mutation({
+export const authorizeArtifactUpload = internalQuery({
   args: {
     turnId: v.id("workbenchTurns"),
     workflowToken: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireWorkbenchTurnCapability(ctx, args.turnId, args.workflowToken);
-    return await ctx.storage.generateUploadUrl();
+    const turn = await requireWorkbenchTurnCapability(
+      ctx,
+      args.turnId,
+      args.workflowToken
+    );
+    if (turn.status !== "running") {
+      throw new Error("Artifacts can only be added to a running turn");
+    }
+    return true;
   },
 });
 
-export const addArtifact = mutation({
+export const commitArtifactUpload = internalMutation({
   args: {
     displayName: v.string(),
     fileName: v.string(),
@@ -974,17 +1030,7 @@ export const addArtifact = mutation({
     if (turn.status !== "running") {
       throw new Error("Artifacts can only be added to a running turn");
     }
-    if (
-      !(
-        args.fileName.trim() &&
-        args.fileName.length <= WORKBENCH_LIMITS.fileNameCharacters &&
-        args.displayName.trim() &&
-        args.displayName.length <= 120 &&
-        args.fileType.length <= 200
-      )
-    ) {
-      throw new Error("Artifact metadata is invalid");
-    }
+    const artifactMetadata = validateArtifactMetadata(args);
     const [metadata, existing] = await Promise.all([
       ctx.db.system.get("_storage", args.storageId),
       ctx.db
@@ -992,18 +1038,101 @@ export const addArtifact = mutation({
         .withIndex("by_runId", (q) => q.eq("runId", turn.runId))
         .take(ARTIFACT_LIMIT),
     ]);
-    if (!metadata || metadata.size > WORKBENCH_LIMITS.attachmentBytes) {
+    if (
+      !(
+        metadata &&
+        metadata.size > 0 &&
+        metadata.size <= WORKBENCH_LIMITS.attachmentBytes &&
+        (!metadata.contentType || metadata.contentType === args.fileType)
+      )
+    ) {
       throw new Error("Artifact is missing or too large");
     }
     if (existing.length >= ARTIFACT_LIMIT) {
       throw new Error(`A run supports at most ${ARTIFACT_LIMIT} artifacts`);
     }
     return await ctx.db.insert("artifacts", {
-      displayName: args.displayName.trim(),
-      fileName: args.fileName.trim(),
-      fileType: args.fileType,
+      ...artifactMetadata,
       runId: turn.runId,
       storageId: args.storageId,
     });
   },
+});
+
+const bearerToken = (request: Request): string | null => {
+  const authorization = request.headers.get("authorization");
+  return authorization?.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length).trim() || null
+    : null;
+};
+
+export const uploadArtifact = httpAction(async (ctx, request) => {
+  const url = new URL(request.url);
+  const turnId = url.searchParams.get("turnId");
+  const workflowToken = bearerToken(request);
+  const rawMetadata = {
+    displayName: url.searchParams.get("displayName") ?? "",
+    fileName: url.searchParams.get("fileName") ?? "",
+    fileType: request.headers.get("content-type") ?? "",
+  };
+  if (!(turnId && workflowToken)) {
+    return Response.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  let artifactMetadata: ArtifactMetadataInput;
+  try {
+    artifactMetadata = validateArtifactMetadata(rawMetadata);
+    const authorized: boolean = await ctx.runQuery(
+      internal.workbenchRuns.authorizeArtifactUpload,
+      {
+        turnId: turnId as Id<"workbenchTurns">,
+        workflowToken,
+      }
+    );
+    if (!authorized) {
+      throw new Error("Not authenticated");
+    }
+  } catch {
+    return Response.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  const declaredSize = Number(request.headers.get("content-length"));
+  if (
+    Number.isFinite(declaredSize) &&
+    declaredSize > WORKBENCH_LIMITS.attachmentBytes
+  ) {
+    return Response.json({ error: "Artifact is too large" }, { status: 413 });
+  }
+  const bytes = await request.arrayBuffer();
+  if (
+    bytes.byteLength === 0 ||
+    bytes.byteLength > WORKBENCH_LIMITS.attachmentBytes
+  ) {
+    return Response.json(
+      { error: "Artifact is empty or too large" },
+      { status: 413 }
+    );
+  }
+
+  const storageId = await ctx.storage.store(
+    new Blob([bytes], { type: artifactMetadata.fileType })
+  );
+  try {
+    const artifactId: Id<"artifacts"> = await ctx.runMutation(
+      internal.workbenchRuns.commitArtifactUpload,
+      {
+        ...artifactMetadata,
+        storageId,
+        turnId: turnId as Id<"workbenchTurns">,
+        workflowToken,
+      }
+    );
+    return Response.json({ artifactId }, { status: 201 });
+  } catch {
+    await ctx.storage.delete(storageId);
+    return Response.json(
+      { error: "Artifact could not be recorded" },
+      { status: 409 }
+    );
+  }
 });
