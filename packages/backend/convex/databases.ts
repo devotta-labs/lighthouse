@@ -1,7 +1,5 @@
 import { v } from "convex/values";
 
-import { DHIS2_VERSIONS } from "../src/constants";
-
 import { mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
 import {
@@ -9,13 +7,6 @@ import {
   requireAuthenticatedUser,
   requireRole,
 } from "./authHelpers";
-
-const DATABASE_VERSIONS = new Set<string>(
-  DHIS2_VERSIONS.map((version) => version.key)
-);
-
-const versionLine = (version: string): string =>
-  version.split(".").slice(0, 2).join(".");
 
 const DATABASE_LIST_LIMIT = 200;
 
@@ -39,14 +30,12 @@ export const list = query({
         database.addedByName ??
         users.get(database.addedByUserId) ??
         "Unknown member",
-      baseVersion: versionLine(database.baseVersion),
     }));
   },
 });
 
 export const add = mutation({
   args: {
-    baseVersion: v.string(),
     dumpUrl: v.string(),
     name: v.string(),
   },
@@ -54,12 +43,8 @@ export const add = mutation({
     const user = await requireRole(ctx, "admin");
     const name = args.name.trim();
     const dumpUrl = args.dumpUrl.trim();
-    const baseVersion = args.baseVersion.trim();
     if (!name) {
       throw new Error("Database name is required");
-    }
-    if (!DATABASE_VERSIONS.has(baseVersion)) {
-      throw new Error("Unsupported DHIS2 version");
     }
     let url: URL;
     try {
@@ -73,7 +58,6 @@ export const add = mutation({
     return await ctx.db.insert("databases", {
       addedByUserId: user._id,
       addedByName: user.name,
-      baseVersion,
       dumpUrl: url.toString(),
       name,
     });
@@ -101,7 +85,6 @@ export const seedDefaults = mutation({
     await ctx.db.insert("databases", {
       addedByUserId: user._id,
       addedByName: user.name,
-      baseVersion: "2.41",
       dumpUrl:
         "https://databases.dhis2.org/sierra-leone/2.41/dhis2-db-sierra-leone.sql.gz",
       name: "Sierra Leone demo",
@@ -109,7 +92,6 @@ export const seedDefaults = mutation({
     await ctx.db.insert("databases", {
       addedByUserId: user._id,
       addedByName: user.name,
-      baseVersion: "2.42",
       dumpUrl: "https://databases.dhis2.org/climate/laos/2.42/laos.sql.gz",
       name: "Laos climate",
     });

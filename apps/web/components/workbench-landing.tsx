@@ -2,6 +2,7 @@
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
+  ClockIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   TerminalWindowIcon,
@@ -53,7 +54,10 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { WorkbenchComposer } from "@/components/workbench-composer";
-import { WorkbenchStatusDot } from "@/components/workbench-status";
+import {
+  type WorkbenchRunStatus,
+  WorkbenchStatusDot,
+} from "@/components/workbench-status";
 
 const initialsOf = (name: string): string =>
   name
@@ -75,12 +79,34 @@ const relativeTime = (timestamp: number): string => {
   return `${Math.round(hours / 24)}d ago`;
 };
 
-const NO_DATABASE_TOOLTIP =
-  "An admin must add a database in Settings before you can start a Workbench run.";
-
 interface RunTarget {
   id: Id<"workbenchRuns">;
   name: string;
+}
+
+function RunStatusIndicator({ status }: { status: WorkbenchRunStatus }) {
+  if (status !== "queued") {
+    return <WorkbenchStatusDot status={status} />;
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            aria-label="Queued"
+            className="inline-flex shrink-0 text-muted-foreground"
+            role="img"
+          >
+            <ClockIcon className="size-3.5" />
+          </span>
+        }
+      />
+      <TooltipContent side="right">
+        Waiting for the next available runner to pick up this task.
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 export function WorkbenchLanding({
@@ -199,65 +225,67 @@ export function WorkbenchLanding({
               />
             </InputGroup>
           </div>
-          <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
-            {visible.length === 0 ? (
-              <li className="px-4 py-10 text-center text-muted-foreground text-xs">
-                No runs yet
-              </li>
-            ) : (
-              visible.map((run) => {
-                const title = run.name ?? run.prompt;
-                const runLink = (
-                  <Link
-                    className="block px-3 py-2.5 transition-colors hover:bg-accent/40"
-                    href={`/workbench/runs/${run._id}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <WorkbenchStatusDot status={run.status} />
-                      <span className="truncate text-sm">{title}</span>
-                    </div>
-                    <div className="mt-0.5 truncate pl-3.5 text-[11px] text-muted-foreground">
-                      {initialsOf(run.startedByName)} · {run.version} ·{" "}
-                      {relativeTime(run._creationTime)}
-                    </div>
-                  </Link>
-                );
+          <TooltipProvider>
+            <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
+              {visible.length === 0 ? (
+                <li className="px-4 py-10 text-center text-muted-foreground text-xs">
+                  No runs yet
+                </li>
+              ) : (
+                visible.map((run) => {
+                  const title = run.name ?? run.prompt;
+                  const runLink = (
+                    <Link
+                      className="block px-3 py-2.5 transition-colors hover:bg-accent/40"
+                      href={`/workbench/runs/${run._id}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <RunStatusIndicator status={run.status} />
+                        <span className="truncate text-sm">{title}</span>
+                      </div>
+                      <div className="mt-0.5 truncate pl-3.5 text-[11px] text-muted-foreground">
+                        {initialsOf(run.startedByName)} ·{" "}
+                        {relativeTime(run._creationTime)}
+                      </div>
+                    </Link>
+                  );
 
-                return (
-                  <li key={run._id}>
-                    {run.canManage ? (
-                      <ContextMenu>
-                        <ContextMenuTrigger render={runLink} />
-                        <ContextMenuContent>
-                          <ContextMenuItem
-                            onClick={() => {
-                              setRenameTarget({ id: run._id, name: title });
-                              setRenameValue(title);
-                            }}
-                          >
-                            <PencilSimpleIcon />
-                            Rename
-                          </ContextMenuItem>
-                          <ContextMenuSeparator />
-                          <ContextMenuItem
-                            onClick={() =>
-                              setDeleteTarget({ id: run._id, name: title })
-                            }
-                            variant="destructive"
-                          >
-                            <TrashIcon />
-                            Delete
-                          </ContextMenuItem>
-                        </ContextMenuContent>
-                      </ContextMenu>
-                    ) : (
-                      runLink
-                    )}
-                  </li>
-                );
-              })
-            )}
-          </ul>
+                  return (
+                    <li key={run._id}>
+                      {run.canManage ? (
+                        <ContextMenu>
+                          <ContextMenuTrigger render={runLink} />
+                          <ContextMenuContent>
+                            <ContextMenuItem
+                              onClick={() => {
+                                setRenameTarget({ id: run._id, name: title });
+                                setRenameValue(title);
+                              }}
+                            >
+                              <PencilSimpleIcon />
+                              Rename
+                            </ContextMenuItem>
+                            <ContextMenuSeparator />
+                            <ContextMenuItem
+                              onClick={() =>
+                                setDeleteTarget({ id: run._id, name: title })
+                              }
+                              variant="destructive"
+                            >
+                              <TrashIcon />
+                              Delete
+                            </ContextMenuItem>
+                          </ContextMenuContent>
+                        </ContextMenu>
+                      ) : (
+                        runLink
+                      )}
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </TooltipProvider>
         </aside>
         <section className="flex min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6">
@@ -266,34 +294,15 @@ export function WorkbenchLanding({
               weight="duotone"
             />
             <p className="text-muted-foreground text-sm">
-              {databases.length > 0
-                ? "Pick a version and database, then describe the task."
-                : "An admin must add a database before the first run."}
+              Describe the task. Add a database only when it is useful.
             </p>
           </div>
           <div className="shrink-0 px-4 pb-4">
             <div className="mx-auto max-w-3xl">
-              {databases.length === 0 ? (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger render={<div />}>
-                      <WorkbenchComposer
-                        databases={databases}
-                        disabled
-                        isCodexConfigured={isCodexConfigured}
-                      />
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                      {NO_DATABASE_TOOLTIP}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ) : (
-                <WorkbenchComposer
-                  databases={databases}
-                  isCodexConfigured={isCodexConfigured}
-                />
-              )}
+              <WorkbenchComposer
+                databases={databases}
+                isCodexConfigured={isCodexConfigured}
+              />
             </div>
           </div>
         </section>

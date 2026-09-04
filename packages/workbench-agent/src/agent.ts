@@ -18,9 +18,9 @@ const WORKBENCH_SANDBOX_TIMEOUT_MS = 4 * 60 * 60 * 1000;
 export interface WorkbenchAgentOptions<Tools extends ToolSet> {
   attachments?: readonly Dhis2Attachment[];
   codexAuthJson?: string;
-  dumpUrl: string;
+  dumpUrl?: string;
   executionHarness: ExecutionHarnessAdapter;
-  image: string;
+  image?: string;
   onLog?: (event: HarnessDiagnostic) => void;
   tools: Tools;
 }

@@ -78,11 +78,11 @@ Codex mode rejects `OPENAI_API_KEY`, `CODEX_API_KEY`, and
 created with explicit empty OpenAI auth fields, preventing its normal
 environment auto-detection from falling back to API or Gateway billing.
 
-Codex credentials are stored in Convex and leased exclusively to one triage run.
-Each pool entry must come from a separate ChatGPT login; copying one
-`auth.json` into several entries would copy the same refresh token and would not
-make concurrent use safe. If every entry is leased, the workflow waits until
-one is released.
+Codex credentials are stored in Convex and leased exclusively to one Lighthouse
+run, across both Triage and Workbench. Each pool entry must come from a separate
+ChatGPT login; copying one `auth.json` into several entries would copy the same
+refresh token and would not make concurrent use safe. If every entry is leased,
+the workflow stays queued until one is released.
 
 Configure the same `CODEX_CREDENTIAL_POOL_SECRET` in the Convex deployment and
 the web app. Create each credential once in its own `CODEX_HOME`, then add it to

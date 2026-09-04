@@ -1,4 +1,5 @@
 import { finalizeHarnessWorkflow } from "@ai-sdk/workflow-harness";
+import { sleep } from "workflow";
 
 import {
   completeWorkbenchTurn,
@@ -7,6 +8,7 @@ import {
   workbenchWorkflowData,
 } from "@/workflows/workbench/control-plane-step";
 import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
+import { reserveWorkbenchExecution } from "@/workflows/workbench/reserve-credential-step";
 import {
   createInitialWorkbenchState,
   runWorkbenchSlice,
@@ -16,6 +18,20 @@ export async function workbenchTurnWorkflow(input: WorkbenchTurnWorkflowInput) {
   "use workflow";
 
   try {
+    const initialStatus = await workbenchTurnStatus(input);
+    if (initialStatus === "deleted" || initialStatus === "cancelled") {
+      return null;
+    }
+    if (initialStatus !== "queued" && initialStatus !== "running") {
+      throw new Error(
+        `Workbench turn is ${initialStatus}, expected queued or running`
+      );
+    }
+
+    while (!(await reserveWorkbenchExecution(input))) {
+      await sleep("10s");
+    }
+
     const status = await workbenchTurnStatus(input);
     if (status === "deleted" || status === "cancelled") {
       return null;

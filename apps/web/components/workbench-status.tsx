@@ -1,11 +1,17 @@
 import { cn } from "@workspace/ui/lib/utils";
 
-export type WorkbenchRunStatus = "running" | "idle" | "ended" | "failed";
+export type WorkbenchRunStatus =
+  | "queued"
+  | "running"
+  | "idle"
+  | "ended"
+  | "failed";
 
 const LABELS: Record<WorkbenchRunStatus, string> = {
   ended: "Ended",
   failed: "Failed",
   idle: "Idle",
+  queued: "Queued",
   running: "Running",
 };
 
@@ -13,6 +19,7 @@ const DOTS: Record<WorkbenchRunStatus, string> = {
   ended: "bg-muted-foreground/50",
   failed: "bg-red-500",
   idle: "bg-amber-500",
+  queued: "bg-muted-foreground/50",
   running: "bg-blue-500",
 };
 
@@ -29,7 +36,7 @@ export function WorkbenchStatusDot({
       className={cn(
         "inline-block size-1.5 shrink-0 rounded-full",
         DOTS[status],
-        status === "running" && "animate-pulse",
+        (status === "queued" || status === "running") && "animate-pulse",
         className
       )}
       role="img"

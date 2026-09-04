@@ -6,13 +6,8 @@ import {
   DatabaseIcon,
   PaperclipIcon,
   PlusIcon,
-  StackIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import {
-  DHIS2_VERSIONS,
-  type Dhis2VersionKey,
-} from "@workspace/backend/constants";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
@@ -29,45 +24,17 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
 
 export interface WorkbenchDatabase {
   _id: Id<"databases">;
-  baseVersion: string;
   name: string;
 }
 
-const lineForPatch = (patch: string): string =>
-  patch.split(".").slice(0, 2).join(".");
-
-const versionRank = (version: string): number => {
-  if (version === "dev") {
-    return Number.POSITIVE_INFINITY;
-  }
-  return Number(version.replace(".", ""));
-};
-
-const supportsVersion = (
-  database: WorkbenchDatabase,
-  version: string
-): boolean =>
-  versionRank(version) >= versionRank(lineForPatch(database.baseVersion));
-
-const firstSupportedVersion = (
-  database: WorkbenchDatabase | undefined
-): Dhis2VersionKey =>
-  DHIS2_VERSIONS.find(
-    (candidate) => !database || supportsVersion(database, candidate.key)
-  )?.key ?? DHIS2_VERSIONS[0].key;
+const NO_DATABASE_VALUE = "none";
 
 const uploadAttachments = async (
   files: readonly File[],
@@ -132,35 +99,11 @@ export function WorkbenchComposer({
   const [harness, setHarness] = useState<ExecutionHarnessProvider>(() =>
     isCodexConfigured ? "codex" : "claude-code"
   );
-  const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>(
-    databases?.[0]?._id
-  );
-  const [version, setVersion] = useState<Dhis2VersionKey>(() =>
-    firstSupportedVersion(databases?.[0])
-  );
+  const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>();
   const selectedDatabase = databases?.find(
     (database) => database._id === databaseId
   );
-
-  useEffect(() => {
-    if (runId) {
-      return;
-    }
-    const current = databases?.find((database) => database._id === databaseId);
-    if (!current) {
-      const first = databases?.[0];
-      setDatabaseId(first?._id);
-      setVersion(firstSupportedVersion(first));
-      return;
-    }
-    if (!supportsVersion(current, version)) {
-      setVersion(firstSupportedVersion(current));
-    }
-  }, [databaseId, databases, runId, version]);
-  const canSubmit =
-    !(disabled || pending) &&
-    text.trim().length > 0 &&
-    (runId !== undefined || selectedDatabase !== undefined);
+  const canSubmit = !(disabled || pending) && text.trim().length > 0;
 
   const submit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
@@ -186,7 +129,6 @@ export function WorkbenchComposer({
                 databaseId: selectedDatabase?._id,
                 harness,
                 prompt: text.trim(),
-                version,
               }
         ),
         headers: { "Content-Type": "application/json" },
@@ -230,7 +172,7 @@ export function WorkbenchComposer({
       className="overflow-hidden border bg-background shadow-sm"
       onSubmit={submit}
     >
-      {!runId && selectedDatabase && (
+      {!runId && databases && databases.length > 0 && (
         <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -239,39 +181,8 @@ export function WorkbenchComposer({
                   className="inline-flex h-6 items-center gap-1 px-1.5 font-medium text-muted-foreground text-xs hover:bg-accent hover:text-foreground"
                   type="button"
                 >
-                  <StackIcon className="size-3.5" />
-                  DHIS2 {version}
-                  <CaretDownIcon className="size-3 opacity-60" />
-                </button>
-              }
-            />
-            <DropdownMenuContent align="start" className="min-w-44">
-              <DropdownMenuRadioGroup
-                onValueChange={(value) => setVersion(value as Dhis2VersionKey)}
-                value={version}
-              >
-                {DHIS2_VERSIONS.map((candidate) => (
-                  <DropdownMenuRadioItem
-                    disabled={!supportsVersion(selectedDatabase, candidate.key)}
-                    key={candidate.key}
-                    value={candidate.key}
-                  >
-                    {candidate.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <span aria-hidden className="h-4 w-px bg-border" />
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  className="inline-flex h-6 items-center gap-1 px-1.5 font-medium text-muted-foreground text-xs hover:bg-accent hover:text-foreground"
-                  type="button"
-                >
                   <DatabaseIcon className="size-3.5" />
-                  {selectedDatabase.name}
+                  {selectedDatabase?.name ?? "Add database"}
                   <CaretDownIcon className="size-3 opacity-60" />
                 </button>
               }
@@ -279,6 +190,10 @@ export function WorkbenchComposer({
             <DropdownMenuContent align="start" className="min-w-64">
               <DropdownMenuRadioGroup
                 onValueChange={(value) => {
+                  if (value === NO_DATABASE_VALUE) {
+                    setDatabaseId(undefined);
+                    return;
+                  }
                   const next = databases?.find(
                     (database) => database._id === value
                   );
@@ -286,12 +201,15 @@ export function WorkbenchComposer({
                     return;
                   }
                   setDatabaseId(next._id);
-                  setVersion(firstSupportedVersion(next));
                 }}
-                value={databaseId}
+                value={databaseId ?? NO_DATABASE_VALUE}
               >
+                <DropdownMenuRadioItem closeOnClick value={NO_DATABASE_VALUE}>
+                  No database
+                </DropdownMenuRadioItem>
                 {databases?.map((database) => (
                   <DropdownMenuRadioItem
+                    closeOnClick
                     key={database._id}
                     value={database._id}
                   >
@@ -385,21 +303,17 @@ export function WorkbenchComposer({
                   }
                   value={harness}
                 >
-                  <DropdownMenuRadioItem value="claude-code">
+                  <DropdownMenuRadioItem closeOnClick value="claude-code">
                     <HarnessIcon className="size-4" provider="claude-code" />
                     {HARNESS_LABELS["claude-code"]}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem
+                    closeOnClick
                     disabled={!isCodexConfigured}
                     value="codex"
                   >
                     <HarnessIcon className="size-4" provider="codex" />
                     {HARNESS_LABELS.codex}
-                    {!isCodexConfigured && (
-                      <span className="ml-auto text-muted-foreground text-xs">
-                        Not configured
-                      </span>
-                    )}
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>

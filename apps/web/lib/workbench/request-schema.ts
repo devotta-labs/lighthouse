@@ -1,4 +1,3 @@
-import { DHIS2_VERSIONS } from "@workspace/backend/constants";
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 import { z } from "zod";
 
@@ -15,19 +14,12 @@ const attachmentsSchema = z
   .max(WORKBENCH_LIMITS.attachmentsPerTurn)
   .optional();
 
-const versionKeys = new Set<string>(
-  DHIS2_VERSIONS.map((version) => version.key)
-);
-
 export const workbenchRunRequestSchema = z
   .object({
     attachments: attachmentsSchema,
-    databaseId: z.string().min(1),
+    databaseId: z.string().min(1).optional(),
     harness: z.enum(["claude-code", "codex"]),
     prompt: promptSchema,
-    version: z.string().refine((version) => versionKeys.has(version), {
-      message: "Unsupported DHIS2 version",
-    }),
   })
   .strict();
 

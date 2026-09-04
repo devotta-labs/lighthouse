@@ -154,7 +154,7 @@ export function WorkbenchRun({
                   {queuedTurns.length} queued
                 </p>
                 <ul className="space-y-1">
-                  {queuedTurns.map((turn) => (
+                  {queuedTurns.map((turn, index) => (
                     <li
                       className="group flex items-center gap-2 text-sm"
                       key={turn._id}
@@ -162,17 +162,22 @@ export function WorkbenchRun({
                       <span className="min-w-0 flex-1 truncate text-muted-foreground">
                         {turn.prompt}
                       </span>
-                      <Button
-                        aria-label="Remove queued turn"
-                        className="opacity-0 group-hover:opacity-100"
-                        onClick={() => {
-                          removeQueuedTurn(turn._id).catch(() => undefined);
-                        }}
-                        size="icon"
-                        variant="ghost"
-                      >
-                        <TrashIcon />
-                      </Button>
+                      {!(
+                        (run.status === "queued" || run.status === "idle") &&
+                        index === 0
+                      ) && (
+                        <Button
+                          aria-label="Remove queued turn"
+                          className="opacity-0 group-hover:opacity-100"
+                          onClick={() => {
+                            removeQueuedTurn(turn._id).catch(() => undefined);
+                          }}
+                          size="icon"
+                          variant="ghost"
+                        >
+                          <TrashIcon />
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -194,6 +199,7 @@ export function WorkbenchRun({
               <WorkbenchStatusPill status={run.status} />
               {run.status !== "running" && (
                 <p className="mt-2 text-muted-foreground text-xs">
+                  {run.status === "queued" && "Waiting for an execution slot."}
                   {run.status === "idle" && "Ready for a follow-up."}
                   {run.status === "ended" && "The sandbox was destroyed."}
                   {run.status === "failed" && "The run ended with an error."}
@@ -246,8 +252,10 @@ export function WorkbenchRun({
         <section>
           <h3 className="mb-2 font-medium text-sm">Details</h3>
           <dl className="space-y-2 text-xs">
-            <MetaRow label="Version" value={run.version} />
-            <MetaRow label="Database" value={run.databaseName} />
+            <MetaRow
+              label="Database"
+              value={run.databaseName ?? "Not specified"}
+            />
             <MetaRow label="Harness" value={HARNESS_LABELS[run.harness]} />
             <MetaRow label="Started by" value={run.startedByName} />
             <MetaRow label="Started" value={relativeTime(run._creationTime)} />

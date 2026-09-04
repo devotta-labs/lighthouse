@@ -25,10 +25,9 @@ export async function POST(request: Request) {
       uploadId: uploadId as Id<"workbenchUploads">,
     })),
     authToken: token,
-    databaseId: parsed.data.databaseId as Id<"databases">,
+    databaseId: parsed.data.databaseId as Id<"databases"> | undefined,
     harness: parsed.data.harness,
     prompt: parsed.data.prompt,
-    version: parsed.data.version,
   });
   const status = result.ok
     ? 201
