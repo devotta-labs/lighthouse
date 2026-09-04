@@ -5,7 +5,6 @@ import { withWorkflow } from "workflow/next";
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
-      "../../pnpm-workspace.yaml",
       "../../packages/dhis2-agent-core/bootstrap/*.sh",
       "../../packages/dhis2-agent-core/dhis2/**/*",
       "../../packages/dhis2-agent-core/src/skills/screen-recording/*.mjs",
