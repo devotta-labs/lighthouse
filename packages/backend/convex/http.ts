@@ -7,6 +7,7 @@ import {
   getRun as getHarborRun,
   startRun as startHarborRun,
 } from "./harbor";
+import { uploadArtifact as uploadWorkbenchArtifact } from "./workbenchRuns";
 
 const http = httpRouter();
 
@@ -29,6 +30,11 @@ http.route({
   handler: getHarborRun,
   method: "GET",
   pathPrefix: "/service/triage/runs/",
+});
+http.route({
+  handler: uploadWorkbenchArtifact,
+  method: "POST",
+  path: "/workbench/artifacts",
 });
 
 export default http;

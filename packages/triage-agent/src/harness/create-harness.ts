@@ -10,8 +10,7 @@ import {
   resolveExecutionHarnessConfig as resolveSharedExecutionHarnessConfig,
   resolveExecutionHarnessIdentity as resolveSharedExecutionHarnessIdentity,
 } from "@workspace/agent-runtime";
-
-import { agentBrowserSkill } from "../skills/agent-browser.ts";
+import { agentBrowserSkill } from "@workspace/dhis2-agent-core";
 
 const TRIAGE_HARNESS_OPTIONS = {
   additionalSkills: { codex: [agentBrowserSkill] },

@@ -5,6 +5,7 @@ export {
   VercelAuthError,
   vercelAuthSchema,
 } from "@workspace/agent-runtime";
+export type { Dhis2Attachment as TriageAttachment } from "@workspace/dhis2-agent-core";
 export {
   createTriageTools,
   type HarnessFeedback,
@@ -21,6 +22,7 @@ export {
 } from "./agent/triage-agent.ts";
 export {
   type CodexCredentialLease,
+  type CodexCredentialPool,
   createCodexCredentialPool,
   createExecutionHarness,
   createExecutionHarnessAdapter,
@@ -66,7 +68,7 @@ export {
   triageRunUrl,
   type WorkflowRunResult,
 } from "./runs/workflow-client.ts";
-export type { TriageAttachment } from "./sandbox/attachments.ts";
+export { createDhis2SandboxConfig } from "./sandbox/dhis2-sandbox.ts";
 export {
   bootstrapTriageSandbox,
   createTriageSandboxProvider,

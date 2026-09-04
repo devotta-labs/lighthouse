@@ -12,6 +12,8 @@ import type * as auth from "../auth.js";
 import type * as authHelpers from "../authHelpers.js";
 import type * as bootstrapAdmin from "../bootstrapAdmin.js";
 import type * as codexCredentials from "../codexCredentials.js";
+import type * as crons from "../crons.js";
+import type * as databases from "../databases.js";
 import type * as harbor from "../harbor.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
@@ -23,6 +25,9 @@ import type * as runs from "../runs.js";
 import type * as seed from "../seed.js";
 import type * as tickets from "../tickets.js";
 import type * as users from "../users.js";
+import type * as workbenchLifecycle from "../workbenchLifecycle.js";
+import type * as workbenchLifecycleActions from "../workbenchLifecycleActions.js";
+import type * as workbenchRuns from "../workbenchRuns.js";
 
 import type {
   ApiFromModules,
@@ -35,6 +40,8 @@ declare const fullApi: ApiFromModules<{
   authHelpers: typeof authHelpers;
   bootstrapAdmin: typeof bootstrapAdmin;
   codexCredentials: typeof codexCredentials;
+  crons: typeof crons;
+  databases: typeof databases;
   harbor: typeof harbor;
   http: typeof http;
   invites: typeof invites;
@@ -46,6 +53,9 @@ declare const fullApi: ApiFromModules<{
   seed: typeof seed;
   tickets: typeof tickets;
   users: typeof users;
+  workbenchLifecycle: typeof workbenchLifecycle;
+  workbenchLifecycleActions: typeof workbenchLifecycleActions;
+  workbenchRuns: typeof workbenchRuns;
 }>;
 
 /**

@@ -9,10 +9,10 @@ import {
   type ExecutionHarnessAdapter,
   withCodexAuthCheckpoint,
 } from "@workspace/agent-runtime";
+import { createCodexAuthSandboxConfig } from "@workspace/dhis2-agent-core";
 import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai";
 
 import type { ClaudeCodeHarness, CodexHarness } from "../harness/index.ts";
-import { createCodexAuthSandboxConfig } from "../sandbox/codex-auth.ts";
 import { VERIFIER_SKILLS } from "../skills/index.ts";
 import { VERIFIER_INSTRUCTIONS } from "./prompt.ts";
 import type { createVerifierTools } from "./tools.ts";

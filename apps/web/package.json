@@ -24,6 +24,7 @@
     "@vercel/analytics": "^2.0.1",
     "@workspace/backend": "workspace:*",
     "@workspace/triage-agent": "workspace:*",
+    "@workspace/workbench-agent": "workspace:*",
     "@workspace/ui": "workspace:*",
     "ai": "7.0.48",
     "ajv": "^8.20.0",

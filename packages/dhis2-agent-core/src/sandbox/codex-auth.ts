@@ -2,7 +2,8 @@ import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
 import { provisionCodexAuth } from "@workspace/agent-runtime";
 
 export function createCodexAuthSandboxConfig(
-  codexAuthJson?: string
+  codexAuthJson?: string,
+  overwrite = false
 ): HarnessAgentSandboxConfig {
   if (!codexAuthJson) {
     return {};
@@ -13,6 +14,7 @@ export function createCodexAuthSandboxConfig(
       provisionCodexAuth({
         abortSignal,
         authJson: codexAuthJson,
+        overwrite,
         session,
       }),
   };

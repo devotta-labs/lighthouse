@@ -47,6 +47,9 @@ next-env.d.ts
 # mcp
 .playwright-mcp
 
+# local agent worktrees
+.claude/worktrees/
+
 # workflow devkit
 .workflow-data
 .swc

@@ -26,14 +26,16 @@ export async function provisionCodexAuth({
   session,
   authJson,
   abortSignal,
+  overwrite = false,
 }: {
   session: SandboxSession;
   authJson: string;
   abortSignal?: AbortSignal;
+  overwrite?: boolean;
 }): Promise<void> {
   const path = await authFilePath(session, abortSignal);
   const existingAuth = await session.readTextFile({ abortSignal, path });
-  if (existingAuth !== null && existingAuth !== undefined) {
+  if (!overwrite && existingAuth !== null && existingAuth !== undefined) {
     return;
   }
 

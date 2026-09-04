@@ -19,6 +19,7 @@ export {
 } from "@workspace/agent-runtime";
 export {
   type CodexCredentialLease,
+  type CodexCredentialPool,
   createCodexCredentialPool,
 } from "./codex/credential-pool.ts";
 export {

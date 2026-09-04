@@ -1,5 +1,6 @@
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import {
+  type CodexCredentialPool,
   createCodexCredentialPool,
   createConvexClient,
   createConvexRunSink,
@@ -45,7 +46,7 @@ export function verifierRunSink(convexRunId: string, workflowToken: string) {
   );
 }
 
-export function triageCodexCredentialPool() {
+export function triageCodexCredentialPool(): CodexCredentialPool {
   const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET;
   if (!secret) {
     throw new Error("CODEX_CREDENTIAL_POOL_SECRET is not configured");
