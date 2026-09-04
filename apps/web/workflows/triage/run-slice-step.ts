@@ -3,16 +3,20 @@ import {
   createExecutionHarness,
   createTriageAgent,
   createTriageTools,
+  createVerifierAgent,
+  createVerifierTools,
   ExecutionHarnessConfigurationError,
   getTriageSandbox,
 } from "@workspace/triage-agent";
-import { FatalError } from "workflow";
+import { FatalError, getWritable } from "workflow";
 
 import {
   triageCodexCredentialPool,
   triageRunId,
   triageRunSink,
+  verifierRunSink,
 } from "@/lib/triage/convex";
+import type { TriageStage } from "@/workflows/triage/control-plane-step";
 import type { TriageWorkflowInput } from "@/workflows/triage/input";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 
@@ -32,9 +36,11 @@ function zeroOutputError(jiraKey: string, diagnostics: string[]): FatalError {
 export async function runTriageSlice({
   state,
   input,
+  stage,
 }: {
   state: HarnessWorkflowState;
   input: TriageWorkflowInput;
+  stage: TriageStage;
 }): Promise<HarnessWorkflowState> {
   "use step";
 
@@ -64,43 +70,61 @@ export async function runTriageSlice({
     throw new FatalError("The reserved Codex credential is unavailable.");
   }
 
-  const agent = createTriageAgent({
-    attachments: input.attachments,
-    executionHarness,
-    tools: createTriageTools(
-      triageRunSink(input.convexRunId, input.workflowToken)
-    ),
-    ...(input.sandboxName
-      ? { sandbox: await getTriageSandbox(input.sandboxName) }
-      : {}),
-    ...(credential && credentialPool
+  const onLog = (event: {
+    level: string;
+    message: string;
+    subsystem: string;
+  }) => {
+    console.error(
+      `[${stage} ${input.jiraKey}] ${event.level} ${event.subsystem}: ${event.message}`
+    );
+    recentDiagnostics.push(
+      `${event.level} ${event.subsystem}: ${event.message}`.slice(
+        0,
+        DIAGNOSTIC_MESSAGE_LIMIT
+      )
+    );
+    if (recentDiagnostics.length > RECENT_DIAGNOSTIC_LIMIT) {
+      recentDiagnostics.shift();
+    }
+  };
+  const codexAuth =
+    credential && credentialPool
       ? {
-          codexAuth: {
-            authJson: credential.authJson,
-            checkpoint: (authJson: string) =>
-              credentialPool.saveAndRelease(runId, credential, authJson),
-          },
+          authJson: credential.authJson,
+          checkpoint: (authJson: string) =>
+            stage === "verifier"
+              ? credentialPool.save(runId, credential, authJson)
+              : credentialPool.saveAndRelease(runId, credential, authJson),
         }
-      : {}),
-    onLog: (event) => {
-      console.error(
-        `[triage ${input.jiraKey}] ${event.level} ${event.subsystem}: ${event.message}`
-      );
-      recentDiagnostics.push(
-        `${event.level} ${event.subsystem}: ${event.message}`.slice(
-          0,
-          DIAGNOSTIC_MESSAGE_LIMIT
-        )
-      );
-      if (recentDiagnostics.length > RECENT_DIAGNOSTIC_LIMIT) {
-        recentDiagnostics.shift();
-      }
-    },
-  });
+      : undefined;
+  const agent =
+    stage === "verifier"
+      ? createVerifierAgent({
+          executionHarness,
+          ...(codexAuth ? { codexAuth } : {}),
+          onLog,
+          tools: createVerifierTools(
+            verifierRunSink(input.convexRunId, input.workflowToken)
+          ),
+        })
+      : createTriageAgent({
+          attachments: input.attachments,
+          executionHarness,
+          ...(codexAuth ? { codexAuth } : {}),
+          ...(input.sandboxName
+            ? { sandbox: await getTriageSandbox(input.sandboxName) }
+            : {}),
+          onLog,
+          tools: createTriageTools(
+            triageRunSink(input.convexRunId, input.workflowToken)
+          ),
+        });
   try {
     const nextState = await runHarnessTimeSlice({
       agent,
       destroyOnFinish: true,
+      writable: getWritable({ namespace: stage }),
       onNativeUsage: () => {
         console.error(
           `[triage ${input.jiraKey}] Workflow Harness now reports usage itself; remove the usage compatibility shim.`

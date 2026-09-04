@@ -21,7 +21,11 @@ import {
   WarningCircleIcon,
   WrenchIcon,
 } from "@phosphor-icons/react";
-import type { TriageUIMessage, TriageUITools } from "@workspace/triage-agent";
+import type {
+  TriageUIMessage,
+  TriageUITools,
+  VerifierUITools,
+} from "@workspace/triage-agent";
 import { Bubble, BubbleContent } from "@workspace/ui/components/bubble";
 import {
   Marker,
@@ -54,7 +58,9 @@ import { z } from "zod";
 import { formatDuration } from "@/lib/format-duration";
 
 type Part = TriageUIMessage["parts"][number];
-type TriageToolPart = ToolUIPart<TriageUITools> | DynamicToolUIPart;
+type TriageToolPart =
+  | ToolUIPart<TriageUITools & VerifierUITools>
+  | DynamicToolUIPart;
 type ToolPartType = TriageToolPart["type"];
 type ToolPartState = TriageToolPart["state"];
 
@@ -207,6 +213,11 @@ function describeToolPart(part: TriageToolPart): { icon: Icon; label: string } {
       };
     case "tool-report_result":
       return { icon: FlagCheckeredIcon, label: "Submitted the triage result" };
+    case "tool-report_verdict":
+      return {
+        icon: FlagCheckeredIcon,
+        label: "Submitted the verifier verdict",
+      };
     default:
       return { icon: WrenchIcon, label: getToolName(part) };
   }
@@ -223,6 +234,7 @@ const TOOL_SUMMARY_CATEGORIES: Partial<Record<ToolPartType, string>> = {
   "tool-read": "Read files",
   "tool-report_harness_feedback": "Reported harness feedback",
   "tool-report_result": "Reported the result",
+  "tool-report_verdict": "Reported the verdict",
   "tool-Skill": "Loaded skills",
   "tool-TaskCreate": "Planned",
   "tool-TaskList": "Planned",
@@ -712,13 +724,13 @@ function WorkedForHeader({
   );
 }
 
-function createRunStreamConnection() {
+function createRunStreamConnection(stage: "verifier" | "triage") {
   let controller: AbortController | null = null;
 
   const boundTransport = () => {
     const signal = controller?.signal;
     return new WorkflowChatTransport<TriageUIMessage>({
-      api: "/api/triage/runs",
+      api: `/api/triage/stages/${stage}`,
       fetch: (input, init) => fetch(input, { ...init, signal }),
     });
   };
@@ -745,6 +757,7 @@ export function RunTranscript({
   startedAt,
   workedForMs,
   footer,
+  stage,
 }: {
   workflowRunId: string;
   runStatus: "queued" | "running" | "cancelling" | "succeeded" | "failed";
@@ -752,8 +765,9 @@ export function RunTranscript({
   startedAt?: number;
   workedForMs: number | null;
   footer?: React.ReactNode;
+  stage: "verifier" | "triage";
 }) {
-  const [connection] = useState(createRunStreamConnection);
+  const [connection] = useState(() => createRunStreamConnection(stage));
   const [workOpen, setWorkOpen] = useState(false);
   const [loaderWord] = useState(
     () =>

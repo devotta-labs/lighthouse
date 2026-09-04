@@ -127,6 +127,27 @@ export const saveAndRelease = mutation({
   },
 });
 
+export const save = mutation({
+  args: {
+    authJson: v.string(),
+    credentialId: v.id("codexCredentials"),
+    runId: v.id("triageRuns"),
+    secret: v.string(),
+  },
+  handler: async (ctx, args) => {
+    authorize(args.secret);
+
+    const credential = await ctx.db.get(args.credentialId);
+    if (credential?.leasedByRunId !== args.runId) {
+      throw new Error("Credential is not leased to this run");
+    }
+    await ctx.db.patch(args.credentialId, {
+      authJson: args.authJson,
+      updatedAt: Date.now(),
+    });
+  },
+});
+
 export const release = mutation({
   args: {
     credentialId: v.id("codexCredentials"),

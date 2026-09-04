@@ -1,72 +1,25 @@
 import {
-  type ClaudeCodeExecutionHarnessConfig,
-  type ClaudeCodeHarness,
-  claudeCodeExecutionHarness,
-  DEFAULT_CLAUDE_CODE_MODEL,
-} from "./claude/harness.ts";
-import {
-  type CodexExecutionHarnessConfig,
-  type CodexHarness,
-  codexExecutionHarness,
-  DEFAULT_CODEX_MODEL,
-} from "./codex/harness.ts";
-import {
+  createExecutionHarness as createSharedExecutionHarness,
+  createExecutionHarnessAdapter as createSharedExecutionHarnessAdapter,
   type Environment,
   type ExecutionHarnessAdapter,
-  ExecutionHarnessConfigurationError,
-  type ExecutionHarnessDefinition,
-  type ExecutionHarnessReasoningEffort,
-} from "./types.ts";
+  type ExecutionHarnessByProvider,
+  type ExecutionHarnessConfigByProvider,
+  type ExecutionHarnessIdentity,
+  type ExecutionHarnessProvider,
+  resolveExecutionHarnessConfig as resolveSharedExecutionHarnessConfig,
+  resolveExecutionHarnessIdentity as resolveSharedExecutionHarnessIdentity,
+} from "@workspace/agent-runtime";
 
-export const EXECUTION_HARNESS_PROVIDERS = ["claude-code", "codex"] as const;
+import { agentBrowserSkill } from "../skills/agent-browser.ts";
 
-export type ExecutionHarnessProvider =
-  (typeof EXECUTION_HARNESS_PROVIDERS)[number];
-
-export interface ExecutionHarnessConfigByProvider {
-  "claude-code": ClaudeCodeExecutionHarnessConfig;
-  codex: CodexExecutionHarnessConfig;
-}
-
-export interface ExecutionHarnessByProvider {
-  "claude-code": ClaudeCodeHarness;
-  codex: CodexHarness;
-}
-
-export type ExecutionHarnessConfig =
-  ExecutionHarnessConfigByProvider[ExecutionHarnessProvider];
-
-export type SupportedExecutionHarnessAdapter =
-  | ExecutionHarnessAdapter<ClaudeCodeHarness>
-  | ExecutionHarnessAdapter<CodexHarness>;
-
-export interface ExecutionHarnessIdentity {
-  model: string;
-  provider: ExecutionHarnessProvider;
-  reasoningEffort: ExecutionHarnessReasoningEffort;
-}
-
-const executionHarnesses: {
-  [Provider in ExecutionHarnessProvider]: ExecutionHarnessDefinition<
-    ExecutionHarnessConfigByProvider[Provider],
-    ExecutionHarnessByProvider[Provider]
-  >;
-} = {
-  "claude-code": claudeCodeExecutionHarness,
-  codex: codexExecutionHarness,
-};
-
-function executionHarnessFor<Provider extends ExecutionHarnessProvider>(
-  provider: Provider
-) {
-  const definition = executionHarnesses[provider];
-  if (!definition) {
-    throw new ExecutionHarnessConfigurationError(
-      `Unsupported execution harness ${JSON.stringify(provider)}. Expected ${EXECUTION_HARNESS_PROVIDERS.join(" or ")}.`
-    );
-  }
-  return definition;
-}
+const TRIAGE_HARNESS_OPTIONS = {
+  additionalSkills: { codex: [agentBrowserSkill] },
+  environmentVariables: {
+    model: "TRIAGE_HARNESS_MODEL",
+    reasoningEffort: "TRIAGE_HARNESS_REASONING_EFFORT",
+  },
+} as const;
 
 export function resolveExecutionHarnessConfig<
   Provider extends ExecutionHarnessProvider,
@@ -74,7 +27,11 @@ export function resolveExecutionHarnessConfig<
   provider: Provider,
   environment: Environment = process.env
 ): ExecutionHarnessConfigByProvider[Provider] {
-  return executionHarnessFor(provider).resolveConfig(environment);
+  return resolveSharedExecutionHarnessConfig(
+    provider,
+    environment,
+    TRIAGE_HARNESS_OPTIONS
+  );
 }
 
 export function createExecutionHarnessAdapter<
@@ -82,7 +39,10 @@ export function createExecutionHarnessAdapter<
 >(
   config: ExecutionHarnessConfigByProvider[Provider] & { provider: Provider }
 ): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
-  return executionHarnessFor(config.provider).createAdapter(config);
+  return createSharedExecutionHarnessAdapter<Provider>(
+    config,
+    TRIAGE_HARNESS_OPTIONS
+  );
 }
 
 export function createExecutionHarness<
@@ -91,22 +51,20 @@ export function createExecutionHarness<
   provider: Provider,
   environment: Environment = process.env
 ): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
-  const definition = executionHarnessFor(provider);
-  return definition.createAdapter(definition.resolveConfig(environment));
+  return createSharedExecutionHarness(
+    provider,
+    environment,
+    TRIAGE_HARNESS_OPTIONS
+  );
 }
 
 export function resolveExecutionHarnessIdentity(
   provider: ExecutionHarnessProvider,
   environment: Environment = process.env
 ): ExecutionHarnessIdentity {
-  const config = resolveExecutionHarnessConfig(provider, environment);
-  return {
-    model:
-      config.model ??
-      (provider === "claude-code"
-        ? DEFAULT_CLAUDE_CODE_MODEL
-        : DEFAULT_CODEX_MODEL),
+  return resolveSharedExecutionHarnessIdentity(
     provider,
-    reasoningEffort: config.reasoningEffort,
-  };
+    environment,
+    TRIAGE_HARNESS_OPTIONS
+  );
 }

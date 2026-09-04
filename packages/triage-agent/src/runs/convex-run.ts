@@ -4,6 +4,7 @@ import { ConvexHttpClient } from "convex/browser";
 
 import type { TriageRunSink } from "../agent/tools.ts";
 import type { ExecutionHarnessProvider } from "../harness/index.ts";
+import type { VerifierRunSink } from "../verifier/tools.ts";
 
 export interface TicketSnapshot {
   affectedVersions: string[];
@@ -30,13 +31,15 @@ export async function createRun(
   },
   snapshot: TicketSnapshot,
   harness: ExecutionHarnessProvider,
-  workflowCapabilityHash: string
+  workflowCapabilityHash: string,
+  options: { rerunNote?: string; skipVerifier?: boolean } = {}
 ): Promise<{ ticketId: Id<"tickets">; runId: Id<"triageRuns"> }> {
   const ticketId = await client.mutation(api.tickets.importFromJira, {
     ...ticket,
   });
   const runId = await client.mutation(api.runs.start, {
     harness,
+    ...options,
     ticketId,
     ticketSnapshot: snapshot,
     workflowCapabilityHash,
@@ -47,19 +50,22 @@ export async function createRun(
 export function createConvexRunSink(
   client: ConvexHttpClient,
   runId: Id<"triageRuns">,
-  workflowToken: string
+  workflowToken: string,
+  stage: "verifier" | "triage" = "triage"
 ): TriageRunSink {
   return {
     reportFailure: async (error) => {
       await client.mutation(api.runs.reportFailure, {
         error,
         runId,
+        stage,
         workflowToken,
       });
     },
     reportHarnessFeedback: async (feedback) => {
       await client.mutation(api.runs.reportHarnessFeedback, {
         runId,
+        stage,
         ...feedback,
         workflowToken,
       });
@@ -98,6 +104,30 @@ export function createConvexRunSink(
         workflowToken,
       });
       return artifactId;
+    },
+  };
+}
+
+export function createConvexVerifierRunSink(
+  client: ConvexHttpClient,
+  runId: Id<"triageRuns">,
+  workflowToken: string
+): VerifierRunSink {
+  return {
+    reportHarnessFeedback: async (feedback) => {
+      await client.mutation(api.runs.reportHarnessFeedback, {
+        runId,
+        stage: "verifier",
+        ...feedback,
+        workflowToken,
+      });
+    },
+    reportVerdict: async (verdict) => {
+      await client.mutation(api.runs.reportVerifierVerdict, {
+        runId,
+        verdict,
+        workflowToken,
+      });
     },
   };
 }

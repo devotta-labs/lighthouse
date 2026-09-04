@@ -6,6 +6,7 @@
     "@biomejs/biome": "2.5.6",
     "@workspace/typescript-config": "workspace:*",
     "husky": "^9.1.7",
+    "portless": "^0.15.5",
     "turbo": "^2.9.18",
     "typescript": "^5",
     "ultracite": "7.9.4"
@@ -14,7 +15,9 @@
   "scripts": {
     "build": "turbo build",
     "check": "ultracite check",
-    "dev": "turbo dev",
+    "convex:clear": "node scripts/clear-convex.mjs",
+    "dev": "portless run",
+    "dev:app": "node scripts/dev.mjs",
     "fix": "ultracite fix",
     "format": "ultracite fix",
     "lint": "ultracite check",
@@ -27,5 +30,9 @@
   "packageManager": "pnpm@10.33.4",
   "engines": {
     "node": ">=24"
+  },
+  "portless": {
+    "name": "lighthouse",
+    "script": "dev:app"
   }
 }

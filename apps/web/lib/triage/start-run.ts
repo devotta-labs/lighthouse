@@ -3,6 +3,7 @@ import { api } from "@workspace/backend/convex/_generated/api";
 import {
   assertVercelAuth,
   buildTriagePrompt,
+  buildVerifierPrompt,
   createConvexRunSink,
   createRun,
   type ExecutionHarnessProvider,
@@ -11,6 +12,7 @@ import {
   ticketFields,
   ticketSnapshot,
   triageSessionId,
+  verifierSessionId,
 } from "@workspace/triage-agent";
 import { start } from "workflow/api";
 
@@ -33,7 +35,12 @@ export type StartTriageRunResult =
 export async function startTriageRun(
   jiraKey: string,
   harness: ExecutionHarnessProvider,
-  options: { sandboxName?: string; harborApiKey?: string } = {}
+  options: {
+    harborApiKey?: string;
+    rerunNote?: string;
+    sandboxName?: string;
+    skipVerifier?: boolean;
+  } = {}
 ): Promise<StartTriageRunResult> {
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { error: `Invalid ticket key: ${jiraKey}`, ok: false };
@@ -50,6 +57,8 @@ export async function startTriageRun(
     }
 
     const issue = await fetchIssue(jiraKey);
+    const skipVerifier =
+      Boolean(options.harborApiKey) || options.skipVerifier === true;
     const workflowToken = randomBytes(32).toString("base64url");
     const workflowCapabilityHash = createHash("sha256")
       .update(workflowToken)
@@ -68,7 +77,11 @@ export async function startTriageRun(
           ticketFields(issue),
           ticketSnapshot(issue),
           harness,
-          workflowCapabilityHash
+          workflowCapabilityHash,
+          {
+            rerunNote: options.rerunNote,
+            skipVerifier,
+          }
         );
 
     try {
@@ -78,8 +91,11 @@ export async function startTriageRun(
           convexRunId: runId,
           harness,
           jiraKey,
-          prompt: buildTriagePrompt(issue),
+          prompt: buildTriagePrompt(issue, options.rerunNote),
+          skipVerifier,
           sessionId: triageSessionId(runId),
+          verifierPrompt: buildVerifierPrompt(issue, options.rerunNote),
+          verifierSessionId: verifierSessionId(runId),
           workflowToken,
           ...(options.sandboxName ? { sandboxName: options.sandboxName } : {}),
         },
@@ -100,7 +116,12 @@ export async function startTriageRun(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await createConvexRunSink(client, runId, workflowToken)
+      await createConvexRunSink(
+        client,
+        runId,
+        workflowToken,
+        skipVerifier ? "triage" : "verifier"
+      )
         .reportFailure(`Workflow launch failed: ${message}`)
         .catch((reportError) => {
           console.error(

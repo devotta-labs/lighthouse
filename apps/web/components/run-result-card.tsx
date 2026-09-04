@@ -6,13 +6,19 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { Response } from "@workspace/ui/components/response";
+import { ScrollArea } from "@workspace/ui/components/scroll-area";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
 
 import {
+  ArtifactLightbox,
+  ArtifactMediaTile,
+  isMediaArtifact,
+} from "@/components/artifact-lightbox";
+import { CollapsibleReportCard } from "@/components/collapsible-report-card";
+import {
   CHECK_VERDICT_LABELS,
   type CheckVerdict,
-  OVERALL_VERDICT_LABELS,
   type OverallVerdict,
   type RunResult,
   VERDICT_DOT_STYLES,
@@ -20,6 +26,9 @@ import {
 } from "@/lib/triage/status";
 
 type Check = RunResult["checks"][number];
+
+const RESULT_MARKDOWN_STYLES =
+  "text-foreground/80 [&_:is(h1,h2,h3,h4,h5,h6,strong)]:text-foreground [&_code]:text-foreground/90";
 
 function VerdictDot({
   verdict,
@@ -76,7 +85,7 @@ function CheckRow({ check }: { check: Check }) {
         <div className="space-y-2 px-4 pb-3 pl-[38px]">
           {check.details.trim().length > 0 && (
             <Response
-              className="text-muted-foreground text-xs"
+              className={cn(RESULT_MARKDOWN_STYLES, "text-xs")}
               disallowedElements={["img"]}
               mode="static"
             >
@@ -105,50 +114,58 @@ function ArtifactStrip({ runId }: { runId: Id<"triageRuns"> }) {
   const { data: artifacts } = useQuery(
     convexQuery(api.runs.artifactsForRun, { runId })
   );
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   if (!artifacts || artifacts.length === 0) {
     return null;
   }
 
+  const media = artifacts.filter(isMediaArtifact);
+
   return (
     <div className="border-t px-4 py-3">
       <div className="text-muted-foreground text-xs">Artifacts</div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {artifacts.map((artifact) =>
-          artifact.url === null ? null : artifact.fileType.startsWith(
-              "image/"
-            ) ? (
-            <a
-              className="group w-40"
-              href={artifact.url}
-              key={artifact._id}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <img
-                alt={artifact.displayName}
-                className="h-24 w-full rounded-md border bg-muted object-cover transition-opacity group-hover:opacity-90"
-                src={artifact.url}
+      <ScrollArea className="mt-2" orientation="horizontal">
+        <div className="flex w-max gap-2 pb-2.5">
+          {artifacts.map((artifact) => {
+            if (artifact.url === null) {
+              return null;
+            }
+            const mediaIndex = media.findIndex(
+              (entry) => entry._id === artifact._id
+            );
+            const mediaArtifact = mediaIndex >= 0 ? media[mediaIndex] : null;
+            return mediaArtifact ? (
+              <ArtifactMediaTile
+                artifact={mediaArtifact}
+                key={artifact._id}
+                onOpen={() => setOpenIndex(mediaIndex)}
               />
-              <div className="mt-1 truncate text-muted-foreground text-xs">
-                {artifact.displayName}
-              </div>
-            </a>
-          ) : (
-            <a
-              className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-muted/40"
-              download={artifact.fileName}
-              href={artifact.url}
-              key={artifact._id}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="max-w-48 truncate">{artifact.displayName}</span>
-            </a>
-          )
-        )}
-      </div>
+            ) : (
+              <a
+                className="flex size-24 shrink-0 flex-col items-center justify-center gap-2 rounded-md border px-2 transition-colors hover:bg-muted/40"
+                download={artifact.fileName}
+                href={artifact.url}
+                key={artifact._id}
+                rel="noopener noreferrer"
+                target="_blank"
+                title={artifact.displayName}
+              >
+                <FileIcon className="size-6 shrink-0 text-muted-foreground" />
+                <span className="w-full truncate text-center text-[10px] text-muted-foreground">
+                  {artifact.displayName}
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      </ScrollArea>
+      <ArtifactLightbox
+        index={openIndex}
+        media={media}
+        onClose={() => setOpenIndex(null)}
+        onIndexChange={setOpenIndex}
+      />
     </div>
   );
 }
@@ -161,30 +178,20 @@ export function RunResultCard({
   result: RunResult;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
-      <header className="px-4 pt-3.5 pb-3">
-        <div className="text-muted-foreground text-xs">Triage result</div>
-        <h2
-          className={cn(
-            "mt-1.5 flex items-center gap-2 font-semibold text-sm",
-            VERDICT_TEXT_STYLES[result.overallVerdict]
-          )}
-        >
-          <VerdictDot verdict={result.overallVerdict} />
-          {OVERALL_VERDICT_LABELS[result.overallVerdict]}
-        </h2>
+    <CollapsibleReportCard title="Triage result">
+      <div className="px-4 pb-3">
         <Response
-          className="mt-1.5 text-muted-foreground"
+          className={RESULT_MARKDOWN_STYLES}
           disallowedElements={["img"]}
           mode="static"
         >
           {result.summary}
         </Response>
-      </header>
+      </div>
       {result.checks.map((check) => (
         <CheckRow check={check} key={check.dhis2Version} />
       ))}
       <ArtifactStrip runId={runId} />
-    </section>
+    </CollapsibleReportCard>
   );
 }

@@ -1,3 +1,5 @@
+import { TRIAGE_RESULT_JSON_SCHEMA_PATH } from "./result-schema.ts";
+
 export const TRIAGE_INSTRUCTIONS = `You are a QA triage agent for DHIS2. You receive one Jira bug ticket and your
 job is to determine on which DHIS2 versions the bug reproduces, then submit a
 structured result with the report_result tool.
@@ -180,8 +182,13 @@ one file, and skip anything the report does not refer to.
   recording turns out to be impossible, fall back to one screenshot of the
   moment the bug shows and say so in the check details.
 
-Upload artifacts before calling report_result. Call report_result exactly once,
-when every check is done.
+Upload artifacts before calling report_result. When every check is done, write
+the complete result object as JSON to a file at a literal absolute pathname,
+for example \`/tmp/triage-result.json\`. The exact JSON Schema is available at
+\`${TRIAGE_RESULT_JSON_SCHEMA_PATH}\`; read it before writing the result. Validate
+the file as JSON, then call report_result exactly once with only that literal
+pathname. Do not inline the result, use a shell variable, or use command
+substitution in the tool call.
 
 ## Harness feedback
 

@@ -8,6 +8,7 @@ import {
   SKILL_REGISTRY,
   SkillCategory,
   TRIAGE_SKILLS,
+  VERIFIER_SKILLS,
 } from "./index.ts";
 
 describe("skill registry", () => {
@@ -43,6 +44,9 @@ describe("skill registry", () => {
       SKILL_REGISTRY.map((entry) => entry.navigationLabel),
       [
         "Screen recording",
+        "Jira API",
+        "Community of Practice API",
+        "DHIS2 docs search",
         "DHIS2 platform",
         "Capture app",
         "App Management app",
@@ -66,10 +70,18 @@ describe("skill registry", () => {
     );
   });
 
-  it("derives triage skills from every registry entry", () => {
+  it("gives each stage only its required skills", () => {
     assert.deepEqual(
-      TRIAGE_SKILLS,
-      SKILL_REGISTRY.map((entry) => entry.skill)
+      TRIAGE_SKILLS.map((skill) => skill.name),
+      ["screen-recording", ...PLATFORM_SKILLS.map((skill) => skill.name)]
+    );
+    assert.deepEqual(
+      VERIFIER_SKILLS.map((skill) => skill.name),
+      [
+        "using-the-jira-api",
+        "using-the-community-of-practice-api",
+        "searching-the-dhis2-docs",
+      ]
     );
   });
 });

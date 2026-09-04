@@ -22,9 +22,10 @@ export type StartTriageResult =
 
 export async function startTriage(
   jiraKey: string,
-  harness: ExecutionHarnessProvider
+  harness: ExecutionHarnessProvider,
+  options: { rerunNote?: string; skipVerifier?: boolean } = {}
 ): Promise<StartTriageResult> {
-  const started = await startTriageRun(jiraKey, harness);
+  const started = await startTriageRun(jiraKey, harness, options);
   if (!started.ok) {
     return { error: started.error, ok: false };
   }

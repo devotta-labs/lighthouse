@@ -11,11 +11,10 @@ Runs execute in the web app as a durable Workflow DevKit workflow
 sink from this package.
 
 ```
-src/agent/              provider-neutral HarnessAgent, instructions and tools
-src/harness/            shared harness contract and the provider registry
-src/harness/claude/     Claude Code settings mapping and adapter
-src/harness/codex/      Codex settings mapping, subscription auth, credential pool
-src/sandbox/            sandbox bootstrap: Docker, agent-browser, the DHIS2 template
+src/agent/              triage HarnessAgent, instructions and tools
+src/harness/            triage environment mapping and Codex credential pool
+../agent-runtime/       shared Claude/Codex adapters and Vercel Sandbox provider
+src/sandbox/            DHIS2 wrapper and bootstrap: Docker, browser, template
 src/jira/               issue fetching, ADF rendering, prompt building
 src/runs/               Convex run persistence; start a run in the app, tail its stream
 src/skills/             skill definitions shared by the agent and the Codex adapter
@@ -95,8 +94,10 @@ pnpm --filter @workspace/backend codex:credential \
   slot-1 /private/path/codex-slot-1/auth.json
 ```
 
-`CONVEX_URL` and `CODEX_CREDENTIAL_POOL_SECRET` must be available to the upload
-command. Repeat with a different `CODEX_HOME` for each concurrent slot.
+For local development, the upload command reads `CONVEX_URL` and
+`CODEX_CREDENTIAL_POOL_SECRET` from `packages/backend/.env.local`, and the
+Lighthouse development wrapper configures the same pool secret in local Convex.
+Repeat with a different `CODEX_HOME` for each concurrent slot.
 
 References:
 
@@ -198,9 +199,9 @@ not free.
 
 ## Model and effort
 
-The provider defaults live in `src/harness/claude/harness.ts` and
-`src/harness/codex/harness.ts`. Claude Code defaults to `claude-opus-5`; the adapter
-forwards a configured override verbatim to the `claude` CLI, so any value
+The provider defaults live in `../agent-runtime/src/harness/`. Claude Code
+defaults to `claude-opus-5`; the adapter forwards a configured override
+verbatim to the `claude` CLI, so any value
 `claude --model` accepts works. Which ones actually resolve depends on the
 subscription tier behind the OAuth token. Codex model values are likewise
 forwarded to the Codex SDK/CLI, while no override uses the model pinned by the

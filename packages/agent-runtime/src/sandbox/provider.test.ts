@@ -3,13 +3,13 @@ import test from "node:test";
 
 import type { Sandbox } from "@vercel/sandbox";
 
-import { createTriageSandboxProvider } from "./provider.ts";
+import { createAgentSandboxProvider } from "./provider.ts";
 
 test("forwards harness environment to commands in an attached sandbox", async () => {
   const calls: Record<string, unknown>[] = [];
   const sandbox = {
     currentSession: () => ({ cwd: "/vercel/sandbox" }),
-    name: "harbor-sandbox",
+    name: "attached-sandbox",
     routes: [],
     runCommand: async (params: Record<string, unknown>) => {
       calls.push(params);
@@ -20,7 +20,8 @@ test("forwards harness environment to commands in an attached sandbox", async ()
       };
     },
   } as unknown as Sandbox;
-  const provider = createTriageSandboxProvider({
+  const provider = createAgentSandboxProvider({
+    bridgePorts: [4000, 8080],
     env: {
       CLAUDE_CODE_EFFORT_LEVEL: "high",
       CLAUDE_CODE_OAUTH_TOKEN: "configured-token",

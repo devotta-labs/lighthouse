@@ -11,5 +11,8 @@ export interface TriageWorkflowInput {
   prompt: string;
   sandboxName?: string;
   sessionId: string;
+  skipVerifier: boolean;
+  verifierPrompt: string;
+  verifierSessionId: string;
   workflowToken: string;
 }

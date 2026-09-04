@@ -21,7 +21,15 @@ export interface ExecutionHarnessDefinition<
   readonly createAdapter: (
     config: TConfig
   ) => ExecutionHarnessAdapter<THarness>;
-  readonly resolveConfig: (environment: Environment) => TConfig;
+  readonly resolveConfig: (
+    environment: Environment,
+    variables: HarnessEnvironmentVariables
+  ) => TConfig;
+}
+
+export interface HarnessEnvironmentVariables {
+  readonly model: string;
+  readonly reasoningEffort: string;
 }
 
 export type Environment = Readonly<Record<string, string | undefined>>;

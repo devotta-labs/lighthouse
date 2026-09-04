@@ -1,4 +1,11 @@
 export {
+  assertVercelAuth,
+  getVercelAuth,
+  type VercelAuth,
+  VercelAuthError,
+  vercelAuthSchema,
+} from "@workspace/agent-runtime";
+export {
   createTriageTools,
   type HarnessFeedback,
   harnessFeedbackSchema,
@@ -28,6 +35,7 @@ export {
 } from "./harness/index.ts";
 export {
   buildTriagePrompt,
+  buildVerifierPrompt,
   fetchIssue,
   issueAttachments,
   ticketFields,
@@ -36,10 +44,14 @@ export {
 export {
   createConvexClient,
   createConvexRunSink,
+  createConvexVerifierRunSink,
   createRun,
   type TicketSnapshot,
 } from "./runs/convex-run.ts";
-export { triageSessionId } from "./runs/session-id.ts";
+export {
+  triageSessionId,
+  verifierSessionId,
+} from "./runs/session-id.ts";
 export {
   DEFAULT_APP_URL,
   fetchTriageRunRecord,
@@ -56,13 +68,6 @@ export {
 } from "./runs/workflow-client.ts";
 export type { TriageAttachment } from "./sandbox/attachments.ts";
 export {
-  assertVercelAuth,
-  getVercelAuth,
-  type VercelAuth,
-  VercelAuthError,
-  vercelAuthSchema,
-} from "./sandbox/credentials.ts";
-export {
   bootstrapTriageSandbox,
   createTriageSandboxProvider,
   destroyTriageSandbox,
@@ -72,3 +77,15 @@ export {
   TRIAGE_SANDBOX_TIMEOUT_MS,
   TRIAGE_SANDBOX_VCPUS,
 } from "./sandbox/provider.ts";
+export {
+  createVerifierTools,
+  type VerifierRunSink,
+  type VerifierVerdict,
+  verifierVerdictSchema,
+} from "./verifier/tools.ts";
+export {
+  createVerifierAgent,
+  type VerifierAgent,
+  type VerifierUIMessage,
+  type VerifierUITools,
+} from "./verifier/verifier-agent.ts";
