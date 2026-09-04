@@ -19,19 +19,26 @@ export const verifierVerdictSchema = z.object({
     .describe(
       "Two or three short ASD-STE100 sentences of at most 60 words total. Give the decisive evidence and only missing information that materially limits reproduction."
     ),
-  duplicateCandidates: z.array(
+  relatedItems: z.array(
     z.object({
-      confidence: z.enum(["high", "medium", "low"]),
+      confidence: z
+        .enum(["high", "medium", "low"])
+        .describe("Confidence in the stated relation to the current ticket."),
+      relation: z
+        .enum(["potential_duplicate", "related"])
+        .describe(
+          "potential_duplicate = may report the same problem; related = any other useful connection, explained in the rationale."
+        ),
       rationale: z
         .string()
         .describe(
-          "At most two short ASD-STE100 sentences and 40 words. State the key match and key difference."
+          "At most two short ASD-STE100 sentences and 40 words. Explain the relation with evidence and any important uncertainty or difference."
         ),
       snippet: z
         .string()
         .optional()
         .describe("The shortest useful source extract, not a full paragraph."),
-      source: z.enum(["jira", "community"]),
+      source: z.enum(["jira", "community", "other"]),
       title: z.string(),
       url: z.url(),
     })

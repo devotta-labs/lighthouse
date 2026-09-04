@@ -12,9 +12,10 @@
   "dependencies": {
     "@better-auth/api-key": "1.6.25",
     "@convex-dev/better-auth": "^0.12.5",
+    "@convex-dev/migrations": "^0.3.6",
+    "@vercel/sandbox": "^2.8.0",
     "better-auth": "~1.6.25",
-    "convex": "^1.42.3",
-    "@vercel/sandbox": "^2.8.0"
+    "convex": "^1.42.3"
   },
   "devDependencies": {
     "@types/node": "^20.19.41",
