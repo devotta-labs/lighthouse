@@ -65,7 +65,7 @@ The human choice, available on any manual rerun, to leave out the verifier stage
 _Avoid_: triage anyway, gate override, advisory gate (the verifier never runs, so there is no gate to override)
 
 **Rerun note**:
-The mandatory explanation a human gives when starting any run after a ticket's first, shown on the run dashboard and given to the agents of every stage that runs. Doubles as feedback for improving the system. Independent of the skip-verifier choice.
+The optional explanation a human can give when starting any run after a ticket's first, shown on the run dashboard and given to the agents of every stage that runs. Doubles as feedback for improving the system. Independent of the skip-verifier choice.
 _Avoid_: harness feedback (a different, agent-authored concept)
 
 **Needs human**:
