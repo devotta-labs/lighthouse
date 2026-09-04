@@ -204,11 +204,12 @@ export function WorkbenchComposer({
                 }}
                 value={databaseId ?? NO_DATABASE_VALUE}
               >
-                <DropdownMenuRadioItem value={NO_DATABASE_VALUE}>
+                <DropdownMenuRadioItem closeOnClick value={NO_DATABASE_VALUE}>
                   No database
                 </DropdownMenuRadioItem>
                 {databases?.map((database) => (
                   <DropdownMenuRadioItem
+                    closeOnClick
                     key={database._id}
                     value={database._id}
                   >
@@ -302,21 +303,17 @@ export function WorkbenchComposer({
                   }
                   value={harness}
                 >
-                  <DropdownMenuRadioItem value="claude-code">
+                  <DropdownMenuRadioItem closeOnClick value="claude-code">
                     <HarnessIcon className="size-4" provider="claude-code" />
                     {HARNESS_LABELS["claude-code"]}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem
+                    closeOnClick
                     disabled={!isCodexConfigured}
                     value="codex"
                   >
                     <HarnessIcon className="size-4" provider="codex" />
                     {HARNESS_LABELS.codex}
-                    {!isCodexConfigured && (
-                      <span className="ml-auto text-muted-foreground text-xs">
-                        Not configured
-                      </span>
-                    )}
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
