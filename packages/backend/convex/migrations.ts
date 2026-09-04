@@ -1,13 +1,59 @@
+import { Migrations, runToCompletion } from "@convex-dev/migrations";
 import { v } from "convex/values";
 
-import { internal } from "./_generated/api";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { components, internal } from "./_generated/api";
+import type { DataModel } from "./_generated/dataModel";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { runStatus } from "./schema";
 
 const LEGACY_RUN_ERROR =
   "Run started before workflow capability tokens existed and can no longer report progress.";
 
 const BATCH_SIZE = 50;
+
+const migrations = new Migrations<DataModel>(components.migrations);
+
+export const verifierRelatedItems = migrations.define({
+  table: "triageRuns",
+  batchSize: BATCH_SIZE,
+  migrateOne: (_ctx, run) => {
+    const verdict = run.verifierVerdict;
+    if (!verdict || "relatedItems" in verdict) {
+      return;
+    }
+    const { duplicateCandidates, ...rest } = verdict;
+    return {
+      verifierVerdict: {
+        ...rest,
+        relatedItems: duplicateCandidates.map((candidate) => ({
+          ...candidate,
+          relation: "potential_duplicate" as const,
+        })),
+      },
+    };
+  },
+});
+
+// Called after deployment; the component handles batching and resume state.
+export const runVerifierMigration = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx): Promise<null> => {
+    await ctx.runMutation(internal.migrations.verifierRelatedItems, {
+      dryRun: true,
+    });
+    await runToCompletion(
+      ctx,
+      components.migrations,
+      internal.migrations.verifierRelatedItems
+    );
+    return null;
+  },
+});
 
 export const removeWorkbenchRunVersion = internalMutation({
   args: {

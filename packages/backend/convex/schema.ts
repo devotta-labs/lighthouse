@@ -104,6 +104,21 @@ export const verifierVerdict = v.object({
   summary: v.string(),
 });
 
+// Remove the old stored shape after migrations:verifierRelatedItems succeeds.
+// New verifier submissions already use the strict verifierVerdict above.
+const storedVerifierVerdict = v.union(
+  verifierVerdict,
+  verifierVerdict.omit("relatedItems").extend({
+    duplicateCandidates: v.array(
+      verifierVerdict.fields.relatedItems.element
+        .omit("relation", "source")
+        .extend({
+          source: v.union(v.literal("jira"), v.literal("community")),
+        })
+    ),
+  })
+);
+
 export const ticketSnapshot = v.object({
   affectedVersions: v.array(v.string()),
   comments: v.array(
@@ -213,7 +228,7 @@ export default defineSchema({
     ticketSnapshot,
     workflowCapabilityHash: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),
-    verifierVerdict: v.optional(verifierVerdict),
+    verifierVerdict: v.optional(storedVerifierVerdict),
   })
     .index("by_ticketId", ["ticketId"])
     .index("by_status", ["status"])
