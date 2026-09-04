@@ -202,10 +202,7 @@ export function RunDashboard({
   const gated =
     run.verifierVerdict?.gate === "failed" &&
     run.stages.triage.status === "skipped";
-  const relatedItems =
-    run.verifierVerdict && "relatedItems" in run.verifierVerdict
-      ? run.verifierVerdict.relatedItems
-      : [];
+  const relatedItems = run.verifierVerdict?.relatedItems ?? [];
   const relatedItemGroups = RELATION_GROUPS.map((group) => ({
     ...group,
     items: relatedItems.filter(

@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then cd ../../packages/backend && npx convex deploy --cmd 'cd ../../apps/web && pnpm run build' && npx convex run migrations:runVerifierMigration --prod; else pnpm run build; fi"
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then cd ../../packages/backend && npx convex deploy --cmd 'cd ../../apps/web && pnpm run build'; else pnpm run build; fi"
 }
