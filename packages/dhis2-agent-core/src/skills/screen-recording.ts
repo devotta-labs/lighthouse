@@ -1,17 +1,12 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { resolve } from "node:path";
 
 import type { HarnessAgentSkill } from "@ai-sdk/harness/agent";
 
-import { PACKAGE_DIR } from "../package-dir.ts";
-
 const PROCESS_RECORDING_SCRIPT = readFileSync(
-  join(
-    PACKAGE_DIR,
-    "src",
-    "skills",
-    "screen-recording",
-    "process-recording.mjs"
+  resolve(
+    process.cwd(),
+    "../../packages/dhis2-agent-core/src/skills/screen-recording/process-recording.mjs"
   ),
   "utf8"
 );

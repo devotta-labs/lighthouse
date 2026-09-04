@@ -1,10 +1,8 @@
 import { readFileSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
-import { join, posix, relative, sep } from "node:path";
+import { posix, resolve } from "node:path";
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
 
-import { PACKAGE_DIR } from "../package-dir.ts";
 import { type Dhis2Attachment, provisionAttachments } from "./attachments.ts";
 import { createCodexAuthSandboxConfig } from "./codex-auth.ts";
 
@@ -23,53 +21,90 @@ const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-5";
 
 const TEMPLATE_DIR_NAME = "dhis2";
 
-const TEMPLATE_SOURCE_DIR = join(PACKAGE_DIR, TEMPLATE_DIR_NAME);
-
-type BootstrapScript =
-  | "add-skills"
-  | "install-agent-browser"
-  | "install-compose"
-  | "install-packages"
-  | "start-dockerd"
-  | "upgrade-agent-browser";
-
-function bootstrapScript(name: BootstrapScript): string {
-  return readFileSync(
-    join(PACKAGE_DIR, "bootstrap", `${name}.sh`),
-    "utf8"
-  ).replace(/\r\n/g, "\n");
-}
-
-const INSTALL_PACKAGES = bootstrapScript("install-packages");
-const INSTALL_COMPOSE = bootstrapScript("install-compose");
-const START_DOCKERD = bootstrapScript("start-dockerd");
-const INSTALL_AGENT_BROWSER = bootstrapScript("install-agent-browser");
-const UPGRADE_AGENT_BROWSER = bootstrapScript("upgrade-agent-browser");
-const ADD_SKILLS = bootstrapScript("add-skills");
+const INSTALL_PACKAGES = readFileSync(
+  resolve(
+    process.cwd(),
+    "../../packages/dhis2-agent-core/bootstrap/install-packages.sh"
+  ),
+  "utf8"
+).replace(/\r\n/g, "\n");
+const INSTALL_COMPOSE = readFileSync(
+  resolve(
+    process.cwd(),
+    "../../packages/dhis2-agent-core/bootstrap/install-compose.sh"
+  ),
+  "utf8"
+).replace(/\r\n/g, "\n");
+const START_DOCKERD = readFileSync(
+  resolve(
+    process.cwd(),
+    "../../packages/dhis2-agent-core/bootstrap/start-dockerd.sh"
+  ),
+  "utf8"
+).replace(/\r\n/g, "\n");
+const INSTALL_AGENT_BROWSER = readFileSync(
+  resolve(
+    process.cwd(),
+    "../../packages/dhis2-agent-core/bootstrap/install-agent-browser.sh"
+  ),
+  "utf8"
+).replace(/\r\n/g, "\n");
+const UPGRADE_AGENT_BROWSER = readFileSync(
+  resolve(
+    process.cwd(),
+    "../../packages/dhis2-agent-core/bootstrap/upgrade-agent-browser.sh"
+  ),
+  "utf8"
+).replace(/\r\n/g, "\n");
+const ADD_SKILLS = readFileSync(
+  resolve(
+    process.cwd(),
+    "../../packages/dhis2-agent-core/bootstrap/add-skills.sh"
+  ),
+  "utf8"
+).replace(/\r\n/g, "\n");
 
 interface TemplateFile {
   readonly content: string;
   readonly path: string;
 }
 
-async function readTemplate(): Promise<readonly TemplateFile[]> {
-  const entries = await readdir(TEMPLATE_SOURCE_DIR, {
-    recursive: true,
-    withFileTypes: true,
-  });
-
-  return Promise.all(
-    entries
-      .filter((entry) => entry.isFile())
-      .map(async (entry) => {
-        const absolute = join(entry.parentPath, entry.name);
-        return {
-          content: await readFile(absolute, "utf8"),
-          path: relative(TEMPLATE_SOURCE_DIR, absolute).split(sep).join("/"),
-        };
-      })
-  );
-}
+const TEMPLATE_FILES: readonly TemplateFile[] = [
+  {
+    content: readFileSync(
+      resolve(process.cwd(), "../../packages/dhis2-agent-core/dhis2/README.md"),
+      "utf8"
+    ),
+    path: "README.md",
+  },
+  {
+    content: readFileSync(
+      resolve(
+        process.cwd(),
+        "../../packages/dhis2-agent-core/dhis2/compose.yml"
+      ),
+      "utf8"
+    ),
+    path: "compose.yml",
+  },
+  {
+    content: readFileSync(
+      resolve(process.cwd(), "../../packages/dhis2-agent-core/dhis2/dhis.conf"),
+      "utf8"
+    ),
+    path: "dhis.conf",
+  },
+  {
+    content: readFileSync(
+      resolve(
+        process.cwd(),
+        "../../packages/dhis2-agent-core/dhis2/initdb/10-restore-dump.sh"
+      ),
+      "utf8"
+    ),
+    path: "initdb/10-restore-dump.sh",
+  },
+];
 
 async function runOrThrow({
   session,
@@ -96,10 +131,9 @@ async function materializeTemplate({
   abortSignal,
 }: ProjectStep): Promise<void> {
   const templateDir = posix.join(workDir, TEMPLATE_DIR_NAME);
-  const files = await readTemplate();
 
   await Promise.all(
-    files.map((file) =>
+    TEMPLATE_FILES.map((file) =>
       session.writeTextFile({
         abortSignal,
         content: file.content,
