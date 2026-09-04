@@ -40,6 +40,17 @@ const CONFIDENCE_STYLES = {
   medium: "bg-muted text-muted-foreground",
 } as const;
 
+const RELATION_GROUPS = [
+  { relation: "potential_duplicate", title: "Potential duplicates" },
+  { relation: "related", title: "Related tickets" },
+] as const;
+
+const SOURCE_LABELS = {
+  community: "Community post",
+  jira: "Jira issue",
+  other: "source",
+} as const;
+
 const DISCLOSURE_TRANSITION = {
   duration: 0.24,
   ease: [0.32, 0.72, 0, 1] as const,
@@ -47,12 +58,12 @@ const DISCLOSURE_TRANSITION = {
 
 const JIRA_KEY_FROM_URL = /\/browse\/([A-Z][A-Z0-9]+-\d+)(?:[/?#]|$)/;
 
-function duplicateDisplayTitle({
+function relatedItemDisplayTitle({
   source,
   title,
   url,
 }: {
-  source: "community" | "jira";
+  source: "community" | "jira" | "other";
   title: string;
   url: string;
 }) {
@@ -63,7 +74,7 @@ function duplicateDisplayTitle({
   return jiraKey && !title.startsWith(jiraKey) ? `${jiraKey}: ${title}` : title;
 }
 
-function DuplicateCandidateDisclosure({
+function RelatedItemDisclosure({
   confidence,
   rationale,
   snippet,
@@ -74,20 +85,20 @@ function DuplicateCandidateDisclosure({
   confidence: keyof typeof CONFIDENCE_STYLES;
   rationale: string;
   snippet?: string;
-  source: "community" | "jira";
+  source: "community" | "jira" | "other";
   title: string;
   url: string;
 }) {
   const [open, setOpen] = useState(false);
   const contentId = useId();
-  const displayTitle = duplicateDisplayTitle({ source, title, url });
+  const displayTitle = relatedItemDisplayTitle({ source, title, url });
 
   return (
     <motion.div layout="position" transition={DISCLOSURE_TRANSITION}>
       <button
         aria-controls={contentId}
         aria-expanded={open}
-        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="-mx-2 flex h-8 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
@@ -96,7 +107,7 @@ function DuplicateCandidateDisclosure({
         </span>
         <span
           className={cn(
-            "shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[9px] uppercase tracking-wide",
+            "inline-flex h-4 shrink-0 items-center rounded-full px-1.5 font-medium text-[9px] capitalize leading-none",
             CONFIDENCE_STYLES[confidence]
           )}
         >
@@ -104,7 +115,7 @@ function DuplicateCandidateDisclosure({
         </span>
         <motion.span
           animate={{ rotate: open ? 90 : 0 }}
-          className="flex size-3.5 shrink-0 text-muted-foreground"
+          className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground"
           initial={false}
           transition={DISCLOSURE_TRANSITION}
         >
@@ -136,7 +147,7 @@ function DuplicateCandidateDisclosure({
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Open {source === "jira" ? "Jira issue" : "Community post"}
+                Open {SOURCE_LABELS[source]}
               </a>
             </div>
           </motion.div>
@@ -191,6 +202,15 @@ export function RunDashboard({
   const gated =
     run.verifierVerdict?.gate === "failed" &&
     run.stages.triage.status === "skipped";
+  const relatedItemGroups = RELATION_GROUPS.map((group) => ({
+    ...group,
+    items:
+      run.verifierVerdict?.relatedItems.filter(
+        (item) =>
+          item.relation === group.relation &&
+          (item.confidence === "medium" || item.confidence === "high")
+      ) ?? [],
+  })).filter((group) => group.items.length > 0);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -229,7 +249,7 @@ export function RunDashboard({
               )}
               {run.stages.verifier.status === "running" && (
                 <p className="px-4 pb-4 text-muted-foreground text-xs">
-                  Reading the ticket, searching for duplicates and context…
+                  Reading the ticket, searching for related items and context…
                 </p>
               )}
               {run.stages.verifier.status === "skipped" && (
@@ -355,23 +375,23 @@ export function RunDashboard({
                 ))}
               </div>
             </Card>
-            {run.verifierVerdict?.duplicateCandidates.length ? (
-              <CollapsibleReportCard title="Possible duplicates">
+            {relatedItemGroups.map((group) => (
+              <CollapsibleReportCard key={group.relation} title={group.title}>
                 <div className="divide-y px-3 pb-2">
-                  {run.verifierVerdict.duplicateCandidates.map((duplicate) => (
-                    <DuplicateCandidateDisclosure
-                      confidence={duplicate.confidence}
-                      key={duplicate.url}
-                      rationale={duplicate.rationale}
-                      snippet={duplicate.snippet}
-                      source={duplicate.source}
-                      title={duplicate.title}
-                      url={duplicate.url}
+                  {group.items.map((item) => (
+                    <RelatedItemDisclosure
+                      confidence={item.confidence}
+                      key={item.url}
+                      rationale={item.rationale}
+                      snippet={item.snippet}
+                      source={item.source}
+                      title={item.title}
+                      url={item.url}
                     />
                   ))}
                 </div>
               </CollapsibleReportCard>
-            ) : null}
+            ))}
             {run.verifierVerdict?.sources.length ? (
               <CollapsibleReportCard title="Sources">
                 <div className="space-y-1.5 px-3 pb-2.5">

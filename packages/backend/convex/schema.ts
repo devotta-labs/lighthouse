@@ -78,7 +78,8 @@ export const runStage = v.object({
   status: stageStatus,
 });
 
-export const verifierVerdict = v.object({
+// Preserve stored verdicts and submissions from workflows started before relatedItems.
+const legacyVerifierVerdict = v.object({
   duplicateCandidates: v.array(
     v.object({
       confidence: v.union(
@@ -103,6 +104,31 @@ export const verifierVerdict = v.object({
   ),
   summary: v.string(),
 });
+
+export const currentVerifierVerdict = legacyVerifierVerdict
+  .omit("duplicateCandidates")
+  .extend({
+    relatedItems: v.array(
+      legacyVerifierVerdict.fields.duplicateCandidates.element
+        .omit("source")
+        .extend({
+          relation: v.union(
+            v.literal("potential_duplicate"),
+            v.literal("related")
+          ),
+          source: v.union(
+            v.literal("jira"),
+            v.literal("community"),
+            v.literal("other")
+          ),
+        })
+    ),
+  });
+
+export const verifierVerdict = v.union(
+  currentVerifierVerdict,
+  legacyVerifierVerdict
+);
 
 export const ticketSnapshot = v.object({
   affectedVersions: v.array(v.string()),

@@ -16,6 +16,7 @@ import { Button } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -274,16 +275,30 @@ export function WorkbenchComposer({
           ref={fileInput}
           type="file"
         />
-        <Button
-          aria-label="Add attachments"
-          disabled={disabled}
-          onClick={() => fileInput.current?.click()}
-          size="icon"
-          type="button"
-          variant="ghost"
-        >
-          <PlusIcon weight="bold" />
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={disabled}
+            render={
+              <Button
+                aria-label="Add attachments"
+                size="icon"
+                type="button"
+                variant="ghost"
+              >
+                <PlusIcon weight="bold" />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="start" className="min-w-40" side="top">
+            <DropdownMenuItem
+              closeOnClick
+              onClick={() => fileInput.current?.click()}
+            >
+              <PaperclipIcon />
+              Add files
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div className="flex items-center gap-1.5">
           {!runId && (
             <DropdownMenu>

@@ -37,7 +37,7 @@ One append-only record of something that happened to a ticket; the timeline rend
 _Avoid_: audit log entry, status change (an event is broader)
 
 **Verifier**:
-The agent that runs before the triage agent, assessing whether a ticket is of high enough quality to triage and researching existing documentation and duplicate reports, ending in a structured verdict.
+The agent that runs before the triage agent, assessing whether a ticket is of high enough quality to triage and researching existing documentation and related items, ending in a structured verdict.
 _Avoid_: validation agent, verifier agent, intake agent, screening agent
 
 **Gate**:
@@ -49,15 +49,15 @@ The outcome of a run stopped after the verifier stage because the gate failed. T
 _Avoid_: blocked, rejected, failed (an execution outcome, not a gate outcome)
 
 **Verifier verdict**:
-The verifier's structured output for one run: the gate outcome, a one-line summary, a short rationale covering anything missing from the ticket, the duplicate candidates, and the sources consulted. Far briefer than the run report.
+The verifier's structured output for one run: the gate outcome, a one-line summary, a short rationale covering anything missing from the ticket, the related items, and the sources consulted. Far briefer than the run report.
 _Avoid_: verifier result, verifier report, validation result
 
-**Duplicate candidate**:
-A possibly-duplicate report of the same problem the verifier found in Jira or the Community of Practice, carried on the verdict with a confidence level and why it appears to match.
-_Avoid_: duplicate (unconfirmed until a human judges it), related issue
+**Related item**:
+A ticket, community post, branch, pull request, commit, or other useful reference carried on the verifier verdict. Its relation is either potential duplicate (possibly the same problem) or related (any other useful connection). Each item includes confidence in the relation and a rationale explaining the evidence and uncertainty.
+_Avoid_: duplicate (unconfirmed until a human judges it), duplicate candidate (too narrow for the collection)
 
 **Source**:
-A citable reference the verifier leaned on for its verdict — a docs page, community thread, or Jira ticket — listed on the verdict by title and link.
+A citable reference the verifier leaned on for its verdict — a docs page, community thread, Jira ticket, or code reference — listed on the verdict by title and link.
 _Avoid_: documentation finding, citation
 
 **Skip verifier**:

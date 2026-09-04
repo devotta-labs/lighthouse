@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 
 import { recordParticipantUserId } from "../src/participants";
+import { normalizeVerifierVerdict } from "../src/verifier-verdict";
 import { mutation, query } from "./_generated/server";
 import {
   currentAuthUserId,
@@ -39,6 +40,9 @@ export const get = query({
     return {
       ...run,
       stages: stagesForRun(run),
+      verifierVerdict: run.verifierVerdict
+        ? normalizeVerifierVerdict(run.verifierVerdict)
+        : undefined,
       workflowCapabilityHash: undefined,
     };
   },
@@ -67,6 +71,9 @@ export const watch = query({
       run: {
         ...run,
         stages: stagesForRun(run),
+        verifierVerdict: run.verifierVerdict
+          ? normalizeVerifierVerdict(run.verifierVerdict)
+          : undefined,
         workflowCapabilityHash: undefined,
       },
       runNumber:
@@ -362,7 +369,9 @@ export const reportVerifierVerdict = mutation({
     if (run.status !== "running" || stages.verifier.status !== "running") {
       throw new Error("The verifier stage is not running");
     }
-    await ctx.db.patch(args.runId, { verifierVerdict: args.verdict });
+    await ctx.db.patch(args.runId, {
+      verifierVerdict: normalizeVerifierVerdict(args.verdict),
+    });
   },
 });
 
@@ -430,7 +439,9 @@ export const getWorkflowData = query({
     return {
       result: run.result ?? null,
       status: run.status,
-      verifierVerdict: run.verifierVerdict ?? null,
+      verifierVerdict: run.verifierVerdict
+        ? normalizeVerifierVerdict(run.verifierVerdict)
+        : null,
     };
   },
 });
