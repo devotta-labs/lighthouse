@@ -54,7 +54,7 @@ use the same key. No credentials are written into generated files.
 The application has no legacy validator, fallback reader, or normalization helper
 after a successful deployment. The scripts under `packages/backend/scripts/`
 are deployment-only migration tooling. Once all production environments have
-completed this rollout, the deployment hook and verifier-specific scripts/tests
+completed this rollout, the deployment hook and verifier-specific scripts
 can be removed and the previous frontend build command restored in
 `apps/web/vercel.json`. The reusable migrations component retains only migration
 progress/history; it does not retain the old verifier schema. No further data
