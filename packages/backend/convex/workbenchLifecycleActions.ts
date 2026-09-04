@@ -1,16 +1,19 @@
 "use node";
 
-import { Sandbox } from "@vercel/sandbox";
+import { APIError, Sandbox } from "@vercel/sandbox";
 import { v } from "convex/values";
 
-import { workbenchSandboxName } from "../src/workbench";
+import {
+  WORKBENCH_IDLE_STOP_LEASE_MS,
+  WORKBENCH_SANDBOX_STOP_TIMEOUT_MS,
+  workbenchSandboxName,
+} from "../src/workbench";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
 import { internalAction } from "./_generated/server";
 
 const AUTO_END_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
-const STALE_STOP_CLAIM_DELAY_MS = 60 * 1000;
 
 const getVercelAuth = () => {
   const projectId = process.env.VERCEL_PROJECT_ID;
@@ -22,19 +25,42 @@ const getVercelAuth = () => {
   return { projectId, teamId, token };
 };
 
-const getSandbox = async (runId: Id<"workbenchRuns">): Promise<Sandbox> =>
+const getSandbox = async (
+  runId: Id<"workbenchRuns">,
+  signal?: AbortSignal
+): Promise<Sandbox> =>
   await Sandbox.get({
     ...getVercelAuth(),
     name: workbenchSandboxName(runId),
+    resume: false,
+    signal,
   });
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-const isMissingSandboxError = (error: unknown): boolean => {
-  const message = errorMessage(error).toLowerCase();
-  return message.includes("404") || message.includes("not found");
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const sandboxErrorCode = (error: APIError<unknown>): string | undefined => {
+  if (!isRecord(error.json)) {
+    return;
+  }
+  const details = error.json.error;
+  return isRecord(details) && typeof details.code === "string"
+    ? details.code
+    : undefined;
 };
+
+const isMissingSandboxError = (error: unknown): boolean =>
+  error instanceof APIError &&
+  (error.response.status === 404 || error.response.status === 410);
+
+const isStopConvergingError = (error: unknown): boolean =>
+  isMissingSandboxError(error) ||
+  (error instanceof APIError &&
+    error.response.status === 422 &&
+    sandboxErrorCode(error) === "sandbox_stopping");
 
 const deleteSandbox = async (runId: Id<"workbenchRuns">): Promise<void> => {
   try {
@@ -81,10 +107,11 @@ const stopIdleSandboxForRun = async (
   }
   let error: string | undefined;
   try {
-    const sandbox = await getSandbox(args.runId);
-    await sandbox.stop();
+    const signal = AbortSignal.timeout(WORKBENCH_SANDBOX_STOP_TIMEOUT_MS);
+    const sandbox = await getSandbox(args.runId, signal);
+    await sandbox.stop({ signal });
   } catch (cause) {
-    if (!isMissingSandboxError(cause)) {
+    if (!isStopConvergingError(cause)) {
       error = errorMessage(cause);
     }
   }
@@ -112,7 +139,7 @@ export const endExpiredRuns = internalAction({
       cursor: null,
     });
     const expirationCutoff = Date.now() - AUTO_END_DELAY_MS;
-    const stopClaimCutoff = Date.now() - STALE_STOP_CLAIM_DELAY_MS;
+    const stopClaimCutoff = Date.now() - WORKBENCH_IDLE_STOP_LEASE_MS;
     const [pending, stale, staleStops] = await Promise.all([
       ctx.runQuery(internal.workbenchLifecycle.pendingDeletes, {}),
       ctx.runQuery(internal.workbenchLifecycle.staleIdleRuns, {

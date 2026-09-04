@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 
+import { WORKBENCH_IDLE_STOP_LEASE_MS } from "../src/workbench";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -7,7 +8,6 @@ import { internalMutation, internalQuery } from "./_generated/server";
 
 const CLEANUP_RETRY_DELAY_MS = 5 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 20;
-const IDLE_STOP_WATCHDOG_DELAY_MS = 10 * 1000;
 const LEGACY_SECRET_BATCH_SIZE = 50;
 const ABANDONED_UPLOAD_RETENTION_MS = 24 * 60 * 60 * 1000;
 const UPLOAD_CLEANUP_BATCH_SIZE = 20;
@@ -51,7 +51,7 @@ export const claimIdleStop = internalMutation({
     }
     const cleanupStartedAt = Date.now();
     const watchdogId = await ctx.scheduler.runAfter(
-      IDLE_STOP_WATCHDOG_DELAY_MS,
+      WORKBENCH_IDLE_STOP_LEASE_MS,
       internal.workbenchLifecycleActions.stopIdleSandbox,
       {
         idleSince: args.idleSince,

@@ -47,6 +47,7 @@ export const createWorkbenchAgent = <Tools extends ToolSet>(
       codexAuthJson: options.codexAuthJson,
       dumpUrl: options.dumpUrl,
       image: options.image,
+      overwriteCodexAuth: true,
     }),
     skills: [
       ...SKILL_REGISTRY.map((entry) => entry.skill),

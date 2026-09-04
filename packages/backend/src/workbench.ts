@@ -6,6 +6,10 @@ export const WORKBENCH_LIMITS = {
   requestBytes: 128 * 1024,
 } as const;
 
+export const WORKBENCH_SANDBOX_STOP_TIMEOUT_MS = 60 * 1000;
+export const WORKBENCH_IDLE_STOP_LEASE_MS =
+  WORKBENCH_SANDBOX_STOP_TIMEOUT_MS + 60 * 1000;
+
 export const workbenchSessionId = (runId: string): string =>
   `workbench-${runId}`;
 
