@@ -222,8 +222,6 @@ export default defineSchema({
   databases: defineTable({
     addedByUserId: v.string(),
     addedByName: v.optional(v.string()),
-    // Remove after migrations.removeDatabaseBaseVersion completes everywhere.
-    baseVersion: v.optional(v.string()),
     dumpUrl: v.string(),
     name: v.string(),
   }),
@@ -250,7 +248,7 @@ export default defineSchema({
     startedByUserId: v.string(),
     startedByName: v.optional(v.string()),
     status: workbenchRunStatus,
-    // Legacy field retained so existing documents continue to validate.
+    // Remove after migrations.removeWorkbenchRunVersion completes everywhere.
     version: v.optional(v.string()),
     workflowCapabilityHash: v.optional(v.string()),
   })

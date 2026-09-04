@@ -9,7 +9,7 @@ const LEGACY_RUN_ERROR =
 
 const BATCH_SIZE = 50;
 
-export const removeDatabaseBaseVersion = internalMutation({
+export const removeWorkbenchRunVersion = internalMutation({
   args: {
     cursor: v.optional(v.union(v.string(), v.null())),
     removed: v.optional(v.number()),
@@ -17,21 +17,21 @@ export const removeDatabaseBaseVersion = internalMutation({
   handler: async (ctx, args) => {
     let removed = args.removed ?? 0;
     const page = await ctx.db
-      .query("databases")
+      .query("workbenchRuns")
       .paginate({ cursor: args.cursor ?? null, numItems: BATCH_SIZE });
 
-    for (const database of page.page) {
-      if (database.baseVersion === undefined) {
+    for (const run of page.page) {
+      if (run.version === undefined) {
         continue;
       }
-      await ctx.db.patch(database._id, { baseVersion: undefined });
+      await ctx.db.patch(run._id, { version: undefined });
       removed += 1;
     }
 
     if (!page.isDone) {
       await ctx.scheduler.runAfter(
         0,
-        internal.migrations.removeDatabaseBaseVersion,
+        internal.migrations.removeWorkbenchRunVersion,
         { cursor: page.continueCursor, removed }
       );
       return { done: false, removed };
@@ -41,17 +41,17 @@ export const removeDatabaseBaseVersion = internalMutation({
   },
 });
 
-export const verifyDatabaseBaseVersionRemoved = internalQuery({
+export const verifyWorkbenchRunVersionRemoved = internalQuery({
   args: {},
   handler: async (ctx) => {
     const remaining = await ctx.db
-      .query("databases")
-      .filter((query) => query.neq(query.field("baseVersion"), undefined))
+      .query("workbenchRuns")
+      .filter((query) => query.neq(query.field("version"), undefined))
       .take(1);
 
     return {
       complete: remaining.length === 0,
-      sampleRemaining: remaining.map((database) => database._id),
+      sampleRemaining: remaining.map((run) => run._id),
     };
   },
 });
