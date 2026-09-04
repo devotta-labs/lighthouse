@@ -78,9 +78,8 @@ export const runStage = v.object({
   status: stageStatus,
 });
 
-// Preserve stored verdicts and submissions from workflows started before relatedItems.
-const legacyVerifierVerdict = v.object({
-  duplicateCandidates: v.array(
+export const verifierVerdict = v.object({
+  relatedItems: v.array(
     v.object({
       confidence: v.union(
         v.literal("high"),
@@ -88,47 +87,22 @@ const legacyVerifierVerdict = v.object({
         v.literal("low")
       ),
       rationale: v.string(),
+      relation: v.union(v.literal("potential_duplicate"), v.literal("related")),
       snippet: v.optional(v.string()),
-      source: v.union(v.literal("jira"), v.literal("community")),
+      source: v.union(
+        v.literal("jira"),
+        v.literal("community"),
+        v.literal("other")
+      ),
       title: v.string(),
       url: v.string(),
     })
   ),
   gate: v.union(v.literal("passed"), v.literal("failed")),
   rationale: v.string(),
-  sources: v.array(
-    v.object({
-      title: v.string(),
-      url: v.string(),
-    })
-  ),
+  sources: v.array(v.object({ title: v.string(), url: v.string() })),
   summary: v.string(),
 });
-
-export const currentVerifierVerdict = legacyVerifierVerdict
-  .omit("duplicateCandidates")
-  .extend({
-    relatedItems: v.array(
-      legacyVerifierVerdict.fields.duplicateCandidates.element
-        .omit("source")
-        .extend({
-          relation: v.union(
-            v.literal("potential_duplicate"),
-            v.literal("related")
-          ),
-          source: v.union(
-            v.literal("jira"),
-            v.literal("community"),
-            v.literal("other")
-          ),
-        })
-    ),
-  });
-
-export const verifierVerdict = v.union(
-  currentVerifierVerdict,
-  legacyVerifierVerdict
-);
 
 export const ticketSnapshot = v.object({
   affectedVersions: v.array(v.string()),
