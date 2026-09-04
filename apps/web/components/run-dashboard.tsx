@@ -175,10 +175,12 @@ function QuietLink({
 }
 
 export function RunDashboard({
+  isCodexConfigured,
   jiraKey,
   preloadedRun,
   runId,
 }: {
+  isCodexConfigured: boolean;
   jiraKey: string;
   preloadedRun: Preloaded<typeof api.runs.watch>;
   runId: string;
@@ -417,7 +419,12 @@ export function RunDashboard({
       </div>
       {run.harness && (
         <RerunDialog
-          harness={run.harness}
+          defaultHarness={
+            run.harness === "codex" && !isCodexConfigured
+              ? "claude-code"
+              : run.harness
+          }
+          isCodexConfigured={isCodexConfigured}
           jiraKey={jiraKey}
           onClose={() => setRerunRequest(null)}
           request={rerunRequest}

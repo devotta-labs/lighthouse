@@ -17,38 +17,44 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { startTriage } from "@/app/triage/actions";
+import { HarnessPicker } from "@/components/harness-picker";
 
 export interface RerunRequest {
   skipVerifier: boolean;
 }
 
 export function RerunDialog({
-  harness,
+  defaultHarness,
+  isCodexConfigured,
   jiraKey,
   onClose,
   request,
 }: {
-  harness: ExecutionHarnessProvider;
+  defaultHarness: ExecutionHarnessProvider;
+  isCodexConfigured: boolean;
   jiraKey: string;
   onClose: () => void;
   request: RerunRequest | null;
 }) {
   const router = useRouter();
+  const [harness, setHarness] = useState(defaultHarness);
   const [note, setNote] = useState("");
   const [skipVerifier, setSkipVerifier] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     if (request) {
+      setHarness(defaultHarness);
       setNote("");
       setSkipVerifier(request.skipVerifier);
     }
-  }, [request]);
+  }, [request, defaultHarness]);
 
   const start = () => {
+    const trimmedNote = note.trim();
     startTransition(async () => {
       const result = await startTriage(jiraKey, harness, {
-        rerunNote: note.trim(),
+        rerunNote: trimmedNote.length > 0 ? trimmedNote : undefined,
         skipVerifier,
       });
       if (!result.ok) {
@@ -71,6 +77,15 @@ export function RerunDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
+            <Label>Harness</Label>
+            <HarnessPicker
+              disabled={isPending}
+              isCodexConfigured={isCodexConfigured}
+              onChange={setHarness}
+              value={harness}
+            />
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="rerun-note">Why are you rerunning?</Label>
             <Textarea
               disabled={isPending}
@@ -81,7 +96,7 @@ export function RerunDialog({
               value={note}
             />
             <p className="text-muted-foreground text-xs">
-              Required. The note is given to the agents and shown on the new run
+              Optional. The note is given to the agents and shown on the new run
               dashboard.
             </p>
           </div>
@@ -112,10 +127,7 @@ export function RerunDialog({
           <Button disabled={isPending} onClick={onClose} variant="outline">
             Cancel
           </Button>
-          <Button
-            disabled={isPending || note.trim().length === 0}
-            onClick={start}
-          >
+          <Button disabled={isPending} onClick={start}>
             {isPending ? "Starting…" : "Start run"}
           </Button>
         </DialogFooter>

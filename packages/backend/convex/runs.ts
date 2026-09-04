@@ -133,9 +133,6 @@ export const start = mutation({
       throw new Error("This ticket already has an active run");
     }
     const rerunNote = args.rerunNote?.trim();
-    if (existingRuns.length > 0 && !rerunNote) {
-      throw new Error("A rerun note is required");
-    }
     if (existingRuns.length === 0 && args.skipVerifier) {
       throw new Error("The verifier can only be skipped on a rerun");
     }
