@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 
 import { recordParticipantUserId } from "../src/participants";
-import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import {
   currentAuthUserId,
@@ -29,21 +28,6 @@ export const ticketStatusForVerdict = {
   reproduced: "reproduced",
 } as const;
 
-// Remove after the verifier migration and schema cleanup deployment.
-function readVerifierVerdict(verdict: Doc<"triageRuns">["verifierVerdict"]) {
-  if (!verdict || "relatedItems" in verdict) {
-    return verdict;
-  }
-  const { duplicateCandidates, ...rest } = verdict;
-  return {
-    ...rest,
-    relatedItems: duplicateCandidates.map((candidate) => ({
-      ...candidate,
-      relation: "potential_duplicate" as const,
-    })),
-  };
-}
-
 export const get = query({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
@@ -55,7 +39,6 @@ export const get = query({
     return {
       ...run,
       stages: stagesForRun(run),
-      verifierVerdict: readVerifierVerdict(run.verifierVerdict),
       workflowCapabilityHash: undefined,
     };
   },
@@ -84,7 +67,6 @@ export const watch = query({
       run: {
         ...run,
         stages: stagesForRun(run),
-        verifierVerdict: readVerifierVerdict(run.verifierVerdict),
         workflowCapabilityHash: undefined,
       },
       runNumber:
@@ -448,7 +430,7 @@ export const getWorkflowData = query({
     return {
       result: run.result ?? null,
       status: run.status,
-      verifierVerdict: readVerifierVerdict(run.verifierVerdict) ?? null,
+      verifierVerdict: run.verifierVerdict ?? null,
     };
   },
 });

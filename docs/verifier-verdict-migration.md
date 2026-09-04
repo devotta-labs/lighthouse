@@ -7,8 +7,8 @@ or running, and avoid starting new workflows until deployment completes.
 ## First deployment: migrate automatically
 
 The stored verdict validator temporarily accepts both `duplicateCandidates` and
-`relatedItems`. New submissions accept only `relatedItems`; queries convert old
-records while the migration is in progress.
+`relatedItems`. New submissions accept only `relatedItems`; queries return saved
+records directly. Related-item cards appear once a record has been migrated.
 
 Vercel runs the normal frontend build and Convex deployment, then calls
 `convex run migrations:runVerifierMigration --prod`. That internal action performs
@@ -27,7 +27,6 @@ After the migration succeeds, a follow-up cleanup should:
 
 - Replace `storedVerifierVerdict` with `verifierVerdict` on `triageRuns`, and remove
   the temporary validator.
-- Remove `readVerifierVerdict` and return saved verdicts directly.
 - Remove `verifierRelatedItems`, `runVerifierMigration`, and the post-deploy
   migration command.
 

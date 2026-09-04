@@ -202,14 +202,17 @@ export function RunDashboard({
   const gated =
     run.verifierVerdict?.gate === "failed" &&
     run.stages.triage.status === "skipped";
+  const relatedItems =
+    run.verifierVerdict && "relatedItems" in run.verifierVerdict
+      ? run.verifierVerdict.relatedItems
+      : [];
   const relatedItemGroups = RELATION_GROUPS.map((group) => ({
     ...group,
-    items:
-      run.verifierVerdict?.relatedItems.filter(
-        (item) =>
-          item.relation === group.relation &&
-          (item.confidence === "medium" || item.confidence === "high")
-      ) ?? [],
+    items: relatedItems.filter(
+      (item) =>
+        item.relation === group.relation &&
+        (item.confidence === "medium" || item.confidence === "high")
+    ),
   })).filter((group) => group.items.length > 0);
 
   return (
