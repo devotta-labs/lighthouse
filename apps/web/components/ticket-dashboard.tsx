@@ -69,6 +69,7 @@ import {
   VerdictDot,
 } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import { HarnessPicker } from "@/components/harness-picker";
 import { IssueDialog } from "@/components/issue-dialog";
 import { RerunDialog, type RerunRequest } from "@/components/rerun-dialog";
 import { RunTimeline } from "@/components/run-timeline";
@@ -197,8 +198,6 @@ function RunsCard({
   );
 }
 
-const HARNESS_OPTIONS: ExecutionHarnessProvider[] = ["codex", "claude-code"];
-
 function TriageRunDialog({
   open,
   onOpenChange,
@@ -246,39 +245,12 @@ function TriageRunDialog({
             Choose the harness the agent should use for this run.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-2">
-          {HARNESS_OPTIONS.map((option) => {
-            const isSelected = harness === option;
-            const isUnavailable = option === "codex" && !isCodexConfigured;
-            return (
-              <button
-                aria-pressed={isSelected}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-none border px-3 py-2.5 text-left text-sm transition-colors",
-                  isSelected
-                    ? "border-primary bg-primary/5"
-                    : "hover:bg-muted/40",
-                  isUnavailable && "opacity-50"
-                )}
-                disabled={isUnavailable || isStarting}
-                key={option}
-                onClick={() => setSelected(option)}
-                type="button"
-              >
-                <HarnessIcon className="size-4 shrink-0" provider={option} />
-                {HARNESS_LABELS[option]}
-                {isUnavailable && (
-                  <span className="ml-auto text-muted-foreground text-xs">
-                    Not configured
-                  </span>
-                )}
-                {isSelected && (
-                  <CheckIcon className="ml-auto size-4 text-primary" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <HarnessPicker
+          disabled={isStarting}
+          isCodexConfigured={isCodexConfigured}
+          onChange={setSelected}
+          value={harness}
+        />
         <DialogFooter>
           <Button
             disabled={isStarting}
@@ -484,7 +456,8 @@ function ActionsCard({
         />
       )}
       <RerunDialog
-        harness={defaultHarness}
+        defaultHarness={defaultHarness}
+        isCodexConfigured={isCodexConfigured}
         jiraKey={data.ticket.jiraKey}
         onClose={() => setRerunRequest(null)}
         request={rerunRequest}
