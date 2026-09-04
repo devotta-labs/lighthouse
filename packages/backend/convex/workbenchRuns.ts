@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 
-import { DHIS2_VERSIONS } from "../src/constants";
 import { WORKBENCH_LIMITS } from "../src/workbench";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -23,18 +22,6 @@ const IDLE_STOP_DELAY_MS = 30 * 60 * 1000;
 const RUN_LIST_LIMIT = 100;
 const TURN_LIMIT = 200;
 const ARTIFACT_LIMIT = 200;
-const VERSION_KEYS = new Set<string>(
-  DHIS2_VERSIONS.map((version) => version.key)
-);
-
-const versionRank = (version: string): number =>
-  version === "dev"
-    ? Number.POSITIVE_INFINITY
-    : Number(version.replace(".", ""));
-
-const lineForPatch = (patch: string): string =>
-  patch.split(".").slice(0, 2).join(".");
-
 const validatePrompt = (rawPrompt: string): string => {
   const prompt = rawPrompt.trim();
   if (!prompt) {
@@ -89,7 +76,6 @@ const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
   startedByName,
   startedByUserId: run.startedByUserId,
   status: run.status,
-  version: run.version,
 });
 
 const safeTurn = (turn: Doc<"workbenchTurns">) => ({
@@ -215,6 +201,30 @@ async function promoteNextTurn(
     sandboxState: undefined,
     status: "running",
     workflowCapabilityHash: undefined,
+  });
+  return next._id;
+}
+
+async function prepareNextTurn(
+  ctx: MutationCtx,
+  run: Doc<"workbenchRuns">,
+  workflowCapabilityHash: string,
+  workflowCapabilityToken: string,
+  now: number
+): Promise<Id<"workbenchTurns"> | null> {
+  const next = await firstQueuedTurn(ctx, run._id);
+  if (!next) {
+    await transitionToIdle(ctx, run, now);
+    return null;
+  }
+  await ctx.db.patch(next._id, {
+    workflowCapabilityHash,
+    workflowCapabilityToken,
+  });
+  await ctx.db.patch(run._id, {
+    cleanupError: undefined,
+    idleStopScheduledId: undefined,
+    status: "queued",
   });
   return next._id;
 }
@@ -454,28 +464,20 @@ export const rename = mutation({
 export const create = mutation({
   args: {
     attachmentUploadIds: v.optional(v.array(v.id("workbenchUploads"))),
-    databaseId: v.id("databases"),
+    databaseId: v.optional(v.id("databases")),
     harness: executionHarnessProvider,
     prompt: v.string(),
-    version: v.string(),
     workflowCapabilityHash: v.string(),
     workflowCapabilityToken: v.string(),
   },
   handler: async (ctx, args) => {
     const user = await requireRole(ctx, "admin");
     const prompt = validatePrompt(args.prompt);
-    if (!VERSION_KEYS.has(args.version)) {
-      throw new Error("Unsupported DHIS2 version");
-    }
-    const database = await ctx.db.get(args.databaseId);
-    if (!database) {
+    const database = args.databaseId
+      ? await ctx.db.get(args.databaseId)
+      : undefined;
+    if (args.databaseId && !database) {
       throw new Error("Database not found");
-    }
-    if (
-      versionRank(args.version) <
-      versionRank(lineForPatch(database.baseVersion))
-    ) {
-      throw new Error("The selected DHIS2 version is older than this database");
     }
     const attachments = await consumeUploads(
       ctx,
@@ -483,15 +485,18 @@ export const create = mutation({
       args.attachmentUploadIds ?? []
     );
     const runId = await ctx.db.insert("workbenchRuns", {
-      databaseId: args.databaseId,
-      databaseName: database.name,
-      dumpUrl: database.dumpUrl,
+      ...(database
+        ? {
+            databaseId: database._id,
+            databaseName: database.name,
+            dumpUrl: database.dumpUrl,
+          }
+        : {}),
       harness: args.harness,
       prompt,
       startedByName: user.name,
       startedByUserId: user._id,
-      status: "running",
-      version: args.version,
+      status: "queued",
     });
     const turnId = await ctx.db.insert("workbenchTurns", {
       attachments: attachments.length > 0 ? attachments : undefined,
@@ -499,7 +504,7 @@ export const create = mutation({
       prompt,
       runId,
       startedAt: Date.now(),
-      status: "running",
+      status: "queued",
       workflowCapabilityHash: args.workflowCapabilityHash,
       workflowCapabilityToken: args.workflowCapabilityToken,
     });
@@ -542,32 +547,31 @@ export const enqueue = mutation({
       startedAt: Date.now(),
       status: "queued",
     });
-    const canStart = run.status === "idle" && !run.cleanupKind;
+    const canStart = run.status === "idle";
     let startedTurnId: Id<"workbenchTurns"> | null = null;
     if (canStart) {
       const next = await firstQueuedTurn(ctx, args.runId);
       if (!next) {
         throw new Error("Queued turn not found");
       }
-      await cancelIdleStop(ctx, run);
-      await ctx.db.patch(next._id, {
-        startedAt: Date.now(),
-        status: "running",
-        workflowCapabilityHash: args.workflowCapabilityHash,
-        workflowCapabilityToken: args.workflowCapabilityToken,
-      });
-      await ctx.db.patch(args.runId, {
-        cleanupError: undefined,
-        idleStopScheduledId: undefined,
-        status: "running",
-      });
-      startedTurnId = next._id;
+      if (run.cleanupKind === "stop") {
+        await ctx.db.patch(next._id, {
+          workflowCapabilityHash: args.workflowCapabilityHash,
+          workflowCapabilityToken: args.workflowCapabilityToken,
+        });
+        startedTurnId = next._id;
+      } else {
+        await cancelIdleStop(ctx, run);
+        startedTurnId = await prepareNextTurn(
+          ctx,
+          run,
+          args.workflowCapabilityHash,
+          args.workflowCapabilityToken,
+          Date.now()
+        );
+      }
     }
-    return {
-      startedTurnId,
-      turnId,
-      waitsForCleanup: run.status === "idle" && run.cleanupKind === "stop",
-    };
+    return { startedTurnId, turnId };
   },
 });
 
@@ -594,19 +598,16 @@ export const activateNextQueuedTurn = mutation({
       return { state: "empty" as const };
     }
     await cancelIdleStop(ctx, run);
-    const now = Date.now();
-    await ctx.db.patch(next._id, {
-      startedAt: now,
-      status: "running",
-      workflowCapabilityHash: args.workflowCapabilityHash,
-      workflowCapabilityToken: args.workflowCapabilityToken,
-    });
-    await ctx.db.patch(run._id, {
-      cleanupError: undefined,
-      idleStopScheduledId: undefined,
-      status: "running",
-    });
-    return { state: "started" as const, turnId: next._id };
+    const turnId = await prepareNextTurn(
+      ctx,
+      run,
+      args.workflowCapabilityHash,
+      args.workflowCapabilityToken,
+      Date.now()
+    );
+    return turnId
+      ? { state: "started" as const, turnId }
+      : { state: "empty" as const };
   },
 });
 
@@ -620,6 +621,9 @@ export const removeQueuedTurn = mutation({
     }
     if (turn.status !== "queued") {
       throw new Error("Only queued turns can be removed");
+    }
+    if (turn.workflowCapabilityHash) {
+      throw new Error("End the run to remove the active queued turn");
     }
     await deleteTurnAttachments(ctx, turn);
     await ctx.db.delete(args.turnId);
@@ -638,7 +642,7 @@ export const attachWorkflow = mutation({
       args.turnId,
       args.workflowToken
     );
-    if (turn.status !== "running") {
+    if (turn.status !== "queued" && turn.status !== "running") {
       throw new Error("Cannot attach a workflow to an inactive turn");
     }
     if (turn.workflowRunId && turn.workflowRunId !== args.workflowRunId) {
@@ -660,6 +664,40 @@ export const turnLaunchState = query({
       args.workflowToken
     );
     return { status: turn.status, workflowRunId: turn.workflowRunId };
+  },
+});
+
+export const claimTurn = mutation({
+  args: {
+    turnId: v.id("workbenchTurns"),
+    workflowToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const turn = await requireWorkbenchTurnCapability(
+      ctx,
+      args.turnId,
+      args.workflowToken
+    );
+    const run = await ctx.db.get(turn.runId);
+    if (!run) {
+      return "not_queued" as const;
+    }
+    if (turn.status === "running" && run.status === "running") {
+      return "claimed" as const;
+    }
+    if (
+      turn.status !== "queued" ||
+      (run.status !== "queued" && run.status !== "idle") ||
+      run.cleanupKind
+    ) {
+      return turn.status === "queued"
+        ? ("at_capacity" as const)
+        : ("not_queued" as const);
+    }
+    const now = Date.now();
+    await ctx.db.patch(turn._id, { startedAt: now, status: "running" });
+    await ctx.db.patch(run._id, { status: "running" });
+    return "claimed" as const;
   },
 });
 
@@ -691,7 +729,6 @@ export const workflowData = query({
         databaseName: run.databaseName,
         dumpUrl: run.dumpUrl,
         harness: run.harness,
-        version: run.version,
       },
       turn: {
         attachments: await Promise.all(
@@ -808,32 +845,34 @@ export const failTurn = mutation({
       };
     }
     if (turn.status === "failed") {
-      const active = await ctx.db
+      const running = await ctx.db
         .query("workbenchTurns")
         .withIndex("by_runId_and_status_and_index", (q) =>
           q.eq("runId", run._id).eq("status", "running")
         )
         .first();
+      const active = running ?? (await firstQueuedTurn(ctx, run._id));
       return {
         failed: true,
-        nextTurnId: active?._id ?? null,
+        nextTurnId: active?.workflowCapabilityToken ? active._id : null,
         nextWorkflowToken: active?.workflowCapabilityToken ?? null,
       };
     }
-    if (turn.status !== "running") {
+    if (turn.status !== "queued" && turn.status !== "running") {
       return {
         failed: false,
         nextTurnId: null,
         nextWorkflowToken: null,
       };
     }
+    const wasQueued = turn.status === "queued";
     const now = Date.now();
     await ctx.db.patch(turn._id, {
       error: args.error.slice(0, 4000),
       finishedAt: now,
       status: "failed",
     });
-    const nextTurnId = await promoteNextTurn(
+    const nextTurnId = await (wasQueued ? prepareNextTurn : promoteNextTurn)(
       ctx,
       run,
       args.nextWorkflowCapabilityHash,

@@ -28,6 +28,7 @@ export const executionHarnessProvider = v.union(
 );
 
 export const workbenchRunStatus = v.union(
+  v.literal("queued"),
   v.literal("running"),
   v.literal("idle"),
   v.literal("ended"),
@@ -221,7 +222,8 @@ export default defineSchema({
   databases: defineTable({
     addedByUserId: v.string(),
     addedByName: v.optional(v.string()),
-    baseVersion: v.string(),
+    // Remove after migrations.removeDatabaseBaseVersion completes everywhere.
+    baseVersion: v.optional(v.string()),
     dumpUrl: v.string(),
     name: v.string(),
   }),
@@ -233,9 +235,9 @@ export default defineSchema({
     // Legacy fields retained temporarily so existing documents continue to
     // validate. New code neither writes nor exposes them.
     codexAuthJson: v.optional(v.string()),
-    databaseId: v.id("databases"),
-    databaseName: v.string(),
-    dumpUrl: v.string(),
+    databaseId: v.optional(v.id("databases")),
+    databaseName: v.optional(v.string()),
+    dumpUrl: v.optional(v.string()),
     externalSandboxName: v.optional(v.string()),
     harness: executionHarnessProvider,
     idleStopScheduledId: v.optional(v.id("_scheduled_functions")),
@@ -248,7 +250,8 @@ export default defineSchema({
     startedByUserId: v.string(),
     startedByName: v.optional(v.string()),
     status: workbenchRunStatus,
-    version: v.string(),
+    // Legacy field retained so existing documents continue to validate.
+    version: v.optional(v.string()),
     workflowCapabilityHash: v.optional(v.string()),
   })
     .index("by_status", ["status", "lastTurnFinishedAt"])

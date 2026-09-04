@@ -40,12 +40,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@workspace/ui/components/input-group";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
 import { type Preloaded, useMutation } from "convex/react";
 import Link from "next/link";
@@ -74,9 +68,6 @@ const relativeTime = (timestamp: number): string => {
   }
   return `${Math.round(hours / 24)}d ago`;
 };
-
-const NO_DATABASE_TOOLTIP =
-  "An admin must add a database in Settings before you can start a Workbench run.";
 
 interface RunTarget {
   id: Id<"workbenchRuns">;
@@ -217,7 +208,7 @@ export function WorkbenchLanding({
                       <span className="truncate text-sm">{title}</span>
                     </div>
                     <div className="mt-0.5 truncate pl-3.5 text-[11px] text-muted-foreground">
-                      {initialsOf(run.startedByName)} · {run.version} ·{" "}
+                      {initialsOf(run.startedByName)} ·{" "}
                       {relativeTime(run._creationTime)}
                     </div>
                   </Link>
@@ -266,34 +257,15 @@ export function WorkbenchLanding({
               weight="duotone"
             />
             <p className="text-muted-foreground text-sm">
-              {databases.length > 0
-                ? "Pick a version and database, then describe the task."
-                : "An admin must add a database before the first run."}
+              Describe the task. Add a database only when it is useful.
             </p>
           </div>
           <div className="shrink-0 px-4 pb-4">
             <div className="mx-auto max-w-3xl">
-              {databases.length === 0 ? (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger render={<div />}>
-                      <WorkbenchComposer
-                        databases={databases}
-                        disabled
-                        isCodexConfigured={isCodexConfigured}
-                      />
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                      {NO_DATABASE_TOOLTIP}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ) : (
-                <WorkbenchComposer
-                  databases={databases}
-                  isCodexConfigured={isCodexConfigured}
-                />
-              )}
+              <WorkbenchComposer
+                databases={databases}
+                isCodexConfigured={isCodexConfigured}
+              />
             </div>
           </div>
         </section>

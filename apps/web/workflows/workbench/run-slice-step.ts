@@ -1,9 +1,5 @@
 import type { HarnessV1ResumeSessionState } from "@ai-sdk/harness";
 import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
-import {
-  DHIS2_VERSIONS,
-  type Dhis2VersionKey,
-} from "@workspace/backend/constants";
 import { api } from "@workspace/backend/convex/_generated/api";
 import {
   createExecutionHarness,
@@ -25,14 +21,6 @@ import {
 } from "@/lib/workbench/convex";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
-
-const imageForVersion = (version: string): string => {
-  const match = DHIS2_VERSIONS.find((candidate) => candidate.key === version);
-  if (!match) {
-    throw new FatalError(`Unsupported DHIS2 version: ${version}`);
-  }
-  return match.image;
-};
 
 export async function runWorkbenchSlice({
   input,
@@ -89,7 +77,6 @@ export async function runWorkbenchSlice({
     codexAuthJson: credential?.authJson,
     dumpUrl: data.run.dumpUrl,
     executionHarness,
-    image: imageForVersion(data.run.version),
     tools: createWorkbenchTools(workbenchRunSink(turnId, input.workflowToken)),
   });
 
@@ -109,9 +96,8 @@ export const createInitialWorkbenchState = async (
   data: {
     resumeFrom?: unknown;
     run: {
-      databaseName: string;
-      dumpUrl: string;
-      version: string;
+      databaseName?: string;
+      dumpUrl?: string;
     };
     turn: {
       attachments: Array<{ fileName: string }>;
@@ -131,7 +117,6 @@ export const createInitialWorkbenchState = async (
       dumpUrl: data.run.dumpUrl,
       prompt: data.turn.prompt,
       turnIndex: data.turn.index,
-      version: data.run.version as Dhis2VersionKey,
     }),
     ...(data.resumeFrom
       ? { resumeFrom: data.resumeFrom as HarnessV1ResumeSessionState }

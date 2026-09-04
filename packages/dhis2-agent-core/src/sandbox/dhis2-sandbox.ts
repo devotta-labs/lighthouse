@@ -186,10 +186,14 @@ export function createDhis2SandboxConfig({
         workDir: sessionWorkDir,
       });
 
-      if (image && dumpUrl) {
+      const environment = [
+        image ? `DHIS2_IMAGE=${image}` : null,
+        dumpUrl ? `DHIS2_DB_DUMP_URL=${dumpUrl}` : null,
+      ].filter((line): line is string => line !== null);
+      if (environment.length > 0) {
         await session.writeTextFile({
           abortSignal,
-          content: `DHIS2_IMAGE=${image}\nDHIS2_DB_DUMP_URL=${dumpUrl}\n`,
+          content: `${environment.join("\n")}\n`,
           path: posix.join(sessionWorkDir, TEMPLATE_DIR_NAME, ".env"),
         });
       }

@@ -77,7 +77,7 @@ export async function failWorkbenchTurn(
     turnId: workbenchTurnId(input.turnId),
     workflowToken: input.workflowToken,
   });
-  if (status !== "running" && status !== "failed") {
+  if (status !== "queued" && status !== "running" && status !== "failed") {
     return;
   }
   const data = await client.query(api.workbenchRuns.workflowData, {

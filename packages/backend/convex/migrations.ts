@@ -1,13 +1,60 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { runStatus } from "./schema";
 
 const LEGACY_RUN_ERROR =
   "Run started before workflow capability tokens existed and can no longer report progress.";
 
 const BATCH_SIZE = 50;
+
+export const removeDatabaseBaseVersion = internalMutation({
+  args: {
+    cursor: v.optional(v.union(v.string(), v.null())),
+    removed: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    let removed = args.removed ?? 0;
+    const page = await ctx.db
+      .query("databases")
+      .paginate({ cursor: args.cursor ?? null, numItems: BATCH_SIZE });
+
+    for (const database of page.page) {
+      if (database.baseVersion === undefined) {
+        continue;
+      }
+      await ctx.db.patch(database._id, { baseVersion: undefined });
+      removed += 1;
+    }
+
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.migrations.removeDatabaseBaseVersion,
+        { cursor: page.continueCursor, removed }
+      );
+      return { done: false, removed };
+    }
+
+    return { done: true, removed };
+  },
+});
+
+export const verifyDatabaseBaseVersionRemoved = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const remaining = await ctx.db
+      .query("databases")
+      .filter((query) => query.neq(query.field("baseVersion"), undefined))
+      .take(1);
+
+    return {
+      complete: remaining.length === 0,
+      sampleRemaining: remaining.map((database) => database._id),
+    };
+  },
+});
 
 export const wipeRunsForVerifierPipeline = internalMutation({
   args: {},

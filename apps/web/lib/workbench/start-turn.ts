@@ -82,8 +82,10 @@ export const launchPromotedWorkbenchTurns = async (
     if (launchState.workflowRunId) {
       return { launchedTurnId: turnId };
     }
-    if (launchState.status !== "running") {
-      return { error: `Turn is ${launchState.status}, expected running` };
+    if (launchState.status !== "queued" && launchState.status !== "running") {
+      return {
+        error: `Turn is ${launchState.status}, expected queued or running`,
+      };
     }
     try {
       await startWorkflow(client, runId, turnId, workflowToken);
@@ -141,10 +143,9 @@ export const activateQueuedWorkbenchTurn = async (
 export const startWorkbenchRun = async (input: {
   attachments?: UploadedAttachment[];
   authToken: string;
-  databaseId: Id<"databases">;
+  databaseId?: Id<"databases">;
   harness: ExecutionHarnessProvider;
   prompt: string;
-  version: string;
 }): Promise<StartTurnResult> => {
   try {
     assertVercelAuth();
@@ -159,7 +160,6 @@ export const startWorkbenchRun = async (input: {
       databaseId: input.databaseId,
       harness: input.harness,
       prompt: input.prompt,
-      version: input.version,
       workflowCapabilityHash: workflowCapability.hash,
       workflowCapabilityToken: workflowCapability.token,
     });
@@ -187,7 +187,7 @@ export const enqueueWorkbenchTurn = async (input: {
     assertVercelAuth();
     const client = workbenchConvexClient(input.authToken);
     const workflowCapability = createWorkflowCapability();
-    const { startedTurnId, turnId, waitsForCleanup } = await client.mutation(
+    const { startedTurnId, turnId } = await client.mutation(
       api.workbenchRuns.enqueue,
       {
         attachmentUploadIds: input.attachments?.map(({ uploadId }) => uploadId),
@@ -197,17 +197,6 @@ export const enqueueWorkbenchTurn = async (input: {
         workflowCapabilityToken: workflowCapability.token,
       }
     );
-    if (waitsForCleanup) {
-      const activation = await activateQueuedWorkbenchTurn(client, input.runId);
-      return activation.error
-        ? {
-            error: activation.error,
-            ok: false,
-            runId: input.runId,
-            turnId,
-          }
-        : { ok: true, runId: input.runId, turnId };
-    }
     if (!startedTurnId) {
       return { ok: true, runId: input.runId, turnId };
     }

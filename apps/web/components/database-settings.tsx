@@ -7,7 +7,6 @@ import {
   LinkSimpleIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
-import { DHIS2_VERSIONS } from "@workspace/backend/constants";
 import { api } from "@workspace/backend/convex/_generated/api";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
@@ -28,13 +27,6 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workspace/ui/components/select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tooltip,
@@ -47,11 +39,6 @@ import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-const DATABASE_VERSIONS = DHIS2_VERSIONS.map((version) => version.key);
-const DATABASE_VERSION_ITEMS = DATABASE_VERSIONS.map((version) => ({
-  label: version,
-  value: version,
-}));
 const LEADING_SLASH = /^\//;
 
 const initialsOf = (name: string): string =>
@@ -163,10 +150,7 @@ export function DatabaseSettings({
                       {dumpPath(database.dumpUrl)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex border border-input bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                      {database.baseVersion}
-                    </span>
+                  <div className="flex justify-end">
                     <Tooltip>
                       <TooltipTrigger
                         aria-label={database.addedByName}
@@ -200,21 +184,13 @@ export function DatabaseSettings({
 function AddDatabaseDialog({
   onAdd,
 }: {
-  onAdd: (database: {
-    baseVersion: string;
-    dumpUrl: string;
-    name: string;
-  }) => Promise<void>;
+  onAdd: (database: { dumpUrl: string; name: string }) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [dumpUrl, setDumpUrl] = useState("");
-  const [baseVersion, setBaseVersion] = useState("");
   const [pending, setPending] = useState(false);
-  const canSubmit =
-    name.trim().length > 0 &&
-    dumpUrl.trim().length > 0 &&
-    baseVersion.length > 0;
+  const canSubmit = name.trim().length > 0 && dumpUrl.trim().length > 0;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -223,10 +199,9 @@ function AddDatabaseDialog({
     }
     setPending(true);
     try {
-      await onAdd({ baseVersion, dumpUrl: dumpUrl.trim(), name: name.trim() });
+      await onAdd({ dumpUrl: dumpUrl.trim(), name: name.trim() });
       setName("");
       setDumpUrl("");
-      setBaseVersion("");
       setOpen(false);
     } catch (error) {
       toast.error("Could not add database", { description: String(error) });
@@ -276,25 +251,6 @@ function AddDatabaseDialog({
                 type="url"
                 value={dumpUrl}
               />
-            </Field>
-            <Field>
-              <FieldLabel>Version</FieldLabel>
-              <Select
-                items={DATABASE_VERSION_ITEMS}
-                onValueChange={(value) => setBaseVersion(value ?? "")}
-                value={baseVersion || null}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Version…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {DATABASE_VERSIONS.map((version) => (
-                    <SelectItem key={version} value={version}>
-                      {version}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </Field>
           </FieldGroup>
           <DialogFooter>

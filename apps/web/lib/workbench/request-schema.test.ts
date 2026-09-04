@@ -13,10 +13,18 @@ describe("Workbench request validation", () => {
   it("accepts a bounded run request", () => {
     const result = workbenchRunRequestSchema.safeParse({
       attachments: [{ uploadId: "upload-1" }],
+      harness: "codex",
+      prompt: "Inspect the instance",
+    });
+
+    assert.equal(result.success, true);
+  });
+
+  it("accepts an optional database", () => {
+    const result = workbenchRunRequestSchema.safeParse({
       databaseId: "database-1",
       harness: "codex",
       prompt: "Inspect the instance",
-      version: "2.42",
     });
 
     assert.equal(result.success, true);
@@ -47,7 +55,7 @@ describe("Workbench request validation", () => {
         databaseId: "database-1",
         harness: "codex",
         prompt: "Inspect",
-        version: "2.40",
+        version: "2.42",
       }).success,
       false
     );

@@ -115,6 +115,7 @@ export const finishIdleStop = internalMutation({
       cleanupKind: undefined,
       cleanupStartedAt: undefined,
       idleStopScheduledId: retryId,
+      ...(queued ? { status: "queued" as const } : {}),
     });
   },
 });
