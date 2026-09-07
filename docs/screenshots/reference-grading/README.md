@@ -33,6 +33,11 @@ Related applies a usefulness threshold before assigning a category. Every refere
 must add a concrete fact supported by the source. General overlap, speculative
 connections, and empty backlinks are omitted.
 
-| Related B: documented overlap | Related B: concrete contribution |
-| --- | --- |
-| ![Closely related experience criteria](related-criteria.png) | ![Documented condition missing from the current ticket](related-details.png) |
+## Compact widget captures
+
+Both widgets remain visible, with no preview captions. Related uses the shorter
+labels Direct context, Similar report, and Guidance.
+
+| Widgets | Duplicate hover | Related hover |
+| --- | --- | --- |
+| ![Both widgets](widgets-together.png) | ![Both widgets with duplicate C tooltip](widgets-duplicate-hover.png) | ![Both widgets with Related B tooltip](widgets-related-hover.png) |

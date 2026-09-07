@@ -22,17 +22,17 @@ export const RELATED_CATEGORIES = {
   A: {
     label: "Direct context",
     criteria:
-      "Useful information from an originating discussion, explanation, or fix explicitly connected to this ticket or incident.",
+      "Adds concrete information explicitly linked to this ticket or incident.",
   },
   B: {
-    label: "Closely related experience",
+    label: "Similar report",
     criteria:
-      "Closely matching behavior with a documented observation, condition, or workaround that adds concrete information about this problem.",
+      "Closely matching behavior with a new documented finding, condition, or workaround.",
   },
   C: {
-    label: "Relevant guidance",
+    label: "Guidance",
     criteria:
-      "Documentation that directly explains the affected behavior or provides a specifically applicable diagnostic step.",
+      "Directly explains this behavior or gives a specifically applicable diagnostic step.",
   },
 } as const;
 

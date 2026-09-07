@@ -52,8 +52,8 @@ An empty widget is preferable to plausible distractions.
 | Category | Contribution |
 | --- | --- |
 | A · Direct context | Useful information from an originating discussion, explanation, or fix explicitly connected to this ticket or incident. |
-| B · Closely related experience | A report with closely matching behavior that adds a documented observation, distinguishing condition, or demonstrated workaround. |
-| C · Relevant guidance | Documentation that directly explains the affected behavior or provides a specifically applicable diagnostic step. |
+| B · Similar report | A report with closely matching behavior that adds a documented observation, distinguishing condition, or demonstrated workaround. |
+| C · Guidance | Documentation that directly explains the affected behavior or provides a specifically applicable diagnostic step. |
 
 Categories describe contributions independently of source type. Related primarily
 serves CoP posts and documentation, but an established separate Jira defect can
