@@ -53,11 +53,11 @@ The verifier's structured output for one run: the gate outcome, a one-line summa
 _Avoid_: verifier result, verifier report, validation result
 
 **Related item**:
-A ticket, community post, branch, pull request, commit, or other useful reference carried on the verifier verdict. Its relation is either potential duplicate (possibly the same problem) or related (any other useful connection). Each item includes confidence in the relation and a rationale explaining the evidence and uncertainty.
+A ticket, community post, branch, pull request, commit, or other useful reference carried on the verifier verdict. For new runs, potential duplicates are other Jira tickets graded A (matching report) or B (incomplete match, with explicit missing evidence). Related items are graded A (direct connection), B (concrete analogue), or C (useful context with a specific practical use). Each item explains the evidence and material differences or uncertainty. Grades describe the relationship, not a confirmed duplicate, cause, or fix. Historical verdicts retain their confidence labels and original placement. See `docs/verifier-reference-grading.md`.
 _Avoid_: duplicate (unconfirmed until a human judges it), duplicate candidate (too narrow for the collection)
 
 **Source**:
-A citable reference the verifier leaned on for its verdict — a docs page, community thread, Jira ticket, or code reference — listed on the verdict by title and link.
+A citable reference the verifier leaned on for its verdict — a docs page, community thread, Jira ticket, or code reference — listed on the verdict by title and link. Sources includes every reference that materially informed the assessment, including references also displayed in Potential duplicates or Related; it is ungraded and is not a search history.
 _Avoid_: documentation finding, citation
 
 **Skip verifier**:

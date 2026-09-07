@@ -1,0 +1,105 @@
+import { z } from "zod";
+
+import {
+  JIRA_ISSUE_URL_PATTERN,
+  jiraIssueKey,
+  VERIFIER_RUBRIC_VERSION,
+} from "./verifier-rubric";
+
+const referenceFields = {
+  rationale: z
+    .string()
+    .trim()
+    .min(1)
+    .describe(
+      "At most two short ASD-STE100 sentences and 40 words. State the matching evidence, any material difference or uncertainty, and the practical use. Choose the grade from these facts."
+    ),
+  snippet: z
+    .string()
+    .optional()
+    .describe("The shortest useful source extract."),
+  title: z.string().trim().min(1),
+  url: z.url(),
+};
+
+const duplicateFields = {
+  ...referenceFields,
+  relation: z.literal("potential_duplicate"),
+  source: z.literal("jira"),
+  url: z
+    .url()
+    .regex(JIRA_ISSUE_URL_PATTERN)
+    .describe(
+      "Canonical https://dhis2.atlassian.net/browse/KEY URL of another Jira ticket whose contents you read. Never a community post or the current ticket."
+    ),
+};
+
+export const gradedRelatedItemSchema = z.union([
+  z.object({ ...duplicateFields, grade: z.literal("A") }),
+  z.object({
+    ...duplicateFields,
+    grade: z.literal("B"),
+    missingEvidence: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        "The specific decisive reproduction condition missing from one report. Missing information, never a known contradiction."
+      ),
+  }),
+  z.object({
+    ...referenceFields,
+    grade: z.enum(["A", "B", "C"]),
+    relation: z.literal("related"),
+    source: z.enum(["jira", "community", "other"]),
+  }),
+]);
+
+export const gradedVerifierVerdictSchema = z.object({
+  rubricVersion: z.literal(VERIFIER_RUBRIC_VERSION),
+  gate: z
+    .enum(["passed", "failed"])
+    .describe(
+      "Pass unless the ticket is clearly too incomplete to attempt. When in doubt, pass."
+    ),
+  summary: z
+    .string()
+    .describe(
+      "One direct ASD-STE100 Simplified Technical English sentence of at most 25 words that explains the gate."
+    ),
+  rationale: z
+    .string()
+    .describe(
+      "Two or three short ASD-STE100 sentences of at most 60 words total. Give the decisive evidence and only missing information that materially limits reproduction."
+    ),
+  relatedItems: z.array(gradedRelatedItemSchema),
+  sources: z
+    .array(z.object({ title: z.string(), url: z.url() }))
+    .describe(
+      "Every reference that materially informed the assessment, including references also listed in relatedItems. Not every visited page or search result."
+    ),
+});
+
+export function validateGradedVerifierVerdict(
+  value: unknown,
+  currentJiraKey: string
+) {
+  const verdict = gradedVerifierVerdictSchema.parse(value);
+  const seen = new Set<string>();
+  for (const item of verdict.relatedItems) {
+    const issueKey = jiraIssueKey(item.url);
+    if (issueKey === currentJiraKey) {
+      throw new Error("The current Jira ticket belongs only in Sources.");
+    }
+    const url = new URL(item.url);
+    url.hash = "";
+    const reference = issueKey ?? url.href;
+    if (seen.has(reference)) {
+      throw new Error(
+        "List each reference only once across Potential duplicates and Related."
+      );
+    }
+    seen.add(reference);
+  }
+  return verdict;
+}

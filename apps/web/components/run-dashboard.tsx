@@ -11,6 +11,12 @@ import {
 } from "@phosphor-icons/react";
 import type { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
 import type { Preloaded } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
@@ -24,6 +30,11 @@ import { RerunDialog, type RerunRequest } from "@/components/rerun-dialog";
 import { RunNotFound } from "@/components/run-not-found";
 import { RunResultCard } from "@/components/run-result-card";
 import { formatDuration } from "@/lib/format-duration";
+import {
+  type RelatedItem,
+  relatedItemGrade,
+  relatedItemGroups,
+} from "@/lib/triage/related-items";
 import {
   RUN_STATUS_LABELS,
   RUN_STATUS_STYLES,
@@ -45,10 +56,11 @@ const CONFIDENCE_STYLES = {
   medium: "bg-muted text-muted-foreground",
 } as const;
 
-const RELATION_GROUPS = [
-  { relation: "potential_duplicate", title: "Potential duplicates" },
-  { relation: "related", title: "Related tickets" },
-] as const;
+const GRADE_STYLES = {
+  A: "bg-amber-500/10 text-amber-700 dark:text-amber-500",
+  B: "bg-muted text-foreground",
+  C: "bg-muted text-foreground",
+} as const;
 
 const SOURCE_LABELS = {
   community: "Community post",
@@ -79,54 +91,65 @@ function relatedItemDisplayTitle({
   return jiraKey && !title.startsWith(jiraKey) ? `${jiraKey}: ${title}` : title;
 }
 
-function RelatedItemDisclosure({
-  confidence,
-  rationale,
-  snippet,
-  source,
-  title,
-  url,
-}: {
-  confidence: keyof typeof CONFIDENCE_STYLES;
-  rationale: string;
-  snippet?: string;
-  source: "community" | "jira" | "other";
-  title: string;
-  url: string;
-}) {
+function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
+  const { rationale, snippet, source, title, url } = item;
+  const grading = relatedItemGrade(item);
+  const badge = "grade" in item ? item.grade : item.confidence;
+  const badgeStyle =
+    "grade" in item
+      ? GRADE_STYLES[item.grade]
+      : CONFIDENCE_STYLES[item.confidence];
   const [open, setOpen] = useState(false);
   const contentId = useId();
   const displayTitle = relatedItemDisplayTitle({ source, title, url });
 
+  const trigger = (
+    <button
+      aria-controls={contentId}
+      aria-expanded={open}
+      className="-mx-2 flex h-8 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={() => setOpen((current) => !current)}
+      type="button"
+    >
+      <span className="min-w-0 flex-1 truncate text-xs" title={displayTitle}>
+        {displayTitle}
+      </span>
+      <span
+        className={cn(
+          "inline-flex h-4 shrink-0 items-center rounded-full px-1.5 font-medium text-[9px] capitalize leading-none",
+          badgeStyle
+        )}
+      >
+        {badge}
+      </span>
+      <motion.span
+        animate={{ rotate: open ? 90 : 0 }}
+        className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground"
+        initial={false}
+        transition={DISCLOSURE_TRANSITION}
+      >
+        <CaretRightIcon className="size-3.5" />
+      </motion.span>
+    </button>
+  );
+
   return (
     <motion.div layout="position" transition={DISCLOSURE_TRANSITION}>
-      <button
-        aria-controls={contentId}
-        aria-expanded={open}
-        className="-mx-2 flex h-8 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => setOpen((current) => !current)}
-        type="button"
-      >
-        <span className="min-w-0 flex-1 truncate text-xs" title={displayTitle}>
-          {displayTitle}
-        </span>
-        <span
-          className={cn(
-            "inline-flex h-4 shrink-0 items-center rounded-full px-1.5 font-medium text-[9px] capitalize leading-none",
-            CONFIDENCE_STYLES[confidence]
-          )}
-        >
-          {confidence}
-        </span>
-        <motion.span
-          animate={{ rotate: open ? 90 : 0 }}
-          className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground"
-          initial={false}
-          transition={DISCLOSURE_TRANSITION}
-        >
-          <CaretRightIcon className="size-3.5" />
-        </motion.span>
-      </button>
+      {grading ? (
+        <Tooltip>
+          <TooltipTrigger render={trigger} />
+          <TooltipContent>
+            <span>
+              <strong>
+                {grading.grade} · {grading.label}.
+              </strong>{" "}
+              {grading.criteria}
+            </span>
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        trigger
+      )}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -141,6 +164,12 @@ function RelatedItemDisclosure({
               <p className="text-muted-foreground text-xs leading-relaxed">
                 {rationale}
               </p>
+              {"missingEvidence" in item && (
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  <span className="font-medium">Missing evidence:</span>{" "}
+                  {item.missingEvidence}
+                </p>
+              )}
               {snippet && (
                 <p className="border-l-2 pl-2 text-muted-foreground/70 text-xs italic">
                   {snippet}
@@ -209,15 +238,7 @@ export function RunDashboard({
   const gated =
     run.verifierVerdict?.gate === "failed" &&
     run.stages.triage.status === "skipped";
-  const relatedItems = run.verifierVerdict?.relatedItems ?? [];
-  const relatedItemGroups = RELATION_GROUPS.map((group) => ({
-    ...group,
-    items: relatedItems.filter(
-      (item) =>
-        item.relation === group.relation &&
-        (item.confidence === "medium" || item.confidence === "high")
-    ),
-  })).filter((group) => group.items.length > 0);
+  const referenceGroups = relatedItemGroups(run.verifierVerdict);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -374,23 +395,17 @@ export function RunDashboard({
                 ))}
               </div>
             </Card>
-            {relatedItemGroups.map((group) => (
-              <CollapsibleReportCard key={group.relation} title={group.title}>
-                <div className="divide-y px-3 pb-2">
-                  {group.items.map((item) => (
-                    <RelatedItemDisclosure
-                      confidence={item.confidence}
-                      key={item.url}
-                      rationale={item.rationale}
-                      snippet={item.snippet}
-                      source={item.source}
-                      title={item.title}
-                      url={item.url}
-                    />
-                  ))}
-                </div>
-              </CollapsibleReportCard>
-            ))}
+            <TooltipProvider>
+              {referenceGroups.map((group) => (
+                <CollapsibleReportCard key={group.relation} title={group.title}>
+                  <div className="divide-y px-3 pb-2">
+                    {group.items.map((item) => (
+                      <RelatedItemDisclosure item={item} key={item.url} />
+                    ))}
+                  </div>
+                </CollapsibleReportCard>
+              ))}
+            </TooltipProvider>
             {run.verifierVerdict?.sources.length ? (
               <CollapsibleReportCard title="Sources">
                 <div className="space-y-1.5 px-3 pb-2.5">

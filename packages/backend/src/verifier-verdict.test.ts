@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { convexToZod } from "convex-helpers/server/zod4";
+import { z } from "zod";
+
+import { verifierVerdict } from "../convex/schema";
+import {
+  gradedRelatedItemSchema,
+  gradedVerifierVerdictSchema,
+  validateGradedVerifierVerdict,
+} from "./verifier-verdict";
+
+const duplicate = {
+  grade: "A",
+  rationale:
+    "Both reports describe NaN subtotals for the same metrics and layout.",
+  relation: "potential_duplicate",
+  source: "jira",
+  title: "NaN subtotals",
+  url: "https://dhis2.atlassian.net/browse/DHIS2-4681",
+} as const;
+
+const community = {
+  grade: "A",
+  rationale: "The originating community report links to DHIS2-22013.",
+  relation: "related",
+  source: "community",
+  title: "How does PIVOT Table calculate the row-total?",
+  url: "https://community.dhis2.org/t/pivot-totals/12345",
+} as const;
+
+function verdict(relatedItems: unknown[]) {
+  return {
+    gate: "passed",
+    rationale:
+      "The ticket identifies the metrics, layout, and observed failure.",
+    relatedItems,
+    rubricVersion: 1,
+    sources: [{ title: community.title, url: community.url }],
+    summary: "The ticket contains enough information to attempt reproduction.",
+  };
+}
+
+test("an originating community post is accepted in Related, never as a duplicate", () => {
+  assert.ok(gradedRelatedItemSchema.safeParse(community).success);
+  assert.equal(
+    gradedRelatedItemSchema.safeParse({
+      ...community,
+      relation: "potential_duplicate",
+    }).success,
+    false
+  );
+  assert.equal(
+    gradedRelatedItemSchema.safeParse({
+      ...community,
+      relation: "potential_duplicate",
+      source: "jira",
+    }).success,
+    false
+  );
+});
+
+test("a duplicate must point to a canonical Jira issue, not a lookalike or search", () => {
+  assert.ok(gradedRelatedItemSchema.safeParse(duplicate).success);
+  for (const url of [
+    "https://dhis2.atlassian.net.evil.example/browse/DHIS2-4681",
+    "https://dhis2.atlassian.net@community.dhis2.org/browse/DHIS2-4681",
+    "https://dhis2.atlassian.net/issues/?jql=totals",
+  ]) {
+    assert.equal(
+      gradedRelatedItemSchema.safeParse({ ...duplicate, url }).success,
+      false
+    );
+  }
+});
+
+test("incomplete duplicate matches require explicit nonempty missing evidence", () => {
+  for (const missingEvidence of [undefined, "", "   "]) {
+    assert.equal(
+      gradedRelatedItemSchema.safeParse({
+        ...duplicate,
+        grade: "B",
+        missingEvidence,
+      }).success,
+      false
+    );
+  }
+  assert.ok(
+    gradedRelatedItemSchema.safeParse({
+      ...duplicate,
+      grade: "B",
+      missingEvidence:
+        "The earlier Jira ticket does not identify the subtotal settings.",
+    }).success
+  );
+});
+
+test("a concrete analogue and useful documentation are accepted in Related", () => {
+  const analogue = {
+    ...duplicate,
+    grade: "B",
+    relation: "related",
+    rationale:
+      "The same calculation fails for a different metric. Its workaround gives a comparison to test.",
+  };
+  const context = {
+    ...community,
+    grade: "C",
+    source: "other",
+    rationale:
+      "The documentation defines the expected reporting-rate total. Compare that formula with the observed NaN.",
+    url: "https://docs.dhis2.org/en/use/user-guides/dhis-core-version-243.html",
+  };
+  assert.ok(gradedRelatedItemSchema.safeParse(analogue).success);
+  assert.ok(gradedRelatedItemSchema.safeParse(context).success);
+  assert.equal(
+    gradedRelatedItemSchema.safeParse({ ...duplicate, grade: "C" }).success,
+    false
+  );
+  assert.equal(
+    gradedRelatedItemSchema.safeParse({ ...context, grade: "D" }).success,
+    false
+  );
+});
+
+test("the current ticket belongs only in Sources", () => {
+  for (const relation of ["potential_duplicate", "related"]) {
+    assert.throws(
+      () =>
+        validateGradedVerifierVerdict(
+          verdict([
+            {
+              ...duplicate,
+              relation,
+              url: "https://dhis2.atlassian.net/browse/DHIS2-22013#comment-1",
+            },
+          ]),
+          "DHIS2-22013"
+        ),
+      /current Jira ticket/
+    );
+  }
+});
+
+test("a Jira reference cannot occupy both widgets, even with different fragments", () => {
+  assert.throws(
+    () =>
+      validateGradedVerifierVerdict(
+        verdict([
+          duplicate,
+          {
+            ...duplicate,
+            relation: "related",
+            url: `${duplicate.url}?focusedCommentId=1#comment-1`,
+          },
+        ]),
+        "DHIS2-22013"
+      ),
+    /only once/
+  );
+});
+
+test("Sources can include a reference also in Related", () => {
+  const input = verdict([duplicate, community]);
+  assert.deepEqual(validateGradedVerifierVerdict(input, "DHIS2-22013"), input);
+});
+
+test("storage accepts historical verdicts without changing their confidence or placement", () => {
+  const legacy = {
+    gate: "passed",
+    rationale: "Legacy assessment.",
+    relatedItems: [
+      {
+        confidence: "medium",
+        rationale: "Original report.",
+        relation: "potential_duplicate",
+        source: "community",
+        title: community.title,
+        url: community.url,
+      },
+    ],
+    sources: [],
+    summary: "Ready to test.",
+  };
+  const storageSchema = convexToZod(verifierVerdict);
+  assert.deepEqual(storageSchema.parse(legacy), legacy);
+  assert.equal(gradedVerifierVerdictSchema.safeParse(legacy).success, false);
+  assert.deepEqual(
+    storageSchema.parse(verdict([duplicate, community])),
+    verdict([duplicate, community])
+  );
+  assert.deepEqual(storageSchema.parse(verdict([])), verdict([]));
+  // Convex rejects extra fields, while convexToZod strips them by default.
+  const strictStorageSchema = z.union(
+    storageSchema.options.map((option) => option.strict())
+  );
+  assert.equal(
+    strictStorageSchema.safeParse({ ...legacy, rubricVersion: 1 }).success,
+    false
+  );
+});
+
+test("the agent schema exports the required grade B evidence in JSON Schema", () => {
+  const schema = z.toJSONSchema(gradedVerifierVerdictSchema, {
+    target: "draft-7",
+  });
+  const json = JSON.stringify(schema);
+  assert.match(json, /missingEvidence/);
+  assert.doesNotMatch(json, /"confidence"/);
+});

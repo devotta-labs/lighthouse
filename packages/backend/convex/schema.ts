@@ -78,7 +78,7 @@ export const runStage = v.object({
   status: stageStatus,
 });
 
-export const verifierVerdict = v.object({
+const legacyVerifierVerdict = v.object({
   relatedItems: v.array(
     v.object({
       confidence: v.union(
@@ -103,6 +103,51 @@ export const verifierVerdict = v.object({
   sources: v.array(v.object({ title: v.string(), url: v.string() })),
   summary: v.string(),
 });
+
+const gradedReferenceFields = {
+  rationale: v.string(),
+  snippet: v.optional(v.string()),
+  title: v.string(),
+  url: v.string(),
+};
+
+const duplicateReferenceFields = {
+  ...gradedReferenceFields,
+  relation: v.literal("potential_duplicate"),
+  source: v.literal("jira"),
+};
+
+const gradedVerifierVerdict = legacyVerifierVerdict
+  .omit("relatedItems")
+  .extend({
+    rubricVersion: v.literal(1),
+    relatedItems: v.array(
+      v.union(
+        v.object({ ...duplicateReferenceFields, grade: v.literal("A") }),
+        v.object({
+          ...duplicateReferenceFields,
+          grade: v.literal("B"),
+          missingEvidence: v.string(),
+        }),
+        v.object({
+          ...gradedReferenceFields,
+          grade: v.union(v.literal("A"), v.literal("B"), v.literal("C")),
+          relation: v.literal("related"),
+          source: v.union(
+            v.literal("jira"),
+            v.literal("community"),
+            v.literal("other")
+          ),
+        })
+      )
+    ),
+  });
+
+// Keep historical verdicts and in-flight legacy agents compatible; never regrade them.
+export const verifierVerdict = v.union(
+  gradedVerifierVerdict,
+  legacyVerifierVerdict
+);
 
 export const ticketSnapshot = v.object({
   affectedVersions: v.array(v.string()),
