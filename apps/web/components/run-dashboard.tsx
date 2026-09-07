@@ -21,10 +21,15 @@ import { CollapsibleReportCard } from "@/components/collapsible-report-card";
 import { formatDateTime, useTicker } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
 import { RerunDialog, type RerunRequest } from "@/components/rerun-dialog";
+import { RunNotFound } from "@/components/run-not-found";
 import { RunResultCard } from "@/components/run-result-card";
-import { RunNotFound } from "@/components/run-view";
 import { formatDuration } from "@/lib/format-duration";
-import { RUN_STATUS_LABELS, RUN_STATUS_STYLES } from "@/lib/triage/status";
+import {
+  RUN_STATUS_LABELS,
+  RUN_STATUS_STYLES,
+  STAGE_DOT_STYLES,
+  STAGE_TITLES,
+} from "@/lib/triage/status";
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
@@ -356,19 +361,11 @@ export function RunDashboard({
                     <span
                       className={cn(
                         "size-1.5 rounded-full",
-                        run.stages[stage].status === "failed" && "bg-red-600",
-                        run.stages[stage].status === "succeeded" &&
-                          "bg-foreground",
-                        run.stages[stage].status === "skipped" && "bg-border",
-                        (run.stages[stage].status === "pending" ||
-                          run.stages[stage].status === "running") &&
-                          "ring-1 ring-border"
+                        STAGE_DOT_STYLES[run.stages[stage].status]
                       )}
                     />
                     <QuietLink href={stageHref(stage)}>
-                      {stage === "verifier"
-                        ? "Checking ticket quality"
-                        : "Reproducing ticket"}
+                      {STAGE_TITLES[stage]}
                     </QuietLink>
                     <span className="ml-auto text-muted-foreground/70 capitalize">
                       {run.stages[stage].status}

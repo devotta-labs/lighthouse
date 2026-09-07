@@ -1,11 +1,7 @@
+import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
 import { cn } from "@workspace/ui/lib/utils";
 
-export type WorkbenchRunStatus =
-  | "queued"
-  | "running"
-  | "idle"
-  | "ended"
-  | "failed";
+export type WorkbenchRunStatus = Doc<"workbenchRuns">["status"];
 
 const LABELS: Record<WorkbenchRunStatus, string> = {
   ended: "Ended",

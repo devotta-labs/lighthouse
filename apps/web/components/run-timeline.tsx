@@ -15,16 +15,15 @@ import {
 } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
 import { formatDuration } from "@/lib/format-duration";
-import { OVERALL_VERDICT_LABELS } from "@/lib/triage/status";
+import {
+  OVERALL_VERDICT_LABELS,
+  STAGE_DOT_STYLES,
+  STAGE_TITLES,
+} from "@/lib/triage/status";
 
 type Dashboard = NonNullable<FunctionReturnType<typeof api.tickets.dashboard>>;
 type Run = Dashboard["runs"][number];
 type Stage = "verifier" | "triage";
-
-const STAGE_TITLES = {
-  triage: "Reproducing ticket",
-  verifier: "Checking ticket quality",
-} as const;
 
 const DISCLOSURE_TRANSITION = {
   duration: 0.24,
@@ -42,15 +41,7 @@ function RailDot({ status }: { status: Run["stages"][Stage]["status"] }) {
     return <Spinner />;
   }
   return (
-    <span
-      className={cn(
-        "size-1.5 rounded-full",
-        status === "succeeded" && "bg-foreground",
-        status === "failed" && "bg-red-600",
-        status === "skipped" && "bg-border",
-        status === "pending" && "ring-1 ring-border"
-      )}
-    />
+    <span className={cn("size-1.5 rounded-full", STAGE_DOT_STYLES[status])} />
   );
 }
 

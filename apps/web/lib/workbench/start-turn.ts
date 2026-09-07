@@ -4,9 +4,9 @@ import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { assertVercelAuth } from "@workspace/workbench-agent";
 import { start } from "workflow/api";
+import { convexClient } from "@/lib/convex";
 
 import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
-import { workbenchConvexClient } from "@/lib/workbench/convex";
 
 interface UploadedAttachment {
   uploadId: Id<"workbenchUploads">;
@@ -24,7 +24,7 @@ interface WorkflowCapability {
   token: string;
 }
 
-type WorkbenchClient = ReturnType<typeof workbenchConvexClient>;
+type WorkbenchClient = ReturnType<typeof convexClient>;
 
 const CLEANUP_POLL_INTERVAL_MS = 250;
 const CLEANUP_POLL_ATTEMPTS = 120;
@@ -153,7 +153,7 @@ export const startWorkbenchRun = async (input: {
     if (!availability.available) {
       return { error: availability.error, ok: false };
     }
-    const client = workbenchConvexClient(input.authToken);
+    const client = convexClient(input.authToken);
     const workflowCapability = createWorkflowCapability();
     const { runId, turnId } = await client.mutation(api.workbenchRuns.create, {
       attachmentUploadIds: input.attachments?.map(({ uploadId }) => uploadId),
@@ -185,7 +185,7 @@ export const enqueueWorkbenchTurn = async (input: {
 }): Promise<StartTurnResult> => {
   try {
     assertVercelAuth();
-    const client = workbenchConvexClient(input.authToken);
+    const client = convexClient(input.authToken);
     const workflowCapability = createWorkflowCapability();
     const { startedTurnId, turnId } = await client.mutation(
       api.workbenchRuns.enqueue,

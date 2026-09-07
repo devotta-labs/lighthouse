@@ -22,12 +22,6 @@ const MAX_CONCURRENT_RUNS = {
   codex: 1,
 } as const;
 
-export const ticketStatusForVerdict = {
-  needsHuman: "needsHuman",
-  notReproducible: "notReproducible",
-  reproduced: "reproduced",
-} as const;
-
 export const get = query({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
@@ -495,7 +489,7 @@ export const finalizeTriage = mutation({
     const ticket = await ctx.db.get(run.ticketId);
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
-        status: ticketStatusForVerdict[run.result.overallVerdict],
+        status: run.result.overallVerdict,
         statusChangedAt: now,
         statusSource: "agent",
       });

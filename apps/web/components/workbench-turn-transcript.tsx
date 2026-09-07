@@ -1,9 +1,7 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
 import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import type { TriageUIMessage } from "@workspace/triage-agent";
 import {
   Marker,
   MarkerContent,
@@ -11,15 +9,15 @@ import {
 } from "@workspace/ui/components/marker";
 import { PixelLoader } from "@workspace/ui/components/pixel-loader";
 import { Response } from "@workspace/ui/components/response";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
-  createTranscriptStreamConnection,
-  findFinalResponse,
   TranscriptMessage,
   UserPrompt,
   WorkedForHeader,
-} from "@/components/run-transcript";
+} from "@/components/transcript/message";
+import { findFinalResponse } from "@/components/transcript/parts";
+import { useTranscript } from "@/components/transcript/use-transcript";
 import { formatDuration } from "@/lib/format-duration";
 
 export function WorkbenchTurnTranscript({
@@ -40,7 +38,7 @@ export function WorkbenchTurnTranscript({
   workflowRunId?: string;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="wrap-anywhere flex min-w-0 flex-col gap-6">
       <UserPrompt text={prompt} />
       {workflowRunId ? (
         <StreamedTurn
@@ -88,20 +86,12 @@ function StreamedTurn({
   turnId: Id<"workbenchTurns">;
   workflowRunId: string;
 }) {
-  const [connection] = useState(() =>
-    createTranscriptStreamConnection(`/api/workbench/turns/${turnId}`)
-  );
   const [workOpen, setWorkOpen] = useState(false);
-
-  useEffect(() => connection.connect(), [connection]);
-
-  const { messages, status, error } = useChat<TriageUIMessage>({
-    id: workflowRunId,
-    resume: true,
-    throttle: 100,
-    transport: connection.transport,
-  });
-  const streaming = status === "submitted" || status === "streaming";
+  const {
+    messages,
+    error,
+    isStreaming: streaming,
+  } = useTranscript(workflowRunId, `/api/workbench/turns/${turnId}`);
   const agentMessages = useMemo(
     () => messages.filter((message) => message.role !== "user"),
     [messages]
@@ -119,7 +109,7 @@ function StreamedTurn({
       : `Worked for ${formatDuration(workedForMs)}`;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {collapsed && (
         <WorkedForHeader
           label={workedLabel}

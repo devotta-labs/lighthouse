@@ -24,19 +24,6 @@ function Avatar({
   );
 }
 
-function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
-  return (
-    <AvatarPrimitive.Image
-      className={cn(
-        "aspect-square size-full rounded-full object-cover",
-        className
-      )}
-      data-slot="avatar-image"
-      {...props}
-    />
-  );
-}
-
 function AvatarFallback({
   className,
   ...props
@@ -48,22 +35,6 @@ function AvatarFallback({
         className
       )}
       data-slot="avatar-fallback"
-      {...props}
-    />
-  );
-}
-
-function AvatarBadge({ className, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span
-      className={cn(
-        "absolute right-0 bottom-0 z-10 inline-flex select-none items-center justify-center rounded-full bg-primary text-primary-foreground bg-blend-color ring-2 ring-background",
-        "group-data-[size=sm]/avatar:size-2 group-data-[size=sm]/avatar:[&>svg]:hidden",
-        "group-data-[size=default]/avatar:size-2.5 group-data-[size=default]/avatar:[&>svg]:size-2",
-        "group-data-[size=lg]/avatar:size-3 group-data-[size=lg]/avatar:[&>svg]:size-2",
-        className
-      )}
-      data-slot="avatar-badge"
       {...props}
     />
   );
@@ -98,11 +69,4 @@ function AvatarGroupCount({
   );
 }
 
-export {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-  AvatarGroup,
-  AvatarGroupCount,
-  AvatarImage,
-};
+export { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount };

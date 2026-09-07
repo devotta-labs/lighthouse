@@ -1,5 +1,3 @@
-import type { TriageResult } from "@workspace/triage-agent";
-
 import type { GlobalShellExpectation } from "../global-shell.ts";
 import type { WorkflowRunRecord } from "../run-record.ts";
 import type { ServiceWorkerExpectation } from "../service-worker.ts";
@@ -60,5 +58,3 @@ export interface SuiteGrade {
   rows: string[];
   workflowCompleted: boolean;
 }
-
-export type EvaluationResult = TriageResult;

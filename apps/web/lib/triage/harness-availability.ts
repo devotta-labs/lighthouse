@@ -1,3 +1,4 @@
+import { convexClient } from "@/lib/convex";
 import "server-only";
 
 import { api } from "@workspace/backend/convex/_generated/api";
@@ -6,8 +7,6 @@ import {
   type ExecutionHarnessProvider,
   resolveExecutionHarnessConfig,
 } from "@workspace/triage-agent";
-
-import { triageConvexClient } from "@/lib/triage/convex";
 
 export type ExecutionHarnessAvailability =
   | { available: true }
@@ -38,7 +37,7 @@ export async function getExecutionHarnessAvailability(
   }
 
   try {
-    const configured = await triageConvexClient().query(
+    const configured = await convexClient().query(
       api.codexCredentials.isConfigured,
       { secret }
     );

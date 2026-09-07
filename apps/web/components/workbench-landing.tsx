@@ -3,6 +3,7 @@
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ClockIcon,
+  DotsThreeIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   TerminalWindowIcon,
@@ -35,6 +36,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu";
 import { Input } from "@workspace/ui/components/input";
 import {
   InputGroup,
@@ -182,14 +190,34 @@ export function WorkbenchLanding({
 
   return (
     <>
-      <div className="flex h-full min-h-0">
-        <aside className="flex w-72 shrink-0 flex-col border-r">
-          <div className="flex h-11 shrink-0 items-center justify-between border-b px-3">
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <section className="flex min-w-0 shrink-0 flex-col lg:order-last lg:flex-1">
+          <div className="flex min-h-0 flex-col items-center justify-center gap-3 px-4 py-8 text-center lg:flex-1 lg:p-6">
+            <TerminalWindowIcon
+              className="size-9 text-muted-foreground/40"
+              weight="duotone"
+            />
+            <p className="text-muted-foreground text-sm">
+              Describe the task. Add a database only when it is useful.
+            </p>
+          </div>
+          <div className="shrink-0 px-3 pb-4 sm:px-4">
+            <div className="mx-auto max-w-3xl">
+              <WorkbenchComposer
+                databases={databases}
+                isCodexConfigured={isCodexConfigured}
+              />
+            </div>
+          </div>
+        </section>
+        <aside className="flex min-h-64 min-w-0 flex-1 flex-col border-t lg:order-first lg:min-h-0 lg:w-72 lg:flex-none lg:border-t-0 lg:border-r">
+          <div className="flex min-h-11 shrink-0 items-center justify-between border-b px-3">
             <span className="font-medium text-sm">Runs</span>
             <div className="flex text-xs">
               <button
+                aria-pressed={!mine}
                 className={cn(
-                  "px-2 py-0.5",
+                  "min-h-11 px-3 py-0.5 lg:min-h-0 lg:px-2",
                   mine
                     ? "text-muted-foreground hover:text-foreground"
                     : "bg-foreground text-background"
@@ -200,8 +228,9 @@ export function WorkbenchLanding({
                 Everyone
               </button>
               <button
+                aria-pressed={mine}
                 className={cn(
-                  "px-2 py-0.5",
+                  "min-h-11 px-3 py-0.5 lg:min-h-0 lg:px-2",
                   mine
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground"
@@ -214,11 +243,13 @@ export function WorkbenchLanding({
             </div>
           </div>
           <div className="shrink-0 border-b p-2">
-            <InputGroup>
+            <InputGroup className="h-11 lg:h-8">
               <InputGroupAddon>
                 <MagnifyingGlassIcon />
               </InputGroupAddon>
               <InputGroupInput
+                aria-label="Search runs"
+                className="text-base md:text-sm"
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 placeholder="Search"
                 value={query}
@@ -236,7 +267,7 @@ export function WorkbenchLanding({
                   const title = run.name ?? run.prompt;
                   const runLink = (
                     <Link
-                      className="block px-3 py-2.5 transition-colors hover:bg-accent/40"
+                      className="block min-w-0 flex-1 px-3 py-2.5 transition-colors hover:bg-accent/40"
                       href={`/workbench/runs/${run._id}`}
                     >
                       <div className="flex items-center gap-2">
@@ -251,35 +282,70 @@ export function WorkbenchLanding({
                   );
 
                   return (
-                    <li key={run._id}>
-                      {run.canManage ? (
-                        <ContextMenu>
-                          <ContextMenuTrigger render={runLink} />
-                          <ContextMenuContent>
-                            <ContextMenuItem
-                              onClick={() => {
-                                setRenameTarget({ id: run._id, name: title });
-                                setRenameValue(title);
-                              }}
+                    <li className="group flex items-center" key={run._id}>
+                      <ContextMenu>
+                        <ContextMenuTrigger render={runLink} />
+                        <ContextMenuContent>
+                          <ContextMenuItem
+                            onClick={() => {
+                              setRenameTarget({ id: run._id, name: title });
+                              setRenameValue(title);
+                            }}
+                          >
+                            <PencilSimpleIcon />
+                            Rename
+                          </ContextMenuItem>
+                          <ContextMenuSeparator />
+                          <ContextMenuItem
+                            onClick={() =>
+                              setDeleteTarget({ id: run._id, name: title })
+                            }
+                            variant="destructive"
+                          >
+                            <TrashIcon />
+                            Delete
+                          </ContextMenuItem>
+                        </ContextMenuContent>
+                      </ContextMenu>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              aria-label={`Actions for ${title}`}
+                              className="mr-1 size-11 lg:size-8"
+                              size="icon"
+                              variant="ghost"
                             >
-                              <PencilSimpleIcon />
-                              Rename
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              onClick={() =>
-                                setDeleteTarget({ id: run._id, name: title })
-                              }
-                              variant="destructive"
-                            >
-                              <TrashIcon />
-                              Delete
-                            </ContextMenuItem>
-                          </ContextMenuContent>
-                        </ContextMenu>
-                      ) : (
-                        runLink
-                      )}
+                              <DotsThreeIcon weight="bold" />
+                            </Button>
+                          }
+                        />
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            className="min-h-11 lg:min-h-0"
+                            closeOnClick
+                            onClick={() => {
+                              setRenameTarget({ id: run._id, name: title });
+                              setRenameValue(title);
+                            }}
+                          >
+                            <PencilSimpleIcon />
+                            Rename
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="min-h-11 lg:min-h-0"
+                            closeOnClick
+                            onClick={() =>
+                              setDeleteTarget({ id: run._id, name: title })
+                            }
+                            variant="destructive"
+                          >
+                            <TrashIcon />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </li>
                   );
                 })
@@ -287,25 +353,6 @@ export function WorkbenchLanding({
             </ul>
           </TooltipProvider>
         </aside>
-        <section className="flex min-w-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6">
-            <TerminalWindowIcon
-              className="size-9 text-muted-foreground/40"
-              weight="duotone"
-            />
-            <p className="text-muted-foreground text-sm">
-              Describe the task. Add a database only when it is useful.
-            </p>
-          </div>
-          <div className="shrink-0 px-4 pb-4">
-            <div className="mx-auto max-w-3xl">
-              <WorkbenchComposer
-                databases={databases}
-                isCodexConfigured={isCodexConfigured}
-              />
-            </div>
-          </div>
-        </section>
       </div>
 
       <Dialog
@@ -316,7 +363,7 @@ export function WorkbenchLanding({
         }}
         open={renameTarget !== null}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <form className="grid gap-4" onSubmit={submitRename}>
             <DialogHeader>
               <DialogTitle>Rename run</DialogTitle>
@@ -328,6 +375,7 @@ export function WorkbenchLanding({
               <span className="font-medium text-xs">Name</span>
               <Input
                 autoFocus
+                className="h-11 text-base md:h-8 md:text-xs"
                 disabled={isRenaming}
                 id="workbench-run-name"
                 maxLength={120}
@@ -335,7 +383,7 @@ export function WorkbenchLanding({
                 value={renameValue}
               />
             </label>
-            <DialogFooter>
+            <DialogFooter className="[&_button]:h-11 md:[&_button]:h-8">
               <Button
                 disabled={isRenaming}
                 onClick={() => setRenameTarget(null)}
@@ -371,7 +419,7 @@ export function WorkbenchLanding({
               stopped. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="[&_button]:h-11 md:[&_button]:h-8">
             <AlertDialogCancel disabled={isDeleting}>
               Keep run
             </AlertDialogCancel>

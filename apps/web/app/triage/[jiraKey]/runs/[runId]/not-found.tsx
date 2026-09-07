@@ -1,5 +1,5 @@
 import { AppShell } from "@/components/app-shell";
-import { RunNotFound } from "@/components/run-view";
+import { RunNotFound } from "@/components/run-not-found";
 
 export default function TriageRunNotFound() {
   return (

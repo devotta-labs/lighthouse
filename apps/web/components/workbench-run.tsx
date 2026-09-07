@@ -2,8 +2,10 @@
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
+  ArrowLeftIcon,
   DotsThreeIcon,
   PlayIcon,
+  SidebarSimpleIcon,
   StopCircleIcon,
   TrashIcon,
   WarningCircleIcon,
@@ -21,9 +23,17 @@ import {
   MarkerContent,
   MarkerIcon,
 } from "@workspace/ui/components/marker";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@workspace/ui/components/sheet";
 import type { Preloaded } from "convex/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ArtifactGallery } from "@/components/artifact-gallery";
@@ -51,6 +61,8 @@ export function WorkbenchRun({
   const data = usePreloadedAuthQuery(preloadedRun);
   const router = useRouter();
   const [acting, setActing] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsButton = useRef<HTMLButtonElement>(null);
   if (!data) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -63,7 +75,7 @@ export function WorkbenchRun({
       </div>
     );
   }
-  const { run, turns, artifacts, canManage } = data;
+  const { run, turns, artifacts } = data;
   const visibleTurns = turns.filter(
     (
       turn
@@ -112,10 +124,121 @@ export function WorkbenchRun({
     }
   };
 
+  const runDetails = (
+    <>
+      <section>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <WorkbenchStatusPill status={run.status} />
+            {run.status !== "running" && (
+              <p className="mt-2 text-muted-foreground text-xs">
+                {run.status === "queued" && "Waiting for an execution slot."}
+                {run.status === "idle" && "Ready for a follow-up."}
+                {run.status === "ended" && "The sandbox was destroyed."}
+                {run.status === "failed" && "The run ended with an error."}
+              </p>
+            )}
+          </div>
+          {!terminal && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    aria-label="Run actions"
+                    className="size-11 md:size-8"
+                    disabled={acting}
+                    size="icon"
+                    variant="ghost"
+                  />
+                }
+              >
+                <DotsThreeIcon weight="bold" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="[&_[role=menuitem]]:min-h-11 md:[&_[role=menuitem]]:min-h-0"
+              >
+                {run.status === "running" && (
+                  <DropdownMenuItem onClick={() => action("cancel")}>
+                    <StopCircleIcon />
+                    Cancel turn
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={() => action("end")}
+                >
+                  <StopCircleIcon />
+                  End run
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+        {terminal && (
+          <Button
+            className="mt-3 h-11 w-full md:h-8"
+            onClick={() => router.push("/workbench")}
+            variant="outline"
+          >
+            <PlayIcon />
+            Start a new run
+          </Button>
+        )}
+      </section>
+      <section>
+        <h3 className="mb-2 font-medium text-sm">Details</h3>
+        <dl className="space-y-2 text-xs">
+          <MetaRow
+            label="Database"
+            value={run.databaseName ?? "Not specified"}
+          />
+          <MetaRow label="Harness" value={HARNESS_LABELS[run.harness]} />
+          <MetaRow label="Started by" value={run.startedByName} />
+          <MetaRow label="Started" value={relativeTime(run._creationTime)} />
+          <MetaRow label="Turns" value={String(visibleTurns.length)} />
+        </dl>
+      </section>
+      <section>
+        <h3 className="mb-2 font-medium text-sm">Artifacts</h3>
+        {artifacts.length === 0 ? (
+          <p className="text-muted-foreground text-xs">No artifacts yet</p>
+        ) : (
+          <ArtifactGallery artifacts={artifacts} />
+        )}
+      </section>
+    </>
+  );
+
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto xl:pr-96">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-8">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1 xl:hidden">
+        <Button
+          className="h-11"
+          nativeButton={false}
+          render={<Link href="/workbench" />}
+          variant="ghost"
+        >
+          <ArrowLeftIcon />
+          Runs
+        </Button>
+        <div className="flex items-center gap-2">
+          <WorkbenchStatusPill status={run.status} />
+          <Button
+            aria-expanded={detailsOpen}
+            aria-haspopup="dialog"
+            className="h-11"
+            onClick={() => setDetailsOpen(true)}
+            ref={detailsButton}
+            variant="outline"
+          >
+            <SidebarSimpleIcon />
+            Details
+          </Button>
+        </div>
+      </div>
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain xl:pr-96">
+        <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-3 py-4 sm:gap-8 sm:px-6 sm:py-8">
           {visibleTurns.map((turn) => (
             <WorkbenchTurnTranscript
               error={turn.error}
@@ -145,15 +268,15 @@ export function WorkbenchRun({
           )}
         </div>
       </div>
-      {!terminal && canManage && (
-        <div className="shrink-0 px-4 pb-4 xl:pr-96">
+      {!terminal && (
+        <div className="shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4 xl:pr-96">
           <div className="mx-auto max-w-3xl">
             {queuedTurns.length > 0 && (
               <div className="mx-auto w-[95%] border border-b-0 bg-background px-3 py-2">
                 <p className="mb-1.5 font-medium text-muted-foreground text-xs">
                   {queuedTurns.length} queued
                 </p>
-                <ul className="space-y-1">
+                <ul className="max-h-28 space-y-1 overflow-y-auto overscroll-contain">
                   {queuedTurns.map((turn, index) => (
                     <li
                       className="group flex items-center gap-2 text-sm"
@@ -168,7 +291,7 @@ export function WorkbenchRun({
                       ) && (
                         <Button
                           aria-label="Remove queued turn"
-                          className="opacity-0 group-hover:opacity-100"
+                          className="size-11 md:size-8"
                           onClick={() => {
                             removeQueuedTurn(turn._id).catch(() => undefined);
                           }}
@@ -187,90 +310,29 @@ export function WorkbenchRun({
           </div>
         </div>
       )}
-      {!(terminal || canManage) && (
-        <p className="shrink-0 pb-4 text-center text-muted-foreground text-xs xl:pr-96">
-          Only the run owner or an admin can send follow-ups.
-        </p>
-      )}
-      <aside className="absolute top-4 right-4 hidden max-h-[calc(100%-2rem)] w-80 flex-col gap-5 overflow-y-auto rounded-lg border bg-background p-4 shadow-sm xl:flex">
-        <section>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <WorkbenchStatusPill status={run.status} />
-              {run.status !== "running" && (
-                <p className="mt-2 text-muted-foreground text-xs">
-                  {run.status === "queued" && "Waiting for an execution slot."}
-                  {run.status === "idle" && "Ready for a follow-up."}
-                  {run.status === "ended" && "The sandbox was destroyed."}
-                  {run.status === "failed" && "The run ended with an error."}
-                </p>
-              )}
-            </div>
-            {canManage && !terminal && (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      aria-label="Run actions"
-                      disabled={acting}
-                      size="icon"
-                      variant="ghost"
-                    />
-                  }
-                >
-                  <DotsThreeIcon weight="bold" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {run.status === "running" && (
-                    <DropdownMenuItem onClick={() => action("cancel")}>
-                      <StopCircleIcon />
-                      Cancel turn
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    className="text-destructive"
-                    onClick={() => action("end")}
-                  >
-                    <StopCircleIcon />
-                    End run
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
-          {terminal && (
-            <Button
-              className="mt-3 w-full"
-              onClick={() => router.push("/workbench")}
-              variant="outline"
-            >
-              <PlayIcon />
-              Start a new run
-            </Button>
-          )}
-        </section>
-        <section>
-          <h3 className="mb-2 font-medium text-sm">Details</h3>
-          <dl className="space-y-2 text-xs">
-            <MetaRow
-              label="Database"
-              value={run.databaseName ?? "Not specified"}
-            />
-            <MetaRow label="Harness" value={HARNESS_LABELS[run.harness]} />
-            <MetaRow label="Started by" value={run.startedByName} />
-            <MetaRow label="Started" value={relativeTime(run._creationTime)} />
-            <MetaRow label="Turns" value={String(visibleTurns.length)} />
-          </dl>
-        </section>
-        <section>
-          <h3 className="mb-2 font-medium text-sm">Artifacts</h3>
-          {artifacts.length === 0 ? (
-            <p className="text-muted-foreground text-xs">No artifacts yet</p>
-          ) : (
-            <ArtifactGallery artifacts={artifacts} />
-          )}
-        </section>
+      <aside
+        aria-label="Run details"
+        className="absolute top-4 right-4 hidden max-h-[calc(100%-2rem)] w-80 flex-col gap-5 overflow-y-auto rounded-lg border bg-background p-4 shadow-sm xl:flex"
+      >
+        {runDetails}
       </aside>
+      <Sheet onOpenChange={setDetailsOpen} open={detailsOpen}>
+        <SheetContent
+          className="max-h-[85dvh] [&_[data-slot=sheet-close]]:size-11"
+          finalFocus={detailsButton}
+          side="bottom"
+        >
+          <SheetHeader className="shrink-0 border-b pr-16">
+            <SheetTitle>Run details</SheetTitle>
+            <SheetDescription>
+              Status, actions, and artifacts for this run.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {runDetails}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
@@ -278,7 +340,7 @@ export function WorkbenchRun({
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 truncate text-right" title={value}>
         {value}
       </dd>

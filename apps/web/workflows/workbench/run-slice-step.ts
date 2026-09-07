@@ -11,10 +11,9 @@ import {
   createWorkbenchTools,
 } from "@workspace/workbench-agent";
 import { FatalError, getWritable } from "workflow";
+import { codexCredentialPool, convexClient } from "@/lib/convex";
 
 import {
-  workbenchConvexClient,
-  workbenchCredentialPool,
   workbenchRunId,
   workbenchRunSink,
   workbenchTurnId,
@@ -31,7 +30,7 @@ export async function runWorkbenchSlice({
 }): Promise<HarnessWorkflowState> {
   "use step";
 
-  const client = workbenchConvexClient();
+  const client = convexClient();
   const turnId = workbenchTurnId(input.turnId);
   const data = await client.query(api.workbenchRuns.workflowData, {
     turnId,
@@ -51,9 +50,7 @@ export async function runWorkbenchSlice({
 
   const runId = workbenchRunId(input.convexRunId);
   const credentialPool =
-    executionHarness.provider === "codex"
-      ? workbenchCredentialPool()
-      : undefined;
+    executionHarness.provider === "codex" ? codexCredentialPool() : undefined;
   const credential = credentialPool
     ? await credentialPool.acquire(runId)
     : undefined;
