@@ -1,6 +1,7 @@
 {
   "dependencies": {
-    "ai": "^7.0.48"
+    "ai": "^7.0.48",
+    "zod": "4.4.3"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.6",
