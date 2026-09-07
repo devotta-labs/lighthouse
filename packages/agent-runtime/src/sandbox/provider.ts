@@ -1,5 +1,5 @@
 import { createVercelSandbox } from "@ai-sdk/sandbox-vercel";
-import type { Sandbox } from "@vercel/sandbox";
+import type { Command, CommandFinished, Sandbox } from "@vercel/sandbox";
 
 import { getVercelAuth } from "./credentials.ts";
 
@@ -20,26 +20,35 @@ function withSandboxEnvironment(
     return sandbox;
   }
 
-  const methods = new Map<PropertyKey, (...args: never[]) => unknown>();
-  const runCommand = ((commandOrParams: unknown, ...rest: unknown[]) => {
-    if (typeof commandOrParams === "string") {
-      return Reflect.apply(sandbox.runCommand, sandbox, [
-        commandOrParams,
-        ...rest,
-      ]);
-    }
+  const methods = new Map<PropertyKey, unknown>();
+  type RunCommandParams = Parameters<Sandbox["runCommand"]>[0];
+  type CommandOptions = Pick<RunCommandParams, "signal" | "timeoutMs">;
 
-    const params = commandOrParams as {
-      env?: Record<string, string>;
-      [key: string]: unknown;
+  function runCommand(
+    command: string,
+    args?: string[],
+    options?: CommandOptions
+  ): Promise<CommandFinished>;
+  function runCommand(
+    params: RunCommandParams & { detached: true }
+  ): Promise<Command>;
+  function runCommand(params: RunCommandParams): Promise<CommandFinished>;
+  function runCommand(
+    commandOrParams: string | RunCommandParams,
+    args?: string[],
+    options?: CommandOptions
+  ): Promise<Command | CommandFinished> {
+    if (typeof commandOrParams === "string") {
+      return sandbox.runCommand(commandOrParams, args, options);
+    }
+    const params = {
+      ...commandOrParams,
+      env: { ...env, ...commandOrParams.env },
     };
-    return Reflect.apply(sandbox.runCommand, sandbox, [
-      {
-        ...params,
-        env: { ...env, ...params.env },
-      },
-    ]);
-  }) as Sandbox["runCommand"];
+    return params.detached
+      ? sandbox.runCommand({ ...params, detached: true })
+      : sandbox.runCommand(params);
+  }
 
   return new Proxy(sandbox, {
     get(target, property) {
@@ -54,7 +63,7 @@ function withSandboxEnvironment(
 
       let method = methods.get(property);
       if (!method) {
-        method = value.bind(target) as (...args: never[]) => unknown;
+        method = value.bind(target);
         methods.set(property, method);
       }
       return method;

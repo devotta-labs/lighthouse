@@ -1,4 +1,5 @@
 import type { HarnessWorkflowChunk } from "@ai-sdk/workflow-harness";
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { getWritable } from "workflow";
 
 import { triageRunSink } from "@/lib/triage/convex";
@@ -32,7 +33,7 @@ export async function failTriageRun({
   error,
   stage,
 }: {
-  convexRunId: string;
+  convexRunId: Id<"triageRuns">;
   workflowToken: string;
   error: string;
   stage: TriageStage;

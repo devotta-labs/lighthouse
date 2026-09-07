@@ -1,4 +1,5 @@
 import { triageSessionId } from "@workspace/triage-agent";
+import { z } from "zod";
 
 export interface CancellationClaim {
   externalSandboxName: string | null;
@@ -12,46 +13,23 @@ interface CancellationDependencies {
   stopExternalSandbox: (name: string) => Promise<void>;
 }
 
-function statusOf(error: unknown): number | undefined {
-  if (typeof error !== "object" || error === null) {
-    return;
-  }
-  const value = error as {
-    status?: unknown;
-    statusCode?: unknown;
-    response?: { status?: unknown };
-  };
-  if (typeof value.response?.status === "number") {
-    return value.response.status;
-  }
-  if (typeof value.statusCode === "number") {
-    return value.statusCode;
-  }
-  if (typeof value.status === "number") {
-    return value.status;
-  }
-}
-
-function codeOf(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) {
-    return;
-  }
-  const code = (error as { code?: unknown }).code;
-  return typeof code === "string" ? code : undefined;
-}
-
-function nameOf(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) {
-    return;
-  }
-  const name = (error as { name?: unknown }).name;
-  return typeof name === "string" ? name : undefined;
-}
+const cancellationErrorSchema = z
+  .object({
+    status: z.number().optional().catch(undefined),
+    statusCode: z.number().optional().catch(undefined),
+    response: z
+      .object({ status: z.number().optional().catch(undefined) })
+      .optional()
+      .catch(undefined),
+    code: z.string().optional().catch(undefined),
+    name: z.string().optional().catch(undefined),
+  })
+  .catch({});
 
 function isMissingResource(error: unknown): boolean {
-  const status = statusOf(error);
-  const name = nameOf(error);
-  const code = codeOf(error);
+  const parsed = cancellationErrorSchema.parse(error);
+  const status = parsed.response?.status ?? parsed.statusCode ?? parsed.status;
+  const { name, code } = parsed;
   const message = error instanceof Error ? error.message : String(error);
   return (
     status === 404 ||

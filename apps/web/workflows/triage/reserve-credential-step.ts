@@ -1,18 +1,19 @@
 import { api } from "@workspace/backend/convex/_generated/api";
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
+
 import { convexClient } from "@/lib/convex";
 import { reserveExecution } from "@/lib/reserve-execution";
-import { triageRunId } from "@/lib/triage/convex";
 
 export async function reserveExecutionCredential(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   harness: ExecutionHarnessProvider,
   workflowToken: string
 ): Promise<boolean> {
   "use step";
 
   const client = convexClient();
-  const runId = triageRunId(convexRunId);
+  const runId = convexRunId;
   return await reserveExecution({
     runId,
     needsCredential: harness === "codex",

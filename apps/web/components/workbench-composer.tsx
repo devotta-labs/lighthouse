@@ -10,6 +10,11 @@ import {
 } from "@phosphor-icons/react";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { executionHarnessProviderSchema } from "@workspace/backend/triage-schemas";
+import {
+  responseError,
+  storageUploadResponseSchema,
+} from "@workspace/backend/validation";
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { Button } from "@workspace/ui/components/button";
@@ -27,8 +32,8 @@ import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { toast } from "sonner";
-
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import { workbenchTurnResponseSchema } from "@/lib/workbench/request-schema";
 
 export interface WorkbenchDatabase {
   _id: Id<"databases">;
@@ -68,9 +73,9 @@ const uploadAttachments = async (
       if (!response.ok) {
         throw new Error(`Uploading ${file.name} failed`);
       }
-      const { storageId } = (await response.json()) as {
-        storageId: Id<"_storage">;
-      };
+      const { storageId } = storageUploadResponseSchema.parse(
+        await response.json()
+      );
       return await finalizeUpload({ storageId, uploadId });
     })
   );
@@ -135,13 +140,14 @@ export function WorkbenchComposer({
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
-      const result = (await response.json()) as {
-        error?: string;
-        ok?: boolean;
-        runId?: string;
-      };
-      if (!(response.ok && result.ok)) {
-        throw new Error(result.error ?? "Could not start the Workbench turn");
+      if (!response.ok) {
+        throw new Error(
+          await responseError(response, "Could not start the Workbench turn")
+        );
+      }
+      const result = workbenchTurnResponseSchema.parse(await response.json());
+      if (!result.ok) {
+        throw new Error(result.error);
       }
       setText("");
       setFiles([]);
@@ -170,7 +176,7 @@ export function WorkbenchComposer({
 
   return (
     <form
-      className="overflow-hidden border bg-background shadow-sm"
+      className="min-w-0 overflow-hidden border bg-background shadow-sm"
       onSubmit={submit}
     >
       {!runId && databases && databases.length > 0 && (
@@ -179,16 +185,21 @@ export function WorkbenchComposer({
             <DropdownMenuTrigger
               render={
                 <button
-                  className="inline-flex h-6 items-center gap-1 px-1.5 font-medium text-muted-foreground text-xs hover:bg-accent hover:text-foreground"
+                  className="inline-flex h-11 min-w-0 max-w-full items-center gap-1 px-1.5 font-medium text-muted-foreground text-xs hover:bg-accent hover:text-foreground md:h-6"
                   type="button"
                 >
-                  <DatabaseIcon className="size-3.5" />
-                  {selectedDatabase?.name ?? "Add database"}
-                  <CaretDownIcon className="size-3 opacity-60" />
+                  <DatabaseIcon className="size-3.5 shrink-0" />
+                  <span className="truncate">
+                    {selectedDatabase?.name ?? "Add database"}
+                  </span>
+                  <CaretDownIcon className="size-3 shrink-0 opacity-60" />
                 </button>
               }
             />
-            <DropdownMenuContent align="start" className="min-w-64">
+            <DropdownMenuContent
+              align="start"
+              className="w-64 min-w-0 max-w-[calc(100vw-2rem)] [&_[role=menuitemradio]]:min-h-11 md:[&_[role=menuitemradio]]:min-h-0"
+            >
               <DropdownMenuRadioGroup
                 onValueChange={(value) => {
                   if (value === NO_DATABASE_VALUE) {
@@ -214,7 +225,9 @@ export function WorkbenchComposer({
                     key={database._id}
                     value={database._id}
                   >
-                    {database.name}
+                    <span className="wrap-anywhere min-w-0">
+                      {database.name}
+                    </span>
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -223,16 +236,17 @@ export function WorkbenchComposer({
         </div>
       )}
       {files.length > 0 && (
-        <div className="flex flex-wrap gap-2 px-3 pt-3">
+        <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto px-3 pt-3">
           {files.map((file, index) => (
             <span
-              className="inline-flex items-center gap-1.5 border px-2 py-1 text-xs"
+              className="inline-flex min-w-0 max-w-full items-center gap-1.5 border px-2 py-1 text-xs"
               key={`${file.name}-${file.lastModified}`}
             >
-              <PaperclipIcon />
-              <span className="max-w-40 truncate">{file.name}</span>
+              <PaperclipIcon className="shrink-0" />
+              <span className="min-w-0 max-w-40 truncate">{file.name}</span>
               <button
                 aria-label={`Remove ${file.name}`}
+                className="flex size-11 shrink-0 items-center justify-center md:size-5"
                 onClick={() =>
                   setFiles((current) =>
                     current.filter((_, candidate) => candidate !== index)
@@ -248,7 +262,7 @@ export function WorkbenchComposer({
       )}
       <Textarea
         aria-label="Workbench prompt"
-        className="min-h-20 resize-none border-0 text-sm shadow-none focus-visible:ring-0"
+        className="max-h-[min(30dvh,12rem)] min-h-20 resize-none overflow-y-auto border-0 text-base shadow-none focus-visible:ring-0 md:text-sm"
         disabled={disabled}
         onChange={(event) => setText(event.currentTarget.value)}
         onKeyDown={handleKeyDown}
@@ -281,6 +295,7 @@ export function WorkbenchComposer({
             render={
               <Button
                 aria-label="Add attachments"
+                className="size-11 md:size-8"
                 size="icon"
                 type="button"
                 variant="ghost"
@@ -291,6 +306,7 @@ export function WorkbenchComposer({
           />
           <DropdownMenuContent align="start" className="min-w-40" side="top">
             <DropdownMenuItem
+              className="min-h-11 md:min-h-0"
               closeOnClick
               onClick={() => fileInput.current?.click()}
             >
@@ -304,17 +320,25 @@ export function WorkbenchComposer({
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button size="sm" type="button" variant="ghost">
+                  <Button
+                    className="h-11 md:h-7"
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  >
                     <HarnessIcon className="size-4" provider={harness} />
                     {HARNESS_LABELS[harness]}
                     <CaretDownIcon />
                   </Button>
                 }
               />
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                className="[&_[role=menuitemradio]]:min-h-11 md:[&_[role=menuitemradio]]:min-h-0"
+              >
                 <DropdownMenuRadioGroup
                   onValueChange={(value) =>
-                    setHarness(value as ExecutionHarnessProvider)
+                    setHarness(executionHarnessProviderSchema.parse(value))
                   }
                   value={harness}
                 >
@@ -337,7 +361,10 @@ export function WorkbenchComposer({
           <Button
             aria-disabled={!canSubmit}
             aria-label={runId ? "Send follow-up" : "Start run"}
-            className={cn(!canSubmit && "pointer-events-none opacity-40")}
+            className={cn(
+              "size-11 md:size-8",
+              !canSubmit && "pointer-events-none opacity-40"
+            )}
             size="icon"
             type="submit"
           >

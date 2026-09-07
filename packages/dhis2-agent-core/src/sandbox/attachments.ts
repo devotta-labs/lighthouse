@@ -65,7 +65,7 @@ export async function provisionAttachments({
   let provisioned = new Set<string>();
   if (marker) {
     try {
-      const paths = JSON.parse(marker) as unknown;
+      const paths: unknown = JSON.parse(marker);
       if (Array.isArray(paths)) {
         provisioned = new Set(
           paths.filter((path): path is string => typeof path === "string")

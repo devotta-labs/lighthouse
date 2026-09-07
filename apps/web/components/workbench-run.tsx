@@ -11,6 +11,7 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import type { api } from "@workspace/backend/convex/_generated/api";
+import { responseError } from "@workspace/backend/validation";
 import { Button } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
@@ -110,11 +111,11 @@ export function WorkbenchRun({
         method: "DELETE",
       });
       if (!response.ok) {
-        const result = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
         throw new Error(
-          result?.error ?? `Request failed with status ${response.status}`
+          await responseError(
+            response,
+            `Request failed with status ${response.status}`
+          )
         );
       }
     } catch (error) {

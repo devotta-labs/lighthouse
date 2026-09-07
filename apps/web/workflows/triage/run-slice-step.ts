@@ -11,11 +11,7 @@ import {
 import { FatalError, getWritable } from "workflow";
 import { codexCredentialPool } from "@/lib/convex";
 
-import {
-  triageRunId,
-  triageRunSink,
-  verifierRunSink,
-} from "@/lib/triage/convex";
+import { triageRunSink, verifierRunSink } from "@/lib/triage/convex";
 import type { TriageStage } from "@/workflows/triage/control-plane-step";
 import type { TriageWorkflowInput } from "@/workflows/triage/input";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
@@ -57,7 +53,7 @@ export async function runTriageSlice({
   }
 
   const recentDiagnostics: string[] = [];
-  const runId = triageRunId(input.convexRunId);
+  const runId = input.convexRunId;
   const credentialPool =
     executionHarness.provider === "codex" ? codexCredentialPool() : undefined;
   const credential = credentialPool

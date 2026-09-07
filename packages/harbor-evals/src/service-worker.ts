@@ -1,11 +1,11 @@
+import type { ServiceWorkerExpectation } from "./expectation.ts";
+
+export type { ServiceWorkerExpectation } from "./expectation.ts";
+
 import {
   extractShellActivities,
   type ProcessComparison,
 } from "./global-shell.ts";
-
-export interface ServiceWorkerExpectation {
-  required: boolean;
-}
 
 const UNREGISTER_PATTERN = /serviceWorker\s*\.\s*getRegistrations/;
 const CACHE_CLEAR_PATTERN = /caches\s*\.\s*(?:delete|keys)\s*\(/;

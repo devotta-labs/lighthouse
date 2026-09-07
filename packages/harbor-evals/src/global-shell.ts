@@ -1,9 +1,7 @@
-type JsonRecord = Record<string, unknown>;
+import type { GlobalShellExpectation } from "./expectation.ts";
+import { parseToolCalls } from "./transcript.ts";
 
-export interface GlobalShellExpectation {
-  legacyVersions?: string[];
-  modernVersions: string[];
-}
+export type { GlobalShellExpectation } from "./expectation.ts";
 
 export interface ProcessComparison {
   hardChecks: number;
@@ -39,65 +37,19 @@ function getVersionResult(
   return result;
 }
 
-function record(value: unknown): JsonRecord | undefined {
-  return typeof value === "object" && value !== null
-    ? (value as JsonRecord)
-    : undefined;
-}
-
-function shellOutput(value: unknown): string | undefined {
-  const output = record(value);
-  if (typeof output?.stdout === "string") {
-    return output.stdout;
-  }
-  return typeof output?.output === "string" ? output.output : undefined;
-}
-
-export function extractShellActivities(transcript: unknown[]): ShellActivity[] {
-  const activities: ShellActivity[] = [];
-
-  for (const entry of transcript) {
-    const item = record(entry);
-    if (!item) {
-      continue;
-    }
-
-    // Legacy harness transcript format.
-    const legacyInput = record(item.input);
+export function extractShellActivities(
+  transcript: readonly unknown[]
+): ShellActivity[] {
+  return parseToolCalls(transcript).flatMap((call) => {
+    const command = call.input?.command;
     if (
-      item.type === "tool-call" &&
-      (item.tool === "bash" || item.tool === "Monitor") &&
-      typeof legacyInput?.command === "string"
+      (call.name !== "bash" && call.name !== "Monitor") ||
+      command === undefined
     ) {
-      activities.push({ command: legacyInput.command });
+      return [];
     }
-
-    // AI SDK UIMessage transcript format.
-    if (!Array.isArray(item.parts)) {
-      continue;
-    }
-    for (const rawPart of item.parts) {
-      const part = record(rawPart);
-      const input = record(part?.input);
-      const toolName =
-        typeof part?.toolName === "string"
-          ? part.toolName
-          : typeof part?.type === "string" && part.type.startsWith("tool-")
-            ? part.type.slice("tool-".length)
-            : undefined;
-      if (
-        (toolName === "bash" || toolName === "Monitor") &&
-        typeof input?.command === "string"
-      ) {
-        activities.push({
-          command: input.command,
-          stdout: shellOutput(part?.output),
-        });
-      }
-    }
-  }
-
-  return activities;
+    return [{ command, stdout: call.output?.stdout ?? call.output?.output }];
+  });
 }
 
 function versionFromImageCommand(command: string): string | undefined {

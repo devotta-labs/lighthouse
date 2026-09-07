@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { resumeSessionStateSchema } from "../src/resume-state";
 
 import { WORKBENCH_LIMITS } from "../src/workbench";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -438,7 +439,9 @@ export const workflowData = query({
       .order("desc")
       .first();
     return {
-      resumeFrom: previousFinished?.resumeFrom,
+      resumeFrom: resumeSessionStateSchema
+        .optional()
+        .parse(previousFinished?.resumeFrom),
       run: {
         databaseName: run.databaseName,
         dumpUrl: run.dumpUrl,
@@ -518,7 +521,7 @@ export const completeTurn = mutation({
     const now = Date.now();
     await ctx.db.patch(turn._id, {
       finishedAt: now,
-      resumeFrom: args.resumeFrom,
+      resumeFrom: resumeSessionStateSchema.parse(args.resumeFrom),
       status: "finished",
     });
     const nextTurnId = await promoteNextTurn(
@@ -654,7 +657,7 @@ export const end = mutation({
       throw new Error("Run not found");
     }
     if (run.status === "ended") {
-      return { harness: run.harness, workflowRunIds: [] as string[] };
+      return { harness: run.harness, workflowRunIds: [] };
     }
     await cancelIdleStop(ctx, run);
     const turns = await ctx.db

@@ -1,38 +1,21 @@
 import { readFile, stat } from "node:fs/promises";
-import { type NetworkPolicy, Sandbox } from "@vercel/sandbox";
+import { Sandbox } from "@vercel/sandbox";
 import {
   bootstrapTriageSandbox,
   createExecutionHarness,
-  type ExecutionHarnessProvider,
   getVercelAuth,
   TRIAGE_SANDBOX_PORTS,
   TRIAGE_SANDBOX_TIMEOUT_MS,
   TRIAGE_SANDBOX_VCPUS,
 } from "@workspace/triage-agent";
-
-interface BridgeRequest {
-  operation: string;
-  sandboxName: string;
-  [key: string]: unknown;
-}
+import { type BridgeRequest, bridgeRequestSchema } from "./bridge-schema.ts";
 
 async function request(): Promise<BridgeRequest> {
   let source = "";
   for await (const chunk of process.stdin) {
     source += chunk;
   }
-  return JSON.parse(source) as BridgeRequest;
-}
-
-function stringRecord(value: unknown): Record<string, string> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return {};
-  }
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, string] => typeof entry[1] === "string"
-    )
-  );
+  return bridgeRequestSchema.parse(JSON.parse(source));
 }
 
 async function existingSandbox(name: string): Promise<Sandbox> {
@@ -43,39 +26,30 @@ async function existingSandbox(name: string): Promise<Sandbox> {
   });
 }
 
-async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
+async function run(input: BridgeRequest) {
+  // biome-ignore lint/style/useDefaultSwitchClause: The parsed operation union is exhaustive.
   switch (input.operation) {
     case "start": {
-      const harness = createExecutionHarness(
-        input.harnessProvider as ExecutionHarnessProvider
-      );
+      const harness = createExecutionHarness(input.harnessProvider);
       const auth = getVercelAuth();
       const sandbox = await Sandbox.create({
         ...auth,
         env: {
-          ...stringRecord(input.env),
+          ...input.env,
           ...harness.sandboxEnvironment,
         },
         name: input.sandboxName,
-        networkPolicy: input.networkPolicy as NetworkPolicy,
-        ports: Array.isArray(input.ports)
-          ? (input.ports as number[])
-          : [...TRIAGE_SANDBOX_PORTS],
+        networkPolicy: input.networkPolicy,
+        ports: input.ports ?? [...TRIAGE_SANDBOX_PORTS],
         resources: {
-          vcpus:
-            typeof input.vcpus === "number"
-              ? input.vcpus
-              : TRIAGE_SANDBOX_VCPUS,
+          vcpus: input.vcpus ?? TRIAGE_SANDBOX_VCPUS,
         },
         runtime: "node24",
         tags: {
           harborSession: input.sandboxName,
           managedBy: "harbor",
         },
-        timeout:
-          typeof input.timeoutMs === "number"
-            ? input.timeoutMs
-            : TRIAGE_SANDBOX_TIMEOUT_MS,
+        timeout: input.timeoutMs ?? TRIAGE_SANDBOX_TIMEOUT_MS,
       });
       try {
         await bootstrapTriageSandbox(sandbox);
@@ -87,7 +61,7 @@ async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
     }
     case "exec": {
       const sandbox = await existingSandbox(input.sandboxName);
-      const command = String(input.command ?? "");
+      const command = input.command;
       const user = input.user;
       const isRoot = user === "root" || user === 0 || user === "0";
       const isDefaultUser =
@@ -115,11 +89,9 @@ async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
             };
       const result = await sandbox.runCommand({
         ...params,
-        ...(typeof input.cwd === "string" ? { cwd: input.cwd } : {}),
-        env: stringRecord(input.env),
-        ...(typeof input.timeoutMs === "number"
-          ? { timeoutMs: input.timeoutMs }
-          : {}),
+        cwd: input.cwd,
+        env: input.env,
+        timeoutMs: input.timeoutMs,
       });
       const [stdout, stderr] = await Promise.all([
         result.stdout(),
@@ -129,13 +101,13 @@ async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
     }
     case "upload": {
       const sandbox = await existingSandbox(input.sandboxName);
-      const sourcePath = String(input.sourcePath);
+      const sourcePath = input.sourcePath;
       const sourceStat = await stat(sourcePath);
       await sandbox.writeFiles([
         {
           content: await readFile(sourcePath),
           mode: sourceStat.mode & 0o777,
-          path: String(input.targetPath),
+          path: input.targetPath,
         },
       ]);
       return {};
@@ -143,18 +115,18 @@ async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
     case "download": {
       const sandbox = await existingSandbox(input.sandboxName);
       const downloaded = await sandbox.downloadFile(
-        { path: String(input.sourcePath) },
-        { path: String(input.targetPath) },
+        { path: input.sourcePath },
+        { path: input.targetPath },
         { mkdirRecursive: true }
       );
       if (!downloaded) {
-        throw new Error(`Sandbox file not found: ${String(input.sourcePath)}`);
+        throw new Error(`Sandbox file not found: ${input.sourcePath}`);
       }
       return { path: downloaded };
     }
     case "network-policy": {
       const sandbox = await existingSandbox(input.sandboxName);
-      await sandbox.updateNetworkPolicy(input.networkPolicy as NetworkPolicy);
+      await sandbox.updateNetworkPolicy(input.networkPolicy);
       return {};
     }
     case "stop": {
@@ -167,8 +139,6 @@ async function run(input: BridgeRequest): Promise<Record<string, unknown>> {
       await sandbox.delete();
       return {};
     }
-    default:
-      throw new Error(`Unsupported bridge operation ${input.operation}`);
   }
 }
 

@@ -1,4 +1,11 @@
 import { v } from "convex/values";
+import {
+  jiraComponentsSchema,
+  jiraIssueDetailsSchema,
+  jiraIssueMetadataSchema,
+  jiraProjectStatusesSchema,
+  jiraSearchResponseSchema,
+} from "../src/jira";
 
 import { action } from "./_generated/server";
 import { requireAuthenticatedUser } from "./authHelpers";
@@ -11,28 +18,6 @@ const JIRA_HEADERS = {
   "Accept-Language": "en",
   "X-Force-Accept-Language": "true",
 };
-
-interface JiraSearchResponse {
-  isLast: boolean;
-  issues: Array<{
-    key: string;
-    fields: {
-      summary: string;
-      created: string;
-      status?: { name?: string };
-      issuetype?: { name?: string };
-      versions?: Array<{ name?: string }>;
-    };
-  }>;
-  nextPageToken?: string;
-}
-
-type JiraProjectStatuses = Array<{
-  name: string;
-  statuses: Array<{ name: string }>;
-}>;
-
-type JiraComponents = Array<{ name: string }>;
 
 const clean = (value: string) => value.replaceAll('"', "").trim();
 const quoteList = (values: string[]) =>
@@ -56,9 +41,12 @@ export const filterOptions = action({
         `Jira metadata fetch failed with status ${statusesResponse.status}/${componentsResponse.status}`
       );
     }
-    const statusesByType =
-      (await statusesResponse.json()) as JiraProjectStatuses;
-    const components = (await componentsResponse.json()) as JiraComponents;
+    const statusesByType = jiraProjectStatusesSchema.parse(
+      await statusesResponse.json()
+    );
+    const components = jiraComponentsSchema.parse(
+      await componentsResponse.json()
+    );
 
     return {
       components: components.map((component) => component.name).sort(),
@@ -73,41 +61,6 @@ export const filterOptions = action({
     };
   },
 });
-
-interface JiraIssueResponse {
-  fields: {
-    summary: string;
-    created: string;
-    status?: { name?: string };
-    issuetype?: { name?: string };
-    reporter?: { displayName?: string };
-    versions?: Array<{ name?: string }>;
-    attachment?: Array<{
-      filename: string;
-      mimeType: string;
-      size: number;
-      content: string;
-    }>;
-    comment?: {
-      comments: Array<{
-        author?: { displayName?: string };
-        created: string;
-      }>;
-    };
-  };
-  key: string;
-  renderedFields?: {
-    description?: string;
-    comment?: { comments: Array<{ body?: string }> };
-  };
-}
-
-interface JiraIssueMetadataResponse {
-  fields: Pick<
-    JiraIssueResponse["fields"],
-    "created" | "status" | "issuetype" | "reporter" | "versions"
-  >;
-}
 
 export const issueMetadata = action({
   args: { jiraKey: v.string() },
@@ -126,7 +79,7 @@ export const issueMetadata = action({
     if (!response.ok) {
       throw new Error(`Jira issue fetch failed with status ${response.status}`);
     }
-    const data = (await response.json()) as JiraIssueMetadataResponse;
+    const data = jiraIssueMetadataSchema.parse(await response.json());
 
     return {
       affectedVersions: (data.fields.versions ?? [])
@@ -158,7 +111,7 @@ export const issueDetails = action({
     if (!response.ok) {
       throw new Error(`Jira issue fetch failed with status ${response.status}`);
     }
-    const data = (await response.json()) as JiraIssueResponse;
+    const data = jiraIssueDetailsSchema.parse(await response.json());
     const renderedComments = data.renderedFields?.comment?.comments ?? [];
 
     return {
@@ -233,7 +186,7 @@ export const searchIssues = action({
     if (!response.ok) {
       throw new Error(`Jira search failed with status ${response.status}`);
     }
-    const data = (await response.json()) as JiraSearchResponse;
+    const data = jiraSearchResponseSchema.parse(await response.json());
 
     return {
       issues: data.issues.map((issue) => ({

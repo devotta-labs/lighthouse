@@ -1,4 +1,3 @@
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { getToken } from "@/lib/auth-server";
 import {
   readJsonRequest,
@@ -21,11 +20,9 @@ export async function POST(request: Request) {
     );
   }
   const result = await startWorkbenchRun({
-    attachments: parsed.data.attachments?.map(({ uploadId }) => ({
-      uploadId: uploadId as Id<"workbenchUploads">,
-    })),
+    attachments: parsed.data.attachments,
     authToken: token,
-    databaseId: parsed.data.databaseId as Id<"databases"> | undefined,
+    databaseId: parsed.data.databaseId,
     harness: parsed.data.harness,
     prompt: parsed.data.prompt,
   });

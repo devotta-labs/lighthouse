@@ -47,6 +47,14 @@ function useSidebar() {
   return context;
 }
 
+type SidebarStyle = React.CSSProperties & {
+  "--sidebar-width": string;
+  "--sidebar-width-icon"?: string;
+};
+const mobileSidebarStyle: SidebarStyle = {
+  "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+};
+
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
@@ -121,6 +129,12 @@ function SidebarProvider({
     [state, open, setOpen, isMobile, openMobile, toggleSidebar]
   );
 
+  const sidebarStyle: SidebarStyle = {
+    "--sidebar-width": SIDEBAR_WIDTH,
+    "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+    ...style,
+  };
+
   return (
     <SidebarContext.Provider value={contextValue}>
       <div
@@ -129,13 +143,7 @@ function SidebarProvider({
           className
         )}
         data-slot="sidebar-wrapper"
-        style={
-          {
-            "--sidebar-width": SIDEBAR_WIDTH,
-            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-            ...style,
-          } as React.CSSProperties
-        }
+        style={sidebarStyle}
         {...props}
       >
         {children}
@@ -184,11 +192,7 @@ function Sidebar({
           data-slot="sidebar"
           dir={dir}
           side={side}
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as React.CSSProperties
-          }
+          style={mobileSidebarStyle}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>

@@ -6,6 +6,7 @@ import {
   type RunHarnessAgentTimeSliceOptions,
   runHarnessAgentTimeSlice,
 } from "@ai-sdk/workflow-harness";
+import { z } from "zod";
 
 type UsageCompatibilityOptions = Omit<
   RunHarnessAgentTimeSliceOptions,
@@ -15,33 +16,21 @@ type UsageCompatibilityOptions = Omit<
   onNativeUsage?: () => void;
 };
 
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
-}
+const usageSummarySchema = z
+  .object({
+    inputTokens: z.number().optional().catch(undefined),
+    outputTokens: z.number().optional().catch(undefined),
+  })
+  .refine(
+    (usage) =>
+      usage.inputTokens !== undefined || usage.outputTokens !== undefined
+  );
 
 export function toWorkflowUsageSummary(
   usage: unknown
 ): HarnessWorkflowUsageSummary | undefined {
-  if (usage === null || usage === undefined || typeof usage !== "object") {
-    return;
-  }
-
-  const value = usage as {
-    inputTokens?: unknown;
-    outputTokens?: unknown;
-  };
-  const inputTokens = finiteNumber(value.inputTokens);
-  const outputTokens = finiteNumber(value.outputTokens);
-  if (inputTokens === undefined && outputTokens === undefined) {
-    return;
-  }
-
-  return {
-    ...(inputTokens === undefined ? {} : { inputTokens }),
-    ...(outputTokens === undefined ? {} : { outputTokens }),
-  };
+  const parsed = usageSummarySchema.safeParse(usage);
+  return parsed.success ? parsed.data : undefined;
 }
 
 function captureStreamResult(
@@ -59,7 +48,7 @@ function captureStreamResult(
         new TransformStream({
           transform(chunk, controller) {
             if (chunk.type === "error") {
-              const errorText = (chunk as { errorText?: unknown }).errorText;
+              const { errorText } = chunk;
               if (typeof errorText === "string" && errorText.length > 0) {
                 captureError(errorText);
               }

@@ -2,11 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { executionHarnessProviderSchema } from "@workspace/backend/triage-schemas";
 
 import {
   buildTriagePrompt,
-  EXECUTION_HARNESS_PROVIDERS,
-  type ExecutionHarnessProvider,
   fetchIssue,
   fetchTriageRunRecord,
   fetchWorkflowRunResult,
@@ -47,12 +46,13 @@ function takeOption(name: string): {
 const output = takeOption("--output");
 const sandbox = takeOption("--sandbox-name");
 
-const [jiraKey, harness = "claude-code"] = args;
+const [jiraKey, rawHarness = "claude-code"] = args;
+const parsedHarness = executionHarnessProviderSchema.safeParse(rawHarness);
 if (
   !(jiraKey && /^DHIS2-\d+$/.test(jiraKey) && output.present && output.value) ||
   (sandbox.present && !sandbox.value) ||
   args.length > 2 ||
-  !EXECUTION_HARNESS_PROVIDERS.includes(harness as ExecutionHarnessProvider)
+  !parsedHarness.success
 ) {
   console.error(
     "Usage: tsx src/execute-case.ts DHIS2-XXXXX " +
@@ -61,6 +61,8 @@ if (
   );
   process.exit(1);
 }
+
+const harness = parsedHarness.data;
 
 const envFile = join(packageDir, "../triage-agent/.env.local");
 if (existsSync(envFile)) {
@@ -72,9 +74,7 @@ const harborApiKey = process.env.TRIAGE_HARBOR_API_KEY;
 if (!harborApiKey) {
   throw new Error("TRIAGE_HARBOR_API_KEY is required to run Harbor triage");
 }
-const executionHarness = resolveExecutionHarnessIdentity(
-  harness as ExecutionHarnessProvider
-);
+const executionHarness = resolveExecutionHarnessIdentity(harness);
 
 const issue = await fetchIssue(jiraKey);
 const prompt = buildTriagePrompt(issue);
@@ -86,7 +86,7 @@ try {
   started = await startWorkflowRun({
     apiKey: harborApiKey,
     appUrl,
-    harness: harness as ExecutionHarnessProvider,
+    harness,
     jiraKey,
     sandboxName: sandbox.value,
   });

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { idSchema } from "../../src/validation";
 
 import { WORKBENCH_LIMITS } from "../../src/workbench";
 import { internal } from "../_generated/api";
@@ -129,7 +130,10 @@ const bearerToken = (request: Request): string | null => {
 
 export const uploadArtifact = httpAction(async (ctx, request) => {
   const url = new URL(request.url);
-  const turnId = url.searchParams.get("turnId");
+  const parsedTurnId = idSchema("workbenchTurns").safeParse(
+    url.searchParams.get("turnId")
+  );
+  const turnId = parsedTurnId.success ? parsedTurnId.data : undefined;
   const workflowToken = bearerToken(request);
   const rawMetadata = {
     displayName: url.searchParams.get("displayName") ?? "",
@@ -144,7 +148,7 @@ export const uploadArtifact = httpAction(async (ctx, request) => {
   try {
     artifactMetadata = validateArtifactMetadata(rawMetadata);
     await ctx.runQuery(internal.workbenchRuns.authorizeArtifactUpload, {
-      turnId: turnId as Id<"workbenchTurns">,
+      turnId,
       workflowToken,
     });
   } catch {
@@ -178,7 +182,7 @@ export const uploadArtifact = httpAction(async (ctx, request) => {
       {
         ...artifactMetadata,
         storageId,
-        turnId: turnId as Id<"workbenchTurns">,
+        turnId,
         workflowToken,
       }
     );

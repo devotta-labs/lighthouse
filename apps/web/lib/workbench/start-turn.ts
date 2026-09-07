@@ -5,18 +5,11 @@ import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { assertVercelAuth } from "@workspace/workbench-agent";
 import { start } from "workflow/api";
 import { convexClient } from "@/lib/convex";
-
 import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
+import type { StartTurnResult } from "./request-schema";
 
 interface UploadedAttachment {
   uploadId: Id<"workbenchUploads">;
-}
-
-interface StartTurnResult {
-  error?: string;
-  ok: boolean;
-  runId?: string;
-  turnId?: string;
 }
 
 interface WorkflowCapability {
@@ -171,7 +164,12 @@ export const startWorkbenchRun = async (input: {
     );
     return launch.launchedTurnId
       ? { ok: true, runId, turnId }
-      : { error: launch.error, ok: false, runId, turnId };
+      : {
+          error: launch.error ?? "Workflow launch did not return a turn",
+          ok: false,
+          runId,
+          turnId,
+        };
   } catch (error) {
     return { error: String(error), ok: false };
   }
@@ -208,7 +206,12 @@ export const enqueueWorkbenchTurn = async (input: {
     );
     return launch.launchedTurnId
       ? { ok: true, runId: input.runId, turnId }
-      : { error: launch.error, ok: false, runId: input.runId, turnId };
+      : {
+          error: launch.error ?? "Workflow launch did not return a turn",
+          ok: false,
+          runId: input.runId,
+          turnId,
+        };
   } catch (error) {
     return { error: String(error), ok: false };
   }

@@ -1,9 +1,11 @@
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import type {
-  ExecutionHarnessProvider,
-  TicketSnapshot,
-  TriageRunRecord,
-} from "@workspace/triage-agent";
+import {
+  harborStartRunResponseSchema,
+  type harborStartRunSchema,
+  triageRunRecordSchema,
+} from "@workspace/backend/triage-schemas";
+import { responseError } from "@workspace/backend/validation";
+import type { TriageRunRecord } from "@workspace/triage-agent";
+import type { z } from "zod";
 
 const DEFAULT_CONVEX_SITE_URL = "http://127.0.0.1:3211";
 
@@ -28,13 +30,6 @@ async function harborServiceRequest(
   });
 }
 
-async function responseError(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as {
-    error?: unknown;
-  } | null;
-  return typeof body?.error === "string" ? body.error : response.statusText;
-}
-
 export async function authorizeHarborApiKey(
   apiKey: string,
   permission: "start" | "read"
@@ -57,18 +52,7 @@ export async function startHarborTriageRun({
   ticketSnapshot,
   harness,
   workflowCapabilityHash,
-}: {
-  apiKey: string;
-  ticket: {
-    jiraKey: string;
-    summary: string;
-    jiraUrl: string;
-    issueType?: string;
-  };
-  ticketSnapshot: TicketSnapshot;
-  harness: ExecutionHarnessProvider;
-  workflowCapabilityHash: string;
-}): Promise<{ ticketId: Id<"tickets">; runId: Id<"triageRuns"> }> {
+}: z.infer<typeof harborStartRunSchema> & { apiKey: string }) {
   const response = await harborServiceRequest("/service/triage/runs", apiKey, {
     body: JSON.stringify({
       harness,
@@ -81,13 +65,10 @@ export async function startHarborTriageRun({
   });
   if (!response.ok) {
     throw new Error(
-      `Harbor authorization failed: ${await responseError(response)}`
+      `Harbor authorization failed: ${await responseError(response, response.statusText)}`
     );
   }
-  return (await response.json()) as {
-    ticketId: Id<"tickets">;
-    runId: Id<"triageRuns">;
-  };
+  return harborStartRunResponseSchema.parse(await response.json());
 }
 
 export async function getHarborTriageRun(
@@ -104,8 +85,8 @@ export async function getHarborTriageRun(
   }
   if (!response.ok) {
     throw new Error(
-      `Harbor authorization failed: ${await responseError(response)}`
+      `Harbor authorization failed: ${await responseError(response, response.statusText)}`
     );
   }
-  return (await response.json()) as TriageRunRecord;
+  return triageRunRecordSchema.parse(await response.json());
 }

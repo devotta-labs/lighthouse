@@ -1,5 +1,5 @@
 import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { idSchema } from "@workspace/backend/validation";
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import { createUIMessageStreamResponse, type InferUIMessageChunk } from "ai";
 import { getRun } from "workflow/api";
@@ -21,7 +21,7 @@ export async function GET(
   let streamInfo: { index: number; workflowRunId: string } | null;
   try {
     streamInfo = await convexClient(token).query(api.workbenchRuns.streamInfo, {
-      turnId: turnId as Id<"workbenchTurns">,
+      turnId: idSchema("workbenchTurns").parse(turnId),
     });
   } catch (error) {
     const forbidden = String(error).includes("Forbidden");
