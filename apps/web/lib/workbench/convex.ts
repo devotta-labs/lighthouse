@@ -1,34 +1,8 @@
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import {
-  type CodexCredentialPool,
-  createCodexCredentialPool,
-} from "@workspace/triage-agent";
+import { artifactUploadResponseSchema } from "@workspace/backend/validation";
 import type { WorkbenchRunSink } from "@workspace/workbench-agent";
-import { ConvexHttpClient } from "convex/browser";
 
-import { getConvexSiteUrl, getConvexUrl } from "@/lib/convex-url";
-
-export const workbenchConvexClient = (authToken?: string) => {
-  const client = new ConvexHttpClient(getConvexUrl());
-  if (authToken) {
-    client.setAuth(authToken);
-  }
-  return client;
-};
-
-export const workbenchRunId = (runId: string): Id<"workbenchRuns"> =>
-  runId as Id<"workbenchRuns">;
-
-export const workbenchTurnId = (turnId: string): Id<"workbenchTurns"> =>
-  turnId as Id<"workbenchTurns">;
-
-export const workbenchCredentialPool = (): CodexCredentialPool => {
-  const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET;
-  if (!secret) {
-    throw new Error("CODEX_CREDENTIAL_POOL_SECRET is not configured");
-  }
-  return createCodexCredentialPool(workbenchConvexClient(), secret);
-};
+import { getConvexSiteUrl } from "@/lib/convex-url";
 
 export const workbenchRunSink = (
   turnId: Id<"workbenchTurns">,
@@ -50,9 +24,9 @@ export const workbenchRunSink = (
     if (!response.ok) {
       throw new Error(`Artifact upload failed with status ${response.status}`);
     }
-    const { artifactId } = (await response.json()) as {
-      artifactId: Id<"artifacts">;
-    };
+    const { artifactId } = artifactUploadResponseSchema.parse(
+      await response.json()
+    );
     return artifactId;
   },
 });

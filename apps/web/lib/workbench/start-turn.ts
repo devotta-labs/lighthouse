@@ -4,19 +4,12 @@ import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { assertVercelAuth } from "@workspace/workbench-agent";
 import { start } from "workflow/api";
-
+import { convexClient } from "@/lib/convex";
 import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
-import { workbenchConvexClient } from "@/lib/workbench/convex";
+import type { StartTurnResult } from "./request-schema";
 
 interface UploadedAttachment {
   uploadId: Id<"workbenchUploads">;
-}
-
-interface StartTurnResult {
-  error?: string;
-  ok: boolean;
-  runId?: string;
-  turnId?: string;
 }
 
 interface WorkflowCapability {
@@ -24,7 +17,7 @@ interface WorkflowCapability {
   token: string;
 }
 
-type WorkbenchClient = ReturnType<typeof workbenchConvexClient>;
+type WorkbenchClient = ReturnType<typeof convexClient>;
 
 const CLEANUP_POLL_INTERVAL_MS = 250;
 const CLEANUP_POLL_ATTEMPTS = 120;
@@ -153,7 +146,7 @@ export const startWorkbenchRun = async (input: {
     if (!availability.available) {
       return { error: availability.error, ok: false };
     }
-    const client = workbenchConvexClient(input.authToken);
+    const client = convexClient(input.authToken);
     const workflowCapability = createWorkflowCapability();
     const { runId, turnId } = await client.mutation(api.workbenchRuns.create, {
       attachmentUploadIds: input.attachments?.map(({ uploadId }) => uploadId),
@@ -171,7 +164,12 @@ export const startWorkbenchRun = async (input: {
     );
     return launch.launchedTurnId
       ? { ok: true, runId, turnId }
-      : { error: launch.error, ok: false, runId, turnId };
+      : {
+          error: launch.error ?? "Workflow launch did not return a turn",
+          ok: false,
+          runId,
+          turnId,
+        };
   } catch (error) {
     return { error: String(error), ok: false };
   }
@@ -185,7 +183,7 @@ export const enqueueWorkbenchTurn = async (input: {
 }): Promise<StartTurnResult> => {
   try {
     assertVercelAuth();
-    const client = workbenchConvexClient(input.authToken);
+    const client = convexClient(input.authToken);
     const workflowCapability = createWorkflowCapability();
     const { startedTurnId, turnId } = await client.mutation(
       api.workbenchRuns.enqueue,
@@ -208,7 +206,12 @@ export const enqueueWorkbenchTurn = async (input: {
     );
     return launch.launchedTurnId
       ? { ok: true, runId: input.runId, turnId }
-      : { error: launch.error, ok: false, runId: input.runId, turnId };
+      : {
+          error: launch.error ?? "Workflow launch did not return a turn",
+          ok: false,
+          runId: input.runId,
+          turnId,
+        };
   } catch (error) {
     return { error: String(error), ok: false };
   }

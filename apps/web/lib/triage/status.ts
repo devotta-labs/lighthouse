@@ -62,3 +62,19 @@ export const VERDICT_TEXT_STYLES: Record<
   reproduced: "text-foreground",
   skipped: "text-muted-foreground/70",
 };
+
+export const STAGE_TITLES = {
+  triage: "Reproducing ticket",
+  verifier: "Checking ticket quality",
+} as const;
+
+export const STAGE_DOT_STYLES: Record<
+  NonNullable<Doc<"triageRuns">["stages"]>["triage"]["status"],
+  string
+> = {
+  failed: "bg-red-600",
+  pending: "ring-1 ring-border",
+  running: "ring-1 ring-border",
+  skipped: "bg-border",
+  succeeded: "bg-foreground",
+};

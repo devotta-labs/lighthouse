@@ -90,7 +90,7 @@ function FilterSelect({
     <Combobox
       items={options ?? []}
       multiple
-      onValueChange={(next) => onChange(next as string[])}
+      onValueChange={onChange}
       value={values}
     >
       <ComboboxTrigger className="flex h-7 w-fit select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-none border border-input bg-transparent py-2 pr-2 pl-2.5 text-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50">
@@ -137,7 +137,7 @@ export function ImportTable() {
         statuses,
         components,
       ],
-      queryFn: ({ pageParam }) =>
+      queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
         searchIssues({
           components: components.length ? components : undefined,
           issueTypes: issueTypes.length ? issueTypes : undefined,
@@ -145,7 +145,7 @@ export function ImportTable() {
           searchText: debouncedSearch || undefined,
           statuses: statuses.length ? statuses : undefined,
         }),
-      initialPageParam: undefined as string | undefined,
+      initialPageParam: undefined,
       getNextPageParam: (lastPage) => lastPage.nextPageToken,
     });
   const issues = data?.pages.flatMap((page) => page.issues) ?? [];

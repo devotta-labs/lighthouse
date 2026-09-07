@@ -1,4 +1,4 @@
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { idSchema } from "@workspace/backend/validation";
 
 import { getToken } from "@/lib/auth-server";
 import {
@@ -26,12 +26,10 @@ export async function POST(
   }
   const { runId } = await params;
   const result = await enqueueWorkbenchTurn({
-    attachments: parsed.data.attachments?.map(({ uploadId }) => ({
-      uploadId: uploadId as Id<"workbenchUploads">,
-    })),
+    attachments: parsed.data.attachments,
     authToken: token,
     prompt: parsed.data.prompt,
-    runId: runId as Id<"workbenchRuns">,
+    runId: idSchema("workbenchRuns").parse(runId),
   });
   const status = result.ok
     ? 201

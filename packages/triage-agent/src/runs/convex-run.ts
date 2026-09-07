@@ -1,25 +1,16 @@
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import { ConvexHttpClient } from "convex/browser";
+import { storageUploadResponseSchema } from "@workspace/backend/validation";
+import type { ConvexHttpClient } from "convex/browser";
+import type { FunctionArgs } from "convex/server";
 
 import type { TriageRunSink } from "../agent/tools.ts";
 import type { ExecutionHarnessProvider } from "../harness/index.ts";
 import type { VerifierRunSink } from "../verifier/tools.ts";
 
-export interface TicketSnapshot {
-  affectedVersions: string[];
-  comments: Array<{ author: string; body: string }>;
-  description: string;
-  summary: string;
-}
-
-export function createConvexClient(url: string, authToken?: string) {
-  const client = new ConvexHttpClient(url);
-  if (authToken) {
-    client.setAuth(authToken);
-  }
-  return client;
-}
+export type TicketSnapshot = FunctionArgs<
+  typeof api.runs.start
+>["ticketSnapshot"];
 
 export async function createRun(
   client: ConvexHttpClient,
@@ -92,9 +83,9 @@ export function createConvexRunSink(
           `Artifact upload failed with status ${response.status}`
         );
       }
-      const { storageId } = (await response.json()) as {
-        storageId: Id<"_storage">;
-      };
+      const { storageId } = storageUploadResponseSchema.parse(
+        await response.json()
+      );
       const artifactId = await client.mutation(api.runs.addArtifact, {
         displayName,
         fileName,

@@ -24,12 +24,6 @@ const MAX_CONCURRENT_RUNS = {
   codex: 1,
 } as const;
 
-export const ticketStatusForVerdict = {
-  needsHuman: "needsHuman",
-  notReproducible: "notReproducible",
-  reproduced: "reproduced",
-} as const;
-
 async function hasWorkflow(
   ctx: QueryCtx,
   workflowRunId: string
@@ -524,7 +518,7 @@ export const finalizeTriage = mutation({
     const ticket = await ctx.db.get(run.ticketId);
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
-        status: ticketStatusForVerdict[run.result.overallVerdict],
+        status: run.result.overallVerdict,
         statusChangedAt: now,
         statusSource: "agent",
       });

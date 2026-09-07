@@ -1,4 +1,3 @@
-import type { HarnessV1ResumeSessionState } from "@ai-sdk/harness";
 import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
 import { api } from "@workspace/backend/convex/_generated/api";
 import {
@@ -10,15 +9,11 @@ import {
   createWorkbenchAgent,
   createWorkbenchTools,
 } from "@workspace/workbench-agent";
+import type { FunctionReturnType } from "convex/server";
 import { FatalError, getWritable } from "workflow";
+import { codexCredentialPool, convexClient } from "@/lib/convex";
 
-import {
-  workbenchConvexClient,
-  workbenchCredentialPool,
-  workbenchRunId,
-  workbenchRunSink,
-  workbenchTurnId,
-} from "@/lib/workbench/convex";
+import { workbenchRunSink } from "@/lib/workbench/convex";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
 
@@ -31,8 +26,8 @@ export async function runWorkbenchSlice({
 }): Promise<HarnessWorkflowState> {
   "use step";
 
-  const client = workbenchConvexClient();
-  const turnId = workbenchTurnId(input.turnId);
+  const client = convexClient();
+  const turnId = input.turnId;
   const data = await client.query(api.workbenchRuns.workflowData, {
     turnId,
     workflowToken: input.workflowToken,
@@ -49,11 +44,9 @@ export async function runWorkbenchSlice({
     throw error;
   }
 
-  const runId = workbenchRunId(input.convexRunId);
+  const runId = input.convexRunId;
   const credentialPool =
-    executionHarness.provider === "codex"
-      ? workbenchCredentialPool()
-      : undefined;
+    executionHarness.provider === "codex" ? codexCredentialPool() : undefined;
   const credential = credentialPool
     ? await credentialPool.acquire(runId)
     : undefined;
@@ -93,18 +86,7 @@ export async function runWorkbenchSlice({
 
 export const createInitialWorkbenchState = async (
   input: WorkbenchTurnWorkflowInput,
-  data: {
-    resumeFrom?: unknown;
-    run: {
-      databaseName?: string;
-      dumpUrl?: string;
-    };
-    turn: {
-      attachments: Array<{ fileName: string }>;
-      index: number;
-      prompt: string;
-    };
-  }
+  data: FunctionReturnType<typeof api.workbenchRuns.workflowData>
 ): Promise<HarnessWorkflowState> => {
   "use step";
 
@@ -118,9 +100,7 @@ export const createInitialWorkbenchState = async (
       prompt: data.turn.prompt,
       turnIndex: data.turn.index,
     }),
-    ...(data.resumeFrom
-      ? { resumeFrom: data.resumeFrom as HarnessV1ResumeSessionState }
-      : {}),
+    ...(data.resumeFrom ? { resumeFrom: data.resumeFrom } : {}),
     sessionId: `workbench-${input.convexRunId}`,
     status: "not_started",
   };

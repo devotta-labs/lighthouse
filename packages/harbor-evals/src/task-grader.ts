@@ -1,8 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { taskExpectationSchema } from "./expectation.ts";
 
 import { gradeSuite } from "./graders/suite.ts";
-import type { GraderSuite, TaskExpectation } from "./graders/types.ts";
+import type { GraderSuite } from "./graders/types.ts";
 import { workflowRunRecordSchema } from "./run-record.ts";
 
 export interface TaskGraderPaths {
@@ -20,8 +21,8 @@ export async function runTaskGrader(
     readFile(paths.run, "utf8").then((source) =>
       workflowRunRecordSchema.parse(JSON.parse(source))
     ),
-    readFile(paths.expected, "utf8").then(
-      (source) => JSON.parse(source) as TaskExpectation
+    readFile(paths.expected, "utf8").then((source) =>
+      taskExpectationSchema.parse(JSON.parse(source))
     ),
   ]);
   const grade = gradeSuite(record, expected, suite);

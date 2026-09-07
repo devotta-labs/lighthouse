@@ -15,7 +15,9 @@
     "@convex-dev/migrations": "^0.3.6",
     "@vercel/sandbox": "^2.8.0",
     "better-auth": "~1.6.30",
-    "convex": "^1.45.0"
+    "convex": "^1.45.0",
+    "convex-helpers": "^0.1.123",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",
@@ -31,6 +33,11 @@
     "./convex/_generated/api": "./convex/_generated/api.js",
     "./convex/_generated/dataModel": "./convex/_generated/dataModel.d.ts",
     "./constants": "./src/constants.ts",
-    "./workbench": "./src/workbench.ts"
+    "./workbench": "./src/workbench.ts",
+    "./client": "./src/client.ts",
+    "./validation": "./src/validation.ts",
+    "./triage-schemas": "./src/triage-schemas.ts",
+    "./jira": "./src/jira.ts",
+    "./resume-state": "./src/resume-state.ts"
   }
 }

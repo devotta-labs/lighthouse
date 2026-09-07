@@ -9,15 +9,12 @@ import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
 import { useConvexAuth } from "convex/react";
 import { useState } from "react";
-
 import { ArtifactGallery } from "@/components/artifact-gallery";
 import { CollapsibleReportCard } from "@/components/collapsible-report-card";
+import { VerdictDot } from "@/components/dashboard-atoms";
 import {
   CHECK_VERDICT_LABELS,
-  type CheckVerdict,
-  type OverallVerdict,
   type RunResult,
-  VERDICT_DOT_STYLES,
   VERDICT_TEXT_STYLES,
 } from "@/lib/triage/status";
 
@@ -25,25 +22,6 @@ type Check = RunResult["checks"][number];
 
 const RESULT_MARKDOWN_STYLES =
   "text-foreground/80 [&_:is(h1,h2,h3,h4,h5,h6,strong)]:text-foreground [&_code]:text-foreground/90";
-
-function VerdictDot({
-  verdict,
-  className,
-}: {
-  verdict: OverallVerdict | CheckVerdict;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "size-2 shrink-0 rounded-full",
-        VERDICT_DOT_STYLES[verdict],
-        className
-      )}
-    />
-  );
-}
 
 function CheckRow({ check }: { check: Check }) {
   const [open, setOpen] = useState(false);

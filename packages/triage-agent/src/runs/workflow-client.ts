@@ -1,6 +1,12 @@
 import { WorkflowChatTransport } from "@ai-sdk/workflow";
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import {
+  startedWorkflowRunSchema,
+  triageRunRecordSchema,
+  workflowRunResultSchema,
+} from "@workspace/backend/triage-schemas";
+import { errorResponseSchema } from "@workspace/backend/validation";
 import type { InferUIMessageChunk } from "ai";
+import type { z } from "zod";
 
 import type { TriageUIMessage } from "../agent/triage-agent.ts";
 import type { ExecutionHarnessProvider } from "../harness/index.ts";
@@ -9,10 +15,7 @@ export type TriageUIMessageChunk = InferUIMessageChunk<TriageUIMessage>;
 
 export const DEFAULT_APP_URL = "http://localhost:3000";
 
-export interface StartedWorkflowRun {
-  convexRunId: string;
-  workflowRunId: string;
-}
+export type StartedWorkflowRun = z.infer<typeof startedWorkflowRunSchema>;
 
 export interface TailWorkflowRunOptions {
   abortSignal?: AbortSignal;
@@ -22,19 +25,7 @@ export interface TailWorkflowRunOptions {
   workflowRunId: string;
 }
 
-export interface WorkflowRunResult {
-  completedAt?: string;
-  createdAt: string;
-  result: {
-    sessionId: string;
-    finishReason: string;
-    usage?: {
-      inputTokens?: number;
-      outputTokens?: number;
-    };
-  };
-  startedAt?: string;
-}
+export type WorkflowRunResult = z.infer<typeof workflowRunResultSchema>;
 
 export function resolveAppUrl(): string {
   return (process.env.TRIAGE_APP_URL ?? DEFAULT_APP_URL).replace(/\/+$/, "");
@@ -70,8 +61,8 @@ export async function requestApp(
 
 function jsonErrorField(body: string): string | undefined {
   try {
-    const parsed = JSON.parse(body) as { error?: unknown };
-    return typeof parsed.error === "string" ? parsed.error : undefined;
+    const parsed = errorResponseSchema.safeParse(JSON.parse(body));
+    return parsed.success ? parsed.data.error : undefined;
   } catch {}
 }
 
@@ -108,22 +99,13 @@ export async function startWorkflowRun({
     );
   }
 
-  const body = (await response.json()) as {
-    convexRunId?: unknown;
-    workflowRunId?: unknown;
-  };
-  const convexRunId =
-    typeof body.convexRunId === "string" ? body.convexRunId : undefined;
-  const workflowRunId =
-    typeof body.workflowRunId === "string" ? body.workflowRunId : undefined;
-
-  if (!(convexRunId && workflowRunId)) {
-    throw new Error(
-      `The triage app did not return run ids for ${jiraKey}: ${JSON.stringify(body)}`
-    );
+  const parsed = startedWorkflowRunSchema.safeParse(await response.json());
+  if (!parsed.success) {
+    throw new Error(`The triage app did not return run ids for ${jiraKey}`, {
+      cause: parsed.error,
+    });
   }
-
-  return { convexRunId, workflowRunId };
+  return parsed.data;
 }
 
 export async function tailWorkflowRun({
@@ -175,13 +157,10 @@ export async function fetchWorkflowRunResult({
       `Reading workflow result ${workflowRunId} failed (${response.status}): ${await responseError(response)}`
     );
   }
-  return (await response.json()) as WorkflowRunResult;
+  return workflowRunResultSchema.parse(await response.json());
 }
 
-export interface TriageRunRecord {
-  artifacts: Array<Doc<"artifacts"> & { url: string | null }>;
-  run: Omit<Doc<"triageRuns">, "workflowCapabilityHash">;
-}
+export type TriageRunRecord = z.infer<typeof triageRunRecordSchema>;
 
 export async function fetchTriageRunRecord({
   appUrl,
@@ -201,5 +180,5 @@ export async function fetchTriageRunRecord({
       `Reading triage run ${convexRunId} failed (${response.status}): ${await responseError(response)}`
     );
   }
-  return (await response.json()) as TriageRunRecord;
+  return triageRunRecordSchema.parse(await response.json());
 }

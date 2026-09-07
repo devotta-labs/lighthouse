@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { type AuthUser, authUserSchema } from "../src/auth-user";
 
 import { components } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
@@ -8,20 +9,12 @@ import { requireRole } from "./authHelpers";
 const role = v.union(v.literal("admin"), v.literal("user"));
 const PAGE_SIZE = 200;
 
-interface AuthUser {
-  _id: string;
-  createdAt: number;
-  email: string;
-  name: string;
-  role?: string | null;
-}
-
 async function listAuthUsers(ctx: Parameters<typeof requireRole>[0]) {
   const result = await ctx.runQuery(components.betterAuth.adapter.findMany, {
     model: "user",
     paginationOpts: { cursor: null, numItems: PAGE_SIZE },
   });
-  return result.page as AuthUser[];
+  return authUserSchema.array().parse(result.page);
 }
 
 function toMember(user: AuthUser) {
@@ -149,7 +142,7 @@ export const promoteToAdmin = internalMutation({
         },
       ],
     });
-    const user = (users.page as AuthUser[])[0];
+    const user = authUserSchema.array().parse(users.page)[0];
     if (!user) {
       throw new Error("User not found");
     }

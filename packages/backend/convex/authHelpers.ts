@@ -1,4 +1,5 @@
 import type { GenericCtx } from "@convex-dev/better-auth";
+import { authUserSchema } from "../src/auth-user";
 import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
@@ -8,6 +9,7 @@ type AuthContext = Pick<QueryCtx, "auth">;
 type RunAuthContext = Pick<QueryCtx, "db">;
 
 const AUTH_USER_LOOKUP_BATCH_SIZE = 100;
+const userNamesSchema = authUserSchema.pick({ _id: true, name: true }).array();
 
 const batches = <T>(values: readonly T[], size: number): T[][] => {
   const result: T[][] = [];
@@ -35,9 +37,7 @@ export async function authUserNames(
       })
     )
   );
-  const users = pages.flatMap(
-    (page) => page.page as Array<{ _id: string; name: string }>
-  );
+  const users = pages.flatMap((page) => userNamesSchema.parse(page.page));
   return new Map(users.map((user) => [user._id, user.name]));
 }
 

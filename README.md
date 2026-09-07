@@ -1,24 +1,18 @@
 # Lighthouse
 
-This is a Next.js monorepo template with shadcn/ui.
+Lighthouse helps team members triage DHIS2 tickets with AI agents. Domain terms
+and product behavior are described in [CONTEXT.md](CONTEXT.md).
 
-## Adding components
+- `apps/web`: Next.js pages, UI, and durable triage and workbench workflows.
+- `packages/backend`: Convex schema, queries, mutations, and shared backend clients.
+- `packages/agent-runtime`: execution harnesses and sandbox infrastructure.
+- `packages/dhis2-agent-core`: DHIS2 sandbox setup and the skill registry.
+- `packages/triage-agent` and `packages/workbench-agent`: agent prompts and tools.
+- `packages/harbor-evals`: evaluation tasks, adapters, and graders.
+- `packages/ui`: shared UI components used by the web app.
 
-To add components to your app, run the following command at the root of your `web` app:
-
-```bash
-pnpm dlx shadcn@latest add button -c apps/web
-```
-
-This will place the ui components in the `packages/ui/src/components` directory.
-
-## Using components
-
-To use the components in your app, import them from the `ui` package.
-
-```tsx
-import { Button } from "@workspace/ui/components/button"
-```
+Run `pnpm check`, `pnpm typecheck`, and `pnpm test` from the repository root.
+`pnpm build` builds the web app and evaluation graders.
 
 ## Development
 

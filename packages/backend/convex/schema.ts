@@ -271,6 +271,8 @@ export default defineSchema({
     finishedAt: v.optional(v.number()),
     index: v.number(),
     prompt: v.string(),
+    // SDK-owned persisted JSON. Validate with resumeSessionStateSchema on both
+    // write and read; expose the parsed type through workflowData.
     resumeFrom: v.optional(v.any()),
     runId: v.id("workbenchRuns"),
     startedAt: v.number(),

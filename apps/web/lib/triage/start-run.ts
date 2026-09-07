@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { api } from "@workspace/backend/convex/_generated/api";
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import {
   assertVercelAuth,
   buildTriagePrompt,
@@ -15,9 +16,8 @@ import {
   verifierSessionId,
 } from "@workspace/triage-agent";
 import { start } from "workflow/api";
-
 import { getToken } from "@/lib/auth-server";
-import { authenticatedTriageConvexClient } from "@/lib/triage/convex";
+import { convexClient } from "@/lib/convex";
 import {
   authorizeHarborApiKey,
   startHarborTriageRun,
@@ -30,7 +30,7 @@ const JIRA_KEY_PATTERN = /^DHIS2-\d+$/;
 export type StartTriageRunResult =
   | {
       ok: true;
-      convexRunId: string;
+      convexRunId: Id<"triageRuns">;
       workflowRunId: string;
     }
   | { ok: false; error: string };
@@ -57,7 +57,7 @@ export async function startTriageRun(
       return { error: "Not authenticated", ok: false };
     }
 
-    const client = authenticatedTriageConvexClient(authToken ?? "");
+    const client = convexClient(authToken);
     // Check before credential-pool access, Jira requests, or workflow startup.
     // The later Convex mutation still enforces its own access boundary.
     const authorized = options.harborApiKey

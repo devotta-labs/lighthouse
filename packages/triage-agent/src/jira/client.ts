@@ -1,3 +1,7 @@
+import { type JiraIssue, jiraAgentIssueSchema } from "@workspace/backend/jira";
+
+export type { JiraIssue } from "@workspace/backend/jira";
+
 import {
   type Dhis2Attachment,
   planAttachmentFiles,
@@ -11,28 +15,6 @@ const JIRA_HEADERS = {
   "X-Force-Accept-Language": "true",
 };
 
-export interface JiraIssue {
-  fields: {
-    summary: string;
-    description?: unknown;
-    issuetype?: { name?: string };
-    versions?: Array<{ name?: string }>;
-    attachment?: Array<{
-      filename: string;
-      mimeType: string;
-      size: number;
-      content: string;
-    }>;
-    comment?: {
-      comments?: Array<{
-        author?: { displayName?: string };
-        body?: unknown;
-      }>;
-    };
-  };
-  key: string;
-}
-
 export async function fetchIssue(jiraKey: string): Promise<JiraIssue> {
   const url = new URL(`${JIRA_BASE_URL}/rest/api/3/issue/${jiraKey}`);
   url.searchParams.set(
@@ -43,7 +25,7 @@ export async function fetchIssue(jiraKey: string): Promise<JiraIssue> {
   if (!response.ok) {
     throw new Error(`Jira fetch for ${jiraKey} failed: ${response.status}`);
   }
-  return (await response.json()) as JiraIssue;
+  return jiraAgentIssueSchema.parse(await response.json());
 }
 
 export function issueDescription(issue: JiraIssue): string {

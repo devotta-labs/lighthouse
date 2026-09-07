@@ -1,8 +1,7 @@
 import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-
+import { idSchema } from "@workspace/backend/validation";
 import { getToken } from "@/lib/auth-server";
-import { workbenchConvexClient } from "@/lib/workbench/convex";
+import { convexClient } from "@/lib/convex";
 
 export async function DELETE(
   _request: Request,
@@ -14,10 +13,9 @@ export async function DELETE(
   }
   const { turnId } = await params;
   try {
-    await workbenchConvexClient(token).mutation(
-      api.workbenchRuns.removeQueuedTurn,
-      { turnId: turnId as Id<"workbenchTurns"> }
-    );
+    await convexClient(token).mutation(api.workbenchRuns.removeQueuedTurn, {
+      turnId: idSchema("workbenchTurns").parse(turnId),
+    });
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json({ error: String(error) }, { status: 400 });

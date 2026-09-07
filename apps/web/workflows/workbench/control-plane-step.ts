@@ -5,12 +5,7 @@ import {
   readWorkbenchCodexAuth,
   stopWorkbenchSandbox,
 } from "@workspace/workbench-agent";
-import {
-  workbenchConvexClient,
-  workbenchCredentialPool,
-  workbenchRunId,
-  workbenchTurnId,
-} from "@/lib/workbench/convex";
+import { codexCredentialPool, convexClient } from "@/lib/convex";
 import {
   createWorkflowCapability,
   launchPromotedWorkbenchTurns,
@@ -25,9 +20,9 @@ export async function completeWorkbenchTurn(
   if (!state.resumeFrom) {
     throw new Error("Workbench turn finished without resumable session state");
   }
-  const client = workbenchConvexClient();
+  const client = convexClient();
   const data = await client.query(api.workbenchRuns.workflowData, {
-    turnId: workbenchTurnId(input.turnId),
+    turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
   const nextCapability = createWorkflowCapability();
@@ -35,7 +30,7 @@ export async function completeWorkbenchTurn(
     nextWorkflowCapabilityHash: nextCapability.hash,
     nextWorkflowCapabilityToken: nextCapability.token,
     resumeFrom: state.resumeFrom,
-    turnId: workbenchTurnId(input.turnId),
+    turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
   if (!completion.completed) {
@@ -45,7 +40,7 @@ export async function completeWorkbenchTurn(
   if (completion.nextTurnId && completion.nextWorkflowToken) {
     const launch = await launchPromotedWorkbenchTurns(
       client,
-      workbenchRunId(input.convexRunId),
+      input.convexRunId,
       completion.nextTurnId,
       completion.nextWorkflowToken
     );
@@ -54,15 +49,13 @@ export async function completeWorkbenchTurn(
   if (data.run.harness === "codex") {
     const codexAuthJson = await readWorkbenchCodexAuth(input.convexRunId);
     if (codexAuthJson) {
-      await workbenchCredentialPool().checkpoint(
-        workbenchRunId(input.convexRunId),
+      await codexCredentialPool().checkpoint(
+        input.convexRunId,
         codexAuthJson,
         !activeNextTurn
       );
     } else if (!activeNextTurn) {
-      await workbenchCredentialPool().releaseRun(
-        workbenchRunId(input.convexRunId)
-      );
+      await codexCredentialPool().releaseRun(input.convexRunId);
     }
   }
 }
@@ -72,24 +65,24 @@ export async function failWorkbenchTurn(
   error: string
 ): Promise<void> {
   "use step";
-  const client = workbenchConvexClient();
+  const client = convexClient();
   const status = await client.query(api.workbenchRuns.turnStatus, {
-    turnId: workbenchTurnId(input.turnId),
+    turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
   if (status !== "queued" && status !== "running" && status !== "failed") {
     return;
   }
   const data = await client.query(api.workbenchRuns.workflowData, {
-    turnId: workbenchTurnId(input.turnId),
+    turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
   if (status === "running") {
     if (data.run.harness === "codex") {
       const authJson = await readWorkbenchCodexAuth(input.convexRunId);
       if (authJson) {
-        await workbenchCredentialPool().checkpoint(
-          workbenchRunId(input.convexRunId),
+        await codexCredentialPool().checkpoint(
+          input.convexRunId,
           authJson,
           false
         );
@@ -104,13 +97,13 @@ export async function failWorkbenchTurn(
     error,
     nextWorkflowCapabilityHash: nextCapability.hash,
     nextWorkflowCapabilityToken: nextCapability.token,
-    turnId: workbenchTurnId(input.turnId),
+    turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
   if (failure.nextTurnId && failure.nextWorkflowToken) {
     const launch = await launchPromotedWorkbenchTurns(
       client,
-      workbenchRunId(input.convexRunId),
+      input.convexRunId,
       failure.nextTurnId,
       failure.nextWorkflowToken
     );
@@ -119,24 +112,22 @@ export async function failWorkbenchTurn(
     }
   }
   if (data.run.harness === "codex") {
-    await workbenchCredentialPool().releaseRun(
-      workbenchRunId(input.convexRunId)
-    );
+    await codexCredentialPool().releaseRun(input.convexRunId);
   }
 }
 
 export async function workbenchTurnStatus(input: WorkbenchTurnWorkflowInput) {
   "use step";
-  return await workbenchConvexClient().query(api.workbenchRuns.turnStatus, {
-    turnId: workbenchTurnId(input.turnId),
+  return await convexClient().query(api.workbenchRuns.turnStatus, {
+    turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
 }
 
 export async function workbenchWorkflowData(input: WorkbenchTurnWorkflowInput) {
   "use step";
-  return await workbenchConvexClient().query(api.workbenchRuns.workflowData, {
-    turnId: workbenchTurnId(input.turnId),
+  return await convexClient().query(api.workbenchRuns.workflowData, {
+    turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
 }

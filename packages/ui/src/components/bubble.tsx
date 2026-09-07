@@ -4,16 +4,6 @@ import { cn } from "@workspace/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
-function BubbleGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("flex min-w-0 flex-col gap-2", className)}
-      data-slot="bubble-group"
-      {...props}
-    />
-  );
-}
-
 const bubbleVariants = cva(
   "group/bubble relative flex w-fit min-w-0 max-w-[80%] flex-col gap-1 data-[variant=ghost]:max-w-full data-[align=end]:self-end group-data-[align=end]/message:self-end",
   {
@@ -84,44 +74,4 @@ function BubbleContent({
   });
 }
 
-const bubbleReactionsVariants = cva(
-  "absolute z-10 flex w-fit shrink-0 items-center justify-center gap-1 rounded-none bg-muted px-1.5 py-0.5 text-xs ring-2 ring-card has-[button]:p-0",
-  {
-    defaultVariants: {
-      align: "end",
-      side: "bottom",
-    },
-    variants: {
-      align: {
-        end: "right-3",
-        start: "left-3",
-      },
-      side: {
-        bottom: "bottom-0 translate-y-3/4",
-        top: "top-0 -translate-y-3/4",
-      },
-    },
-  }
-);
-
-function BubbleReactions({
-  side = "bottom",
-  align = "end",
-  className,
-  ...props
-}: React.ComponentProps<"div"> & {
-  align?: "start" | "end";
-  side?: "top" | "bottom";
-}) {
-  return (
-    <div
-      className={cn(bubbleReactionsVariants({ align, side }), className)}
-      data-align={align}
-      data-side={side}
-      data-slot="bubble-reactions"
-      {...props}
-    />
-  );
-}
-
-export { Bubble, BubbleContent, BubbleGroup, BubbleReactions };
+export { Bubble, BubbleContent };

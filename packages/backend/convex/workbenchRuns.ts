@@ -1,27 +1,41 @@
 import { v } from "convex/values";
+import { resumeSessionStateSchema } from "../src/resume-state";
 
 import { WORKBENCH_LIMITS } from "../src/workbench";
-import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
-import {
-  httpAction,
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import {
   authUserNames,
   requireRole,
   requireWorkbenchTurnCapability,
 } from "./authHelpers";
 import { executionHarnessProvider } from "./schema";
+import { ARTIFACT_LIMIT, safeArtifact } from "./workbench/artifacts";
+import { consumeUploads, deleteTurnAttachments } from "./workbench/attachments";
+import {
+  cancelIdleStop,
+  firstQueuedTurn,
+  nextTurnIndex,
+  prepareNextTurn,
+  promoteNextTurn,
+  TURN_LIMIT,
+  transitionToIdle,
+} from "./workbench/turnState";
 
-const IDLE_STOP_DELAY_MS = 30 * 60 * 1000;
+// Keep the existing Convex addresses for clients and in-flight workflows.
+export {
+  authorizeArtifactUpload,
+  commitArtifactUpload,
+  uploadArtifact,
+} from "./workbench/artifacts";
+export {
+  finalizeAttachmentUpload,
+  generateAttachmentUploadUrl,
+} from "./workbench/attachments";
+
 const RUN_LIST_LIMIT = 100;
-const TURN_LIMIT = 200;
-const ARTIFACT_LIMIT = 200;
+
 const validatePrompt = (rawPrompt: string): string => {
   const prompt = rawPrompt.trim();
   if (!prompt) {
@@ -33,35 +47,6 @@ const validatePrompt = (rawPrompt: string): string => {
     );
   }
   return prompt;
-};
-
-interface ArtifactMetadataInput {
-  displayName: string;
-  fileName: string;
-  fileType: string;
-}
-
-const validateArtifactMetadata = ({
-  displayName: rawDisplayName,
-  fileName: rawFileName,
-  fileType: rawFileType,
-}: ArtifactMetadataInput): ArtifactMetadataInput => {
-  const displayName = rawDisplayName.trim();
-  const fileName = rawFileName.trim();
-  const fileType = rawFileType.trim();
-  if (
-    !(
-      fileName &&
-      fileName.length <= WORKBENCH_LIMITS.fileNameCharacters &&
-      displayName &&
-      displayName.length <= 120 &&
-      fileType &&
-      fileType.length <= 200
-    )
-  ) {
-    throw new Error("Artifact metadata is invalid");
-  }
-  return { displayName, fileName, fileType };
 };
 
 const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
@@ -92,19 +77,6 @@ const safeTurn = (turn: Doc<"workbenchTurns">) => ({
   workflowRunId: turn.workflowRunId,
 });
 
-const safeArtifact = async (
-  ctx: Pick<QueryCtx, "storage">,
-  artifact: Doc<"artifacts">
-) => ({
-  _creationTime: artifact._creationTime,
-  _id: artifact._id,
-  displayName: artifact.displayName,
-  fileName: artifact.fileName,
-  fileType: artifact.fileType,
-  runId: artifact.runId,
-  url: await ctx.storage.getUrl(artifact.storageId),
-});
-
 const memberNamesForRuns = async (
   ctx: QueryCtx,
   runs: readonly Doc<"workbenchRuns">[]
@@ -113,177 +85,6 @@ const memberNamesForRuns = async (
     ctx,
     runs.filter((run) => !run.startedByName).map((run) => run.startedByUserId)
   );
-
-async function nextTurnIndex(
-  ctx: Pick<MutationCtx, "db">,
-  runId: Id<"workbenchRuns">
-): Promise<number> {
-  const latest = await ctx.db
-    .query("workbenchTurns")
-    .withIndex("by_runId", (q) => q.eq("runId", runId))
-    .order("desc")
-    .first();
-  const index = (latest?.index ?? 0) + 1;
-  if (index > TURN_LIMIT) {
-    throw new Error(`A Workbench run supports at most ${TURN_LIMIT} turns`);
-  }
-  return index;
-}
-
-async function cancelIdleStop(
-  ctx: Pick<MutationCtx, "scheduler">,
-  run: Doc<"workbenchRuns">
-): Promise<void> {
-  if (run.idleStopScheduledId) {
-    await ctx.scheduler.cancel(run.idleStopScheduledId).catch(() => undefined);
-  }
-}
-
-async function transitionToIdle(
-  ctx: MutationCtx,
-  run: Doc<"workbenchRuns">,
-  now: number
-): Promise<void> {
-  const scheduledId = await ctx.scheduler.runAfter(
-    IDLE_STOP_DELAY_MS,
-    internal.workbenchLifecycleActions.stopIdleSandbox,
-    { idleSince: now, runId: run._id }
-  );
-  await ctx.db.patch(run._id, {
-    cleanupError: undefined,
-    codexAuthJson: undefined,
-    externalSandboxName: undefined,
-    idleStopScheduledId: scheduledId,
-    lastTurnFinishedAt: now,
-    sandboxState: undefined,
-    status: "idle",
-    workflowCapabilityHash: undefined,
-  });
-}
-
-async function firstQueuedTurn(
-  ctx: Pick<MutationCtx, "db">,
-  runId: Id<"workbenchRuns">
-): Promise<Doc<"workbenchTurns"> | null> {
-  return await ctx.db
-    .query("workbenchTurns")
-    .withIndex("by_runId_and_status_and_index", (q) =>
-      q.eq("runId", runId).eq("status", "queued")
-    )
-    .order("asc")
-    .first();
-}
-
-async function promoteNextTurn(
-  ctx: MutationCtx,
-  run: Doc<"workbenchRuns">,
-  workflowCapabilityHash: string,
-  workflowCapabilityToken: string,
-  now: number
-): Promise<Id<"workbenchTurns"> | null> {
-  const next = await firstQueuedTurn(ctx, run._id);
-  if (!next) {
-    await transitionToIdle(ctx, run, now);
-    return null;
-  }
-  await ctx.db.patch(next._id, {
-    startedAt: now,
-    status: "running",
-    workflowCapabilityHash,
-    workflowCapabilityToken,
-  });
-  await ctx.db.patch(run._id, {
-    cleanupError: undefined,
-    codexAuthJson: undefined,
-    externalSandboxName: undefined,
-    idleStopScheduledId: undefined,
-    lastTurnFinishedAt: now,
-    sandboxState: undefined,
-    status: "running",
-    workflowCapabilityHash: undefined,
-  });
-  return next._id;
-}
-
-async function prepareNextTurn(
-  ctx: MutationCtx,
-  run: Doc<"workbenchRuns">,
-  workflowCapabilityHash: string,
-  workflowCapabilityToken: string,
-  now: number
-): Promise<Id<"workbenchTurns"> | null> {
-  const next = await firstQueuedTurn(ctx, run._id);
-  if (!next) {
-    await transitionToIdle(ctx, run, now);
-    return null;
-  }
-  await ctx.db.patch(next._id, {
-    workflowCapabilityHash,
-    workflowCapabilityToken,
-  });
-  await ctx.db.patch(run._id, {
-    cleanupError: undefined,
-    idleStopScheduledId: undefined,
-    status: "queued",
-  });
-  return next._id;
-}
-
-async function consumeUploads(
-  ctx: MutationCtx,
-  ownerUserId: string,
-  uploadIds: readonly Id<"workbenchUploads">[]
-): Promise<NonNullable<Doc<"workbenchTurns">["attachments"]>> {
-  if (uploadIds.length > WORKBENCH_LIMITS.attachmentsPerTurn) {
-    throw new Error(
-      `A turn supports at most ${WORKBENCH_LIMITS.attachmentsPerTurn} attachments`
-    );
-  }
-  if (new Set(uploadIds).size !== uploadIds.length) {
-    throw new Error("Duplicate attachments are not allowed");
-  }
-
-  const attachments: NonNullable<Doc<"workbenchTurns">["attachments"]> = [];
-  for (const uploadId of uploadIds) {
-    const upload = await ctx.db.get(uploadId);
-    if (
-      !(
-        upload &&
-        upload.ownerUserId === ownerUserId &&
-        upload.status === "ready" &&
-        upload.storageId
-      )
-    ) {
-      throw new Error("Attachment does not belong to the current user");
-    }
-    const metadata = await ctx.db.system.get("_storage", upload.storageId);
-    if (!metadata || metadata.size !== upload.size) {
-      throw new Error("Attachment metadata is invalid");
-    }
-    attachments.push({
-      fileName: upload.fileName,
-      storageId: upload.storageId,
-      uploadId: upload._id,
-    });
-  }
-  const consumedAt = Date.now();
-  for (const uploadId of uploadIds) {
-    await ctx.db.patch(uploadId, { consumedAt, status: "consumed" });
-  }
-  return attachments;
-}
-
-async function deleteTurnAttachments(
-  ctx: MutationCtx,
-  turn: Doc<"workbenchTurns">
-): Promise<void> {
-  for (const attachment of turn.attachments ?? []) {
-    await ctx.storage.delete(attachment.storageId);
-    if (attachment.uploadId) {
-      await ctx.db.delete(attachment.uploadId);
-    }
-  }
-}
 
 export const list = query({
   args: {},
@@ -296,15 +97,14 @@ export const list = query({
     const names = await memberNamesForRuns(ctx, runs);
     return {
       currentUserId: user._id,
-      runs: runs.map((run) => ({
-        ...safeRun(
+      runs: runs.map((run) =>
+        safeRun(
           run,
           run.startedByName ??
             names.get(run.startedByUserId) ??
             "Unknown member"
-        ),
-        canManage: true,
-      })),
+        )
+      ),
     };
   },
 });
@@ -340,7 +140,6 @@ export const get = query({
       artifacts: await Promise.all(
         artifacts.map(async (artifact) => await safeArtifact(ctx, artifact))
       ),
-      canManage: true,
       run: safeRun(run, startedByName),
       turns: turnsDescending.reverse().map(safeTurn),
     };
@@ -356,90 +155,6 @@ export const streamInfo = query({
       return null;
     }
     return { index: turn.index, workflowRunId: turn.workflowRunId };
-  },
-});
-
-export const generateAttachmentUploadUrl = mutation({
-  args: {
-    contentType: v.string(),
-    fileName: v.string(),
-    size: v.number(),
-  },
-  handler: async (ctx, args) => {
-    const user = await requireRole(ctx, "admin");
-    const fileName = args.fileName.trim();
-    if (!(fileName && fileName.length <= WORKBENCH_LIMITS.fileNameCharacters)) {
-      throw new Error("Attachment filename is invalid");
-    }
-    if (
-      !(
-        Number.isInteger(args.size) &&
-        args.size > 0 &&
-        args.size <= WORKBENCH_LIMITS.attachmentBytes
-      )
-    ) {
-      throw new Error("Attachment size is invalid");
-    }
-    const contentType = args.contentType.trim() || "application/octet-stream";
-    if (contentType.length > 200) {
-      throw new Error("Attachment content type is invalid");
-    }
-    const createdAt = Date.now();
-    const uploadId = await ctx.db.insert("workbenchUploads", {
-      contentType,
-      createdAt,
-      fileName,
-      ownerUserId: user._id,
-      size: args.size,
-      status: "pending",
-    });
-    return { uploadId, uploadUrl: await ctx.storage.generateUploadUrl() };
-  },
-});
-
-export const finalizeAttachmentUpload = mutation({
-  args: {
-    storageId: v.id("_storage"),
-    uploadId: v.id("workbenchUploads"),
-  },
-  handler: async (ctx, args) => {
-    const user = await requireRole(ctx, "admin");
-    const upload = await ctx.db.get(args.uploadId);
-    if (
-      !(
-        upload &&
-        upload.ownerUserId === user._id &&
-        upload.status === "pending"
-      )
-    ) {
-      throw new Error("Attachment upload is not available");
-    }
-    const [metadata, existing] = await Promise.all([
-      ctx.db.system.get("_storage", args.storageId),
-      ctx.db
-        .query("workbenchUploads")
-        .withIndex("by_storageId", (q) => q.eq("storageId", args.storageId))
-        .unique(),
-    ]);
-    if (existing) {
-      throw new Error("Attachment storage object has already been claimed");
-    }
-    if (
-      !(
-        metadata &&
-        metadata._creationTime >= upload.createdAt &&
-        metadata.size === upload.size &&
-        metadata.size <= WORKBENCH_LIMITS.attachmentBytes &&
-        (!metadata.contentType || metadata.contentType === upload.contentType)
-      )
-    ) {
-      throw new Error("Uploaded attachment does not match its reservation");
-    }
-    await ctx.db.patch(args.uploadId, {
-      status: "ready",
-      storageId: args.storageId,
-    });
-    return { uploadId: args.uploadId };
   },
 });
 
@@ -724,7 +439,9 @@ export const workflowData = query({
       .order("desc")
       .first();
     return {
-      resumeFrom: previousFinished?.resumeFrom,
+      resumeFrom: resumeSessionStateSchema
+        .optional()
+        .parse(previousFinished?.resumeFrom),
       run: {
         databaseName: run.databaseName,
         dumpUrl: run.dumpUrl,
@@ -804,7 +521,7 @@ export const completeTurn = mutation({
     const now = Date.now();
     await ctx.db.patch(turn._id, {
       finishedAt: now,
-      resumeFrom: args.resumeFrom,
+      resumeFrom: resumeSessionStateSchema.parse(args.resumeFrom),
       status: "finished",
     });
     const nextTurnId = await promoteNextTurn(
@@ -940,7 +657,7 @@ export const end = mutation({
       throw new Error("Run not found");
     }
     if (run.status === "ended") {
-      return { harness: run.harness, workflowRunIds: [] as string[] };
+      return { harness: run.harness, workflowRunIds: [] };
     }
     await cancelIdleStop(ctx, run);
     const turns = await ctx.db
@@ -1031,147 +748,4 @@ export const remove = mutation({
     }
     await ctx.db.delete(args.runId);
   },
-});
-
-export const authorizeArtifactUpload = internalQuery({
-  args: {
-    turnId: v.id("workbenchTurns"),
-    workflowToken: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const turn = await requireWorkbenchTurnCapability(
-      ctx,
-      args.turnId,
-      args.workflowToken
-    );
-    if (turn.status !== "running") {
-      throw new Error("Artifacts can only be added to a running turn");
-    }
-    return true;
-  },
-});
-
-export const commitArtifactUpload = internalMutation({
-  args: {
-    displayName: v.string(),
-    fileName: v.string(),
-    fileType: v.string(),
-    storageId: v.id("_storage"),
-    turnId: v.id("workbenchTurns"),
-    workflowToken: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const turn = await requireWorkbenchTurnCapability(
-      ctx,
-      args.turnId,
-      args.workflowToken
-    );
-    if (turn.status !== "running") {
-      throw new Error("Artifacts can only be added to a running turn");
-    }
-    const artifactMetadata = validateArtifactMetadata(args);
-    const [metadata, existing] = await Promise.all([
-      ctx.db.system.get("_storage", args.storageId),
-      ctx.db
-        .query("artifacts")
-        .withIndex("by_runId", (q) => q.eq("runId", turn.runId))
-        .take(ARTIFACT_LIMIT),
-    ]);
-    if (
-      !(
-        metadata &&
-        metadata.size > 0 &&
-        metadata.size <= WORKBENCH_LIMITS.attachmentBytes &&
-        (!metadata.contentType || metadata.contentType === args.fileType)
-      )
-    ) {
-      throw new Error("Artifact is missing or too large");
-    }
-    if (existing.length >= ARTIFACT_LIMIT) {
-      throw new Error(`A run supports at most ${ARTIFACT_LIMIT} artifacts`);
-    }
-    return await ctx.db.insert("artifacts", {
-      ...artifactMetadata,
-      runId: turn.runId,
-      storageId: args.storageId,
-    });
-  },
-});
-
-const bearerToken = (request: Request): string | null => {
-  const authorization = request.headers.get("authorization");
-  return authorization?.startsWith("Bearer ")
-    ? authorization.slice("Bearer ".length).trim() || null
-    : null;
-};
-
-export const uploadArtifact = httpAction(async (ctx, request) => {
-  const url = new URL(request.url);
-  const turnId = url.searchParams.get("turnId");
-  const workflowToken = bearerToken(request);
-  const rawMetadata = {
-    displayName: url.searchParams.get("displayName") ?? "",
-    fileName: url.searchParams.get("fileName") ?? "",
-    fileType: request.headers.get("content-type") ?? "",
-  };
-  if (!(turnId && workflowToken)) {
-    return Response.json({ error: "Not authenticated" }, { status: 401 });
-  }
-
-  let artifactMetadata: ArtifactMetadataInput;
-  try {
-    artifactMetadata = validateArtifactMetadata(rawMetadata);
-    const authorized: boolean = await ctx.runQuery(
-      internal.workbenchRuns.authorizeArtifactUpload,
-      {
-        turnId: turnId as Id<"workbenchTurns">,
-        workflowToken,
-      }
-    );
-    if (!authorized) {
-      throw new Error("Not authenticated");
-    }
-  } catch {
-    return Response.json({ error: "Not authenticated" }, { status: 401 });
-  }
-
-  const declaredSize = Number(request.headers.get("content-length"));
-  if (
-    Number.isFinite(declaredSize) &&
-    declaredSize > WORKBENCH_LIMITS.attachmentBytes
-  ) {
-    return Response.json({ error: "Artifact is too large" }, { status: 413 });
-  }
-  const bytes = await request.arrayBuffer();
-  if (
-    bytes.byteLength === 0 ||
-    bytes.byteLength > WORKBENCH_LIMITS.attachmentBytes
-  ) {
-    return Response.json(
-      { error: "Artifact is empty or too large" },
-      { status: 413 }
-    );
-  }
-
-  const storageId = await ctx.storage.store(
-    new Blob([bytes], { type: artifactMetadata.fileType })
-  );
-  try {
-    const artifactId: Id<"artifacts"> = await ctx.runMutation(
-      internal.workbenchRuns.commitArtifactUpload,
-      {
-        ...artifactMetadata,
-        storageId,
-        turnId: turnId as Id<"workbenchTurns">,
-        workflowToken,
-      }
-    );
-    return Response.json({ artifactId }, { status: 201 });
-  } catch {
-    await ctx.storage.delete(storageId);
-    return Response.json(
-      { error: "Artifact could not be recorded" },
-      { status: 409 }
-    );
-  }
 });

@@ -75,7 +75,19 @@ test("Harbor sends its Better Auth key without a bearer fallback", async () => {
     }
     return Response.json({
       artifacts: [],
-      run: { _id: "run-1", status: "queued" },
+      run: {
+        _id: "run-1",
+        _creationTime: 1,
+        harness: "claude-code",
+        ticketId: "ticket-1",
+        ticketSnapshot: {
+          summary: "Ticket",
+          description: "",
+          affectedVersions: [],
+          comments: [],
+        },
+        status: "queued",
+      },
     });
   };
 

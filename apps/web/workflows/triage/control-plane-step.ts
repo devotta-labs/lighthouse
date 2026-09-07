@@ -1,49 +1,45 @@
 import { api } from "@workspace/backend/convex/_generated/api";
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { FatalError } from "workflow";
-
-import {
-  triageCodexCredentialPool,
-  triageConvexClient,
-  triageRunId,
-} from "@/lib/triage/convex";
+import { codexCredentialPool, convexClient } from "@/lib/convex";
 
 export type TriageStage = "verifier" | "triage";
 
 export async function startTriageStage(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   workflowToken: string,
   stage: TriageStage
 ): Promise<void> {
   "use step";
-  await triageConvexClient().mutation(api.runs.startStage, {
-    runId: triageRunId(convexRunId),
+  await convexClient().mutation(api.runs.startStage, {
+    runId: convexRunId,
     stage,
     workflowToken,
   });
 }
 
 export async function completeTriageStage(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   workflowToken: string,
   stage: TriageStage
 ): Promise<void> {
   "use step";
-  await triageConvexClient().mutation(api.runs.completeStage, {
-    runId: triageRunId(convexRunId),
+  await convexClient().mutation(api.runs.completeStage, {
+    runId: convexRunId,
     stage,
     workflowToken,
   });
 }
 
 export async function requireVerifierVerdict(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   workflowToken: string,
   jiraKey: string
 ): Promise<"passed" | "failed"> {
   "use step";
-  const data = await triageConvexClient().query(api.runs.getWorkflowData, {
-    runId: triageRunId(convexRunId),
+  const data = await convexClient().query(api.runs.getWorkflowData, {
+    runId: convexRunId,
     workflowToken,
   });
   if (!data.verifierVerdict) {
@@ -55,13 +51,13 @@ export async function requireVerifierVerdict(
 }
 
 export async function requireTriageResult(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   workflowToken: string,
   jiraKey: string
 ): Promise<void> {
   "use step";
-  const data = await triageConvexClient().query(api.runs.getWorkflowData, {
-    runId: triageRunId(convexRunId),
+  const data = await convexClient().query(api.runs.getWorkflowData, {
+    runId: convexRunId,
     workflowToken,
   });
   if (!data.result) {
@@ -72,37 +68,37 @@ export async function requireTriageResult(
 }
 
 export async function finalizeGatedRun(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   workflowToken: string
 ): Promise<void> {
   "use step";
-  await triageConvexClient().mutation(api.runs.finalizeGated, {
-    runId: triageRunId(convexRunId),
+  await convexClient().mutation(api.runs.finalizeGated, {
+    runId: convexRunId,
     workflowToken,
   });
 }
 
 export async function finalizeTriageRun(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   workflowToken: string
 ): Promise<void> {
   "use step";
-  await triageConvexClient().mutation(api.runs.finalizeTriage, {
-    runId: triageRunId(convexRunId),
+  await convexClient().mutation(api.runs.finalizeTriage, {
+    runId: convexRunId,
     workflowToken,
   });
 }
 
 export async function releaseExecutionCredential(
-  convexRunId: string,
+  convexRunId: Id<"triageRuns">,
   harness: ExecutionHarnessProvider
 ): Promise<void> {
   "use step";
   if (harness !== "codex") {
     return;
   }
-  const runId = triageRunId(convexRunId);
-  const pool = triageCodexCredentialPool();
+  const runId = convexRunId;
+  const pool = codexCredentialPool();
   const credential = await pool.acquire(runId);
   if (credential) {
     await pool.release(runId, credential);
