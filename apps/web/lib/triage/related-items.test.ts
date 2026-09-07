@@ -3,7 +3,7 @@ import test from "node:test";
 
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
 
-import { relatedItemGrade, relatedItemGroups } from "./related-items";
+import { relatedItemCategory, relatedItemGroups } from "./related-items";
 
 type Verdict = NonNullable<Doc<"triageRuns">["verifierVerdict"]>;
 const base = {
@@ -50,7 +50,7 @@ test("historical community duplicates retain their original widget and confidenc
   assert.deepEqual(groups[0]?.items[0], legacy.relatedItems[0]);
   const first = legacy.relatedItems[0];
   assert.ok(first);
-  assert.equal(relatedItemGrade(first), null);
+  assert.equal(relatedItemCategory(first), null);
 });
 
 test("new runs show Related A–C and use distinct criteria for the same letter", () => {
@@ -86,8 +86,36 @@ test("new runs show Related A–C and use distinct criteria for the same letter"
   const [duplicate, , analogue] = current.relatedItems;
   assert.ok(duplicate);
   assert.ok(analogue);
-  assert.equal(relatedItemGrade(duplicate)?.label, "Incomplete match");
-  assert.equal(relatedItemGrade(analogue)?.label, "Concrete analogue");
+  assert.equal(relatedItemCategory(duplicate)?.label, "Incomplete evidence");
+  assert.equal(relatedItemCategory(analogue)?.label, "Concrete analogue");
+});
+
+test("duplicate C stays in Potential duplicates with its distinct conflict explanation", () => {
+  const conflict = {
+    ...reference,
+    grade: "C",
+    relation: "potential_duplicate",
+    source: "jira",
+    url: "https://dhis2.atlassian.net/browse/DHIS2-4681",
+    rationale: "Both reports fail on the same saved table.",
+    conflictingEvidence:
+      "The symptoms match, but the reports claim different causes that remain unverified.",
+  } as const;
+  const groups = relatedItemGroups({
+    ...base,
+    rubricVersion: 1,
+    sources: [],
+    relatedItems: [conflict],
+  });
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0]?.title, "Potential duplicates");
+  assert.deepEqual(groups[0]?.items, [conflict]);
+  assert.equal(relatedItemCategory(conflict)?.label, "Conflicting evidence");
+  assert.equal(
+    relatedItemCategory({ ...reference, grade: "C", relation: "related" })
+      ?.label,
+    "Useful context"
+  );
 });
 
 test("empty and skipped verifier runs do not create empty widgets", () => {

@@ -53,7 +53,7 @@ The verifier's structured output for one run: the gate outcome, a one-line summa
 _Avoid_: verifier result, verifier report, validation result
 
 **Related item**:
-A ticket, community post, branch, pull request, commit, or other useful reference carried on the verifier verdict. For new runs, potential duplicates are other Jira tickets graded A (matching report) or B (incomplete match, with explicit missing evidence). Related items are graded A (direct connection), B (concrete analogue), or C (useful context with a specific practical use). Each item explains the evidence and material differences or uncertainty. Grades describe the relationship, not a confirmed duplicate, cause, or fix. Historical verdicts retain their confidence labels and original placement. See `docs/verifier-reference-grading.md`.
+A ticket, community post, branch, pull request, commit, or other useful reference carried on the verifier verdict. For new runs, potential duplicates are other Jira tickets categorized as A (matching report, probably a duplicate), B (incomplete evidence), or C (conflicting evidence). B and C explain what prevents an A conclusion; C takes precedence when evidence is both missing and conflicting. Related items are categorized as A (direct connection), B (concrete analogue), or C (useful context with a specific practical use). Each item explains the evidence and material differences or uncertainty. Letters categorize the relationship, not a confirmed duplicate, cause, or fix. Historical verdicts retain their confidence labels and original placement. See `docs/verifier-reference-grading.md`.
 _Avoid_: duplicate (unconfirmed until a human judges it), duplicate candidate (too narrow for the collection)
 
 **Source**:

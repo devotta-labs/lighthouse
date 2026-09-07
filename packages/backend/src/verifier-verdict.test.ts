@@ -96,6 +96,88 @@ test("incomplete duplicate matches require explicit nonempty missing evidence", 
   );
 });
 
+test("B accepts decisive missing information beyond reproduction steps", () => {
+  const input = verdict([
+    {
+      ...duplicate,
+      grade: "B",
+      missingEvidence:
+        "The earlier report does not establish whether its proposed fix was released.",
+    },
+  ]);
+  assert.deepEqual(validateGradedVerifierVerdict(input, "DHIS2-22013"), input);
+});
+
+test("C accepts different symptoms or different claimed causes with explicit conflicting evidence", () => {
+  const examples = [
+    {
+      rationale: "Both reports identify the same failing subtotal calculation.",
+      conflictingEvidence:
+        "One report shows NaN totals; the other shows an error dialog. It is unresolved whether the same defect produces both outcomes.",
+    },
+    {
+      rationale:
+        "Both reports show NaN for the same saved pivot table and metrics.",
+      conflictingEvidence:
+        "One report attributes the failure to parsing; the other attributes it to aggregation. Neither cause is verified, and the second report lacks a trace.",
+    },
+  ];
+  for (const example of examples) {
+    const input = verdict([{ ...duplicate, ...example, grade: "C" }]);
+    assert.deepEqual(
+      validateGradedVerifierVerdict(input, "DHIS2-22013"),
+      input
+    );
+    assert.deepEqual(convexToZod(verifierVerdict).parse(input), input);
+  }
+});
+
+test("C requires an explicit conflict and remains restricted to other Jira tickets", () => {
+  for (const conflictingEvidence of [undefined, "", "   "]) {
+    assert.equal(
+      gradedRelatedItemSchema.safeParse({
+        ...duplicate,
+        grade: "C",
+        conflictingEvidence,
+      }).success,
+      false
+    );
+  }
+  const candidate = {
+    ...duplicate,
+    grade: "C",
+    conflictingEvidence: "The reports claim different unverified causes.",
+  };
+  assert.equal(
+    gradedRelatedItemSchema.safeParse({
+      ...candidate,
+      source: "community",
+      url: community.url,
+    }).success,
+    false
+  );
+  assert.equal(
+    gradedRelatedItemSchema.safeParse({
+      ...candidate,
+      url: community.url,
+    }).success,
+    false
+  );
+  assert.throws(
+    () =>
+      validateGradedVerifierVerdict(
+        verdict([
+          {
+            ...candidate,
+            url: "https://dhis2.atlassian.net/browse/DHIS2-22013",
+          },
+        ]),
+        "DHIS2-22013"
+      ),
+    /current Jira ticket/
+  );
+});
+
 test("a concrete analogue and useful documentation are accepted in Related", () => {
   const analogue = {
     ...duplicate,
@@ -201,11 +283,12 @@ test("storage accepts historical verdicts without changing their confidence or p
   );
 });
 
-test("the agent schema exports the required grade B evidence in JSON Schema", () => {
+test("the agent schema exports the required B and C evidence in JSON Schema", () => {
   const schema = z.toJSONSchema(gradedVerifierVerdictSchema, {
     target: "draft-7",
   });
   const json = JSON.stringify(schema);
   assert.match(json, /missingEvidence/);
+  assert.match(json, /conflictingEvidence/);
   assert.doesNotMatch(json, /"confidence"/);
 });

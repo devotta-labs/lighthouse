@@ -32,7 +32,7 @@ import { RunResultCard } from "@/components/run-result-card";
 import { formatDuration } from "@/lib/format-duration";
 import {
   type RelatedItem,
-  relatedItemGrade,
+  relatedItemCategory,
   relatedItemGroups,
 } from "@/lib/triage/related-items";
 import {
@@ -56,7 +56,7 @@ const CONFIDENCE_STYLES = {
   medium: "bg-muted text-muted-foreground",
 } as const;
 
-const GRADE_STYLES = {
+const CATEGORY_STYLES = {
   A: "bg-amber-500/10 text-amber-700 dark:text-amber-500",
   B: "bg-muted text-foreground",
   C: "bg-muted text-foreground",
@@ -93,11 +93,11 @@ function relatedItemDisplayTitle({
 
 function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
   const { rationale, snippet, source, title, url } = item;
-  const grading = relatedItemGrade(item);
+  const category = relatedItemCategory(item);
   const badge = "grade" in item ? item.grade : item.confidence;
   const badgeStyle =
     "grade" in item
-      ? GRADE_STYLES[item.grade]
+      ? CATEGORY_STYLES[item.grade]
       : CONFIDENCE_STYLES[item.confidence];
   const [open, setOpen] = useState(false);
   const contentId = useId();
@@ -135,15 +135,15 @@ function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
 
   return (
     <motion.div layout="position" transition={DISCLOSURE_TRANSITION}>
-      {grading ? (
+      {category ? (
         <Tooltip>
           <TooltipTrigger render={trigger} />
           <TooltipContent>
             <span>
               <strong>
-                {grading.grade} · {grading.label}.
+                {category.grade} · {category.label}.
               </strong>{" "}
-              {grading.criteria}
+              {category.criteria}
             </span>
           </TooltipContent>
         </Tooltip>
@@ -168,6 +168,12 @@ function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
                 <p className="text-muted-foreground text-xs leading-relaxed">
                   <span className="font-medium">Missing evidence:</span>{" "}
                   {item.missingEvidence}
+                </p>
+              )}
+              {"conflictingEvidence" in item && (
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  <span className="font-medium">Conflicting evidence:</span>{" "}
+                  {item.conflictingEvidence}
                 </p>
               )}
               {snippet && (

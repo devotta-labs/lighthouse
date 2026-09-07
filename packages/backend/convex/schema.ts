@@ -130,6 +130,11 @@ const gradedVerifierVerdict = legacyVerifierVerdict
           missingEvidence: v.string(),
         }),
         v.object({
+          ...duplicateReferenceFields,
+          grade: v.literal("C"),
+          conflictingEvidence: v.string(),
+        }),
+        v.object({
           ...gradedReferenceFields,
           grade: v.union(v.literal("A"), v.literal("B"), v.literal("C")),
           relation: v.literal("related"),

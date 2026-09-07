@@ -12,7 +12,7 @@ const referenceFields = {
     .trim()
     .min(1)
     .describe(
-      "At most two short ASD-STE100 sentences and 40 words. State the matching evidence, any material difference or uncertainty, and the practical use. Choose the grade from these facts."
+      "At most two short ASD-STE100 sentences and 40 words. State the matching evidence, any material difference or uncertainty, and the practical use. Choose the category that best explains these facts. For potential duplicates, state the concrete basis for suspecting the same problem."
     ),
   snippet: z
     .string()
@@ -44,7 +44,18 @@ export const gradedRelatedItemSchema = z.union([
       .trim()
       .min(1)
       .describe(
-        "The specific decisive reproduction condition missing from one report. Missing information, never a known contradiction."
+        "The missing information that prevents a probable-duplicate conclusion, and which report lacks it. If material conflicting evidence also exists, choose C instead."
+      ),
+  }),
+  z.object({
+    ...duplicateFields,
+    grade: z.literal("C"),
+    conflictingEvidence: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        "The material differences or conflicting claims that prevent an A conclusion. Explain what remains unresolved, including missing information when relevant. A confirmed separate defect belongs in Related."
       ),
   }),
   z.object({

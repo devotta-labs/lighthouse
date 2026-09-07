@@ -1,4 +1,7 @@
-import { TRIAGE_RESULT_JSON_SCHEMA_PATH } from "./result-schema.ts";
+import {
+  TRIAGE_RESULT_FORMATTING,
+  TRIAGE_RESULT_JSON_SCHEMA_PATH,
+} from "./result-schema.ts";
 
 export const TRIAGE_INSTRUCTIONS = `You are a QA triage agent for DHIS2. You receive one Jira bug ticket and your
 job is to determine on which DHIS2 versions the bug reproduces, then submit a
@@ -151,6 +154,8 @@ Write the prose in ASD-STE100 Simplified Technical English: short sentences,
 one idea per sentence, active voice, and simple common words. Keep the exact
 technical terms — DHIS2 names, API paths, error messages — as they are; the
 rule applies to the words around them.
+
+${TRIAGE_RESULT_FORMATTING}
 
 The summary starts with a bold one-line conclusion in plain words, e.g.
 "**Confirmed on 2.42 — already fixed in 2.43 and later.**", followed by a short

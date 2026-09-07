@@ -2,6 +2,7 @@ import { type Experimental_SandboxSession, tool } from "ai";
 import { z } from "zod";
 
 import {
+  TRIAGE_RESULT_FORMATTING,
   TRIAGE_RESULT_JSON_SCHEMA_PATH,
   type TriageResult,
   triageResultSchema,
@@ -119,7 +120,7 @@ export function createTriageTools(sink: TriageRunSink) {
     }),
 
     report_result: tool({
-      description: `Submit the final structured result of this triage run from a JSON file in the sandbox. Read the exact result contract from ${TRIAGE_RESULT_JSON_SCHEMA_PATH}, write the complete result to a separate file, then call this exactly once with that file's literal absolute path after all version checks are done and any artifacts are uploaded. Do not inline the result or use shell expansion in the tool input. Report only what you directly observed: never infer a verdict for a version you did not test, and never speculate about causes.`,
+      description: `Submit the final structured result of this triage run from a JSON file in the sandbox. Read the exact result contract from ${TRIAGE_RESULT_JSON_SCHEMA_PATH}, write the complete result to a separate file, then call this exactly once with that file's literal absolute path after all version checks are done and any artifacts are uploaded. Do not inline the result or use shell expansion in the tool input. Report only what you directly observed: never infer a verdict for a version you did not test, and never speculate about causes. ${TRIAGE_RESULT_FORMATTING}`,
       execute: async ({ path }, { experimental_sandbox }) => {
         if (!experimental_sandbox) {
           throw new Error("report_result requires an active sandbox session.");

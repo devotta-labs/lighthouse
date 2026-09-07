@@ -1,19 +1,24 @@
 export const VERIFIER_RUBRIC_VERSION = 1;
 
-export const DUPLICATE_GRADES = {
+export const DUPLICATE_CATEGORIES = {
   A: {
     label: "Matching report",
     criteria:
-      "Same affected feature or operation, same observable failure, and matching reproduction conditions. No unresolved material contradiction.",
+      "Reports describe the same problem, with enough supporting evidence and no material conflict. Probably a duplicate.",
   },
   B: {
-    label: "Incomplete match",
+    label: "Incomplete evidence",
     criteria:
-      "Same affected feature or operation and same specific failure, but a decisive reproduction condition is missing. No known contradiction. State the missing evidence explicitly.",
+      "Reports may describe the same problem, but missing information prevents a conclusion.",
+  },
+  C: {
+    label: "Conflicting evidence",
+    criteria:
+      "Evidence suggests the same problem, but meaningful differences or conflicting claims remain unresolved.",
   },
 } as const;
 
-export const RELATED_GRADES = {
+export const RELATED_CATEGORIES = {
   A: {
     label: "Direct connection",
     criteria:
