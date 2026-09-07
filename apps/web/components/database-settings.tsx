@@ -38,6 +38,7 @@ import type { Preloaded } from "convex/react";
 import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { CodexSettings } from "@/components/codex-settings";
 
 const LEADING_SLASH = /^\//;
 
@@ -59,12 +60,19 @@ const dumpPath = (dumpUrl: string): string => {
 
 export function DatabaseSettings({
   preloadedDatabases,
+  preloadedCodexCredentials,
+  preloadedCodexLogin,
 }: {
   preloadedDatabases: Preloaded<typeof api.databases.list>;
+  preloadedCodexCredentials: Preloaded<typeof api.codexCredentials.list>;
+  preloadedCodexLogin: Preloaded<typeof api.codexCredentials.latestLogin>;
 }) {
   const databases = usePreloadedAuthQuery(preloadedDatabases) ?? [];
   const addDatabase = useMutation(api.databases.add);
   const removeDatabase = useMutation(api.databases.remove);
+  const [section, setSection] = useState<"databases" | "harnesses">(
+    "databases"
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-4">
@@ -76,106 +84,124 @@ export function DatabaseSettings({
       </header>
       <div className="flex flex-col gap-8 md:grid md:grid-cols-[160px_1fr]">
         <nav aria-label="Settings sections" className="flex flex-col gap-0.5">
-          <span className="border-foreground border-l-2 bg-accent/50 px-3 py-1.5 font-medium text-sm">
+          <button
+            aria-current={section === "databases" ? "page" : undefined}
+            className={`border-l-2 px-3 py-1.5 text-left text-sm ${section === "databases" ? "border-foreground bg-accent/50 font-medium" : "border-transparent text-muted-foreground"}`}
+            onClick={() => setSection("databases")}
+            type="button"
+          >
             Databases
-          </span>
-          <span className="border-transparent border-l-2 px-3 py-1.5 text-muted-foreground text-sm">
+          </button>
+          <button
+            aria-current={section === "harnesses" ? "page" : undefined}
+            className={`border-l-2 px-3 py-1.5 text-left text-sm ${section === "harnesses" ? "border-foreground bg-accent/50 font-medium" : "border-transparent text-muted-foreground"}`}
+            onClick={() => setSection("harnesses")}
+            type="button"
+          >
             Harnesses
-          </span>
+          </button>
           <span className="border-transparent border-l-2 px-3 py-1.5 text-muted-foreground text-sm">
             Sandboxes
           </span>
         </nav>
-        <section className="flex min-w-0 flex-col gap-3">
-          <TooltipProvider>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {databases.map((database) => (
-                <div
-                  className="flex flex-col gap-2.5 border p-4"
-                  key={database._id}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <DatabaseIcon className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="truncate font-medium text-sm">
-                        {database.name}
-                      </span>
-                    </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            aria-label={`Actions for ${database.name}`}
-                            className="-mt-1.5 -mr-2"
-                            size="icon"
-                            variant="ghost"
-                          />
-                        }
-                      >
-                        <DotsThreeIcon weight="bold" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          onClick={() => {
-                            navigator.clipboard
-                              .writeText(database.dumpUrl)
-                              .then(() => toast.success("Dump URL copied"))
-                              .catch(() => toast.error("Could not copy URL"));
-                          }}
+        {section === "harnesses" ? (
+          <CodexSettings
+            preloadedCredentials={preloadedCodexCredentials}
+            preloadedLogin={preloadedCodexLogin}
+          />
+        ) : (
+          <section className="flex min-w-0 flex-col gap-3">
+            <TooltipProvider>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {databases.map((database) => (
+                  <div
+                    className="flex flex-col gap-2.5 border p-4"
+                    key={database._id}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <DatabaseIcon className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate font-medium text-sm">
+                          {database.name}
+                        </span>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              aria-label={`Actions for ${database.name}`}
+                              className="-mt-1.5 -mr-2"
+                              size="icon"
+                              variant="ghost"
+                            />
+                          }
                         >
-                          Copy dump URL
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onClick={() => {
-                            removeDatabase({ databaseId: database._id }).catch(
-                              (error: unknown) =>
+                          <DotsThreeIcon weight="bold" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              navigator.clipboard
+                                .writeText(database.dumpUrl)
+                                .then(() => toast.success("Dump URL copied"))
+                                .catch(() => toast.error("Could not copy URL"));
+                            }}
+                          >
+                            Copy dump URL
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={() => {
+                              removeDatabase({
+                                databaseId: database._id,
+                              }).catch((error: unknown) =>
                                 toast.error("Could not remove database", {
                                   description: String(error),
                                 })
-                            );
-                          }}
-                        >
-                          Remove
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                              );
+                            }}
+                          >
+                            Remove
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                      <LinkSimpleIcon className="size-3.5 shrink-0" />
+                      <span
+                        className="truncate font-mono text-xs"
+                        title={database.dumpUrl}
+                      >
+                        {dumpPath(database.dumpUrl)}
+                      </span>
+                    </div>
+                    <div className="flex justify-end">
+                      <Tooltip>
+                        <TooltipTrigger
+                          aria-label={database.addedByName}
+                          render={
+                            <Avatar size="sm">
+                              <AvatarFallback>
+                                {initialsOf(database.addedByName)}
+                              </AvatarFallback>
+                            </Avatar>
+                          }
+                        />
+                        <TooltipContent>{database.addedByName}</TooltipContent>
+                      </Tooltip>
+                    </div>
                   </div>
-                  <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                    <LinkSimpleIcon className="size-3.5 shrink-0" />
-                    <span
-                      className="truncate font-mono text-xs"
-                      title={database.dumpUrl}
-                    >
-                      {dumpPath(database.dumpUrl)}
-                    </span>
-                  </div>
-                  <div className="flex justify-end">
-                    <Tooltip>
-                      <TooltipTrigger
-                        aria-label={database.addedByName}
-                        render={
-                          <Avatar size="sm">
-                            <AvatarFallback>
-                              {initialsOf(database.addedByName)}
-                            </AvatarFallback>
-                          </Avatar>
-                        }
-                      />
-                      <TooltipContent>{database.addedByName}</TooltipContent>
-                    </Tooltip>
-                  </div>
-                </div>
-              ))}
-              <AddDatabaseDialog
-                onAdd={async (database) => {
-                  await addDatabase(database);
-                  toast.success("Database added");
-                }}
-              />
-            </div>
-          </TooltipProvider>
-        </section>
+                ))}
+                <AddDatabaseDialog
+                  onAdd={async (database) => {
+                    await addDatabase(database);
+                    toast.success("Database added");
+                  }}
+                />
+              </div>
+            </TooltipProvider>
+          </section>
+        )}
       </div>
     </div>
   );

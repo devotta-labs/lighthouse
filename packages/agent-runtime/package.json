@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./codex-login": "./src/harness/codex/login.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

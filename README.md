@@ -169,3 +169,9 @@ Better Auth stores its hashed record, supports expiry and revocation, and
 enforces the requested permission on every Harbor API call. Workflow execution
 uses a separate random capability bound to one Convex run;
 `CODEX_CREDENTIAL_POOL_SECRET` is used only for the Codex credential pool.
+
+Administrators can connect ChatGPT subscriptions in **Settings → Harnesses**.
+Lighthouse uses Codex's native device-code login and adds the connection to the
+shared pool without a manual credential-file upload. See
+[ChatGPT sign-in for Codex](docs/codex-chatgpt-auth.md) for setup, the native
+protocol, and the planned move to individual subscriptions.
