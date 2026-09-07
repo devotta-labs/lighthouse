@@ -9,7 +9,6 @@ import {
   TerminalWindowIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
-import { api } from "@workspace/backend/convex/_generated/api";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,18 +31,17 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@workspace/ui/components/sidebar";
-import { useQuery } from "convex/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useCurrentUser } from "@/components/auth-boundary";
 import { authClient } from "@/lib/auth-client";
 
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { isMobile } = useSidebar();
-  const { data: session } = authClient.useSession();
-  const userRole = useQuery(api.users.myRole);
+  const currentUser = useCurrentUser();
 
   async function signOut() {
     await authClient.signOut();
@@ -93,7 +91,7 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        {userRole === "admin" && (
+        {currentUser.role === "admin" && (
           <SidebarGroup>
             <SidebarGroupLabel>Admin</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -138,14 +136,12 @@ export function AppSidebar() {
                 render={<SidebarMenuButton className="h-auto py-2" size="lg" />}
               >
                 <div className="flex size-6 items-center justify-center bg-sidebar-accent font-semibold text-[10px]">
-                  {session?.user.name?.slice(0, 1).toUpperCase() ?? "L"}
+                  {currentUser.name.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1 text-left">
-                  <span className="block truncate">
-                    {session?.user.name ?? "Lighthouse Operator"}
-                  </span>
+                  <span className="block truncate">{currentUser.name}</span>
                   <span className="block truncate text-[10px] text-muted-foreground">
-                    {session?.user.email}
+                    {currentUser.email}
                   </span>
                 </div>
                 <CaretUpDownIcon className="ml-auto" />
@@ -159,10 +155,10 @@ export function AppSidebar() {
                   <DropdownMenuLabel>
                     <div className="flex flex-col">
                       <span className="truncate font-medium text-foreground">
-                        {session?.user.name ?? "Lighthouse Operator"}
+                        {currentUser.name}
                       </span>
                       <span className="truncate text-[10px]">
-                        {session?.user.email}
+                        {currentUser.email}
                       </span>
                     </div>
                   </DropdownMenuLabel>

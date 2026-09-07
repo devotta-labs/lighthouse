@@ -6,6 +6,8 @@ import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { workbenchRunSink } from "./convex";
 
 it("uploads artifacts through the capability endpoint without accepting a storage id", async () => {
+  const originalSiteUrl = process.env.NEXT_PUBLIC_CONVEX_SITE_URL;
+  process.env.NEXT_PUBLIC_CONVEX_SITE_URL = "https://test.convex.site";
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -38,5 +40,10 @@ it("uploads artifacts through the capability endpoint without accepting a storag
     assert.equal(artifactId, "artifact-1");
   } finally {
     globalThis.fetch = originalFetch;
+    if (originalSiteUrl === undefined) {
+      delete process.env.NEXT_PUBLIC_CONVEX_SITE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_CONVEX_SITE_URL = originalSiteUrl;
+    }
   }
 });

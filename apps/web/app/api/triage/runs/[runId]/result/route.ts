@@ -1,17 +1,17 @@
 import type { HarnessWorkflowFinalResult } from "@ai-sdk/workflow-harness";
 import { getRun } from "workflow/api";
 
-import { authorizeTriageRequest } from "@/lib/triage/auth";
+import { authorizeTriageWorkflowRequest } from "@/lib/triage/auth";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  if (!(await authorizeTriageRequest(request, "read"))) {
+  const { runId } = await params;
+  if (!(await authorizeTriageWorkflowRequest(request, runId))) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const { runId } = await params;
   const run = getRun<HarnessWorkflowFinalResult>(runId);
   if (!(await run.exists)) {
     return Response.json(

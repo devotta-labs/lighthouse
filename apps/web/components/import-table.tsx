@@ -28,7 +28,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
-import { useAction } from "convex/react";
+import { useAction, useConvexAuth } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
 import { IssueDialog } from "@/components/issue-dialog";
@@ -114,6 +114,7 @@ function FilterSelect({
 }
 
 export function ImportTable() {
+  const { isAuthenticated } = useConvexAuth();
   const [searchText, setSearchText] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [issueTypes, setIssueTypes] = useState<string[]>(["Bug"]);
@@ -122,12 +123,13 @@ export function ImportTable() {
   const debouncedSearch = useDebounced(searchText, 300);
 
   const { data: filterOptions } = useQuery(
-    convexAction(api.jira.filterOptions, {})
+    convexAction(api.jira.filterOptions, isAuthenticated ? {} : "skip")
   );
 
   const searchIssues = useAction(api.jira.searchIssues);
   const { data, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery({
+      enabled: isAuthenticated,
       queryKey: [
         "jiraIssues",
         debouncedSearch,
@@ -154,7 +156,9 @@ export function ImportTable() {
     fetchNextPage
   );
 
-  const { data: tickets } = useQuery(convexQuery(api.tickets.board, {}));
+  const { data: tickets } = useQuery(
+    convexQuery(api.tickets.board, isAuthenticated ? {} : "skip")
+  );
   const importedKeys = new Set(tickets?.map((ticket) => ticket.jiraKey));
 
   const importTicket = useMutation({

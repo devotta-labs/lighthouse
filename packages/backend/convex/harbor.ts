@@ -145,14 +145,31 @@ export const authorize = httpAction(async (ctx, request) => {
   );
   if (!parsed.success) {
     return Response.json(
-      { error: "Permission must be start or read." },
+      {
+        error:
+          parsed.error.issues[0]?.path[0] === "workflowRunId"
+            ? "Invalid workflow access request."
+            : "Permission must be start or read.",
+      },
       { status: 400 }
     );
   }
-
-  return (await isAuthorized(ctx, apiKey, parsed.data.permission))
-    ? Response.json({ authorized: true })
-    : unauthorized();
+  const body = parsed.data;
+  if (!(await isAuthorized(ctx, apiKey, body.permission))) {
+    return unauthorized();
+  }
+  if (
+    typeof body.workflowRunId === "string" &&
+    !(await ctx.runQuery(internal.runs.hasWorkflowInternal, {
+      workflowRunId: body.workflowRunId,
+    }))
+  ) {
+    return Response.json(
+      { error: "Triage workflow not found." },
+      { status: 404 }
+    );
+  }
+  return Response.json({ authorized: true });
 });
 
 export const startRun = httpAction(async (ctx, request) => {

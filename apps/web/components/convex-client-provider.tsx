@@ -1,33 +1,61 @@
 "use client";
 
-import {
-  type AuthClient,
-  ConvexBetterAuthProvider,
-} from "@convex-dev/better-auth/react";
+import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { ConvexQueryClient } from "@convex-dev/react-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexReactClient } from "convex/react";
+import { useEffect, useRef } from "react";
 
-import { authClient } from "@/lib/auth-client";
+import { authClient, convexBetterAuthClient } from "@/lib/auth-client";
+import { getConvexUrl } from "@/lib/convex-url";
 
-// @ts-expect-error @convex-dev/better-auth 0.12.5 infers useSession as never
-// with better-auth 1.6.25, although this is the client shape its guide creates.
-const convexBetterAuthClient: AuthClient = authClient;
-
-const convex = new ConvexReactClient(
-  process.env.NEXT_PUBLIC_CONVEX_URL ?? "http://127.0.0.1:3210",
-  { initialAuthTokenReuse: true }
-);
-const convexQueryClient = new ConvexQueryClient(convex);
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      queryFn: convexQueryClient.queryFn(),
-      queryKeyHashFn: convexQueryClient.hashFn(),
+function makeClients() {
+  const convex = new ConvexReactClient(getConvexUrl(), {
+    initialAuthTokenReuse: true,
+  });
+  const convexQueryClient = new ConvexQueryClient(convex);
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        queryFn: convexQueryClient.queryFn(),
+        queryKeyHashFn: convexQueryClient.hashFn(),
+      },
     },
-  },
-});
-convexQueryClient.connect(queryClient);
+  });
+  convexQueryClient.connect(queryClient);
+  return { convex, queryClient };
+}
+
+let browserClients: ReturnType<typeof makeClients> | undefined;
+
+function getClients() {
+  if (typeof window === "undefined") {
+    return makeClients();
+  }
+  browserClients ??= makeClients();
+  return browserClients;
+}
+
+function SessionQueryCache({ queryClient }: { queryClient: QueryClient }) {
+  const { data: session, isPending } = authClient.useSession();
+  const userId = session?.user.id ?? null;
+  const previousUserId = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (isPending) {
+      return;
+    }
+    if (
+      previousUserId.current !== undefined &&
+      previousUserId.current !== userId
+    ) {
+      queryClient.clear();
+    }
+    previousUserId.current = userId;
+  }, [isPending, queryClient, userId]);
+
+  return null;
+}
 
 export function ConvexClientProvider({
   children,
@@ -36,13 +64,17 @@ export function ConvexClientProvider({
   children: React.ReactNode;
   initialToken?: string | null;
 }) {
+  const { convex, queryClient } = getClients();
   return (
     <ConvexBetterAuthProvider
       authClient={convexBetterAuthClient}
       client={convex}
       initialToken={initialToken}
     >
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <SessionQueryCache queryClient={queryClient} />
+        {children}
+      </QueryClientProvider>
     </ConvexBetterAuthProvider>
   );
 }

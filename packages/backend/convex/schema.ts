@@ -216,6 +216,7 @@ export default defineSchema({
     verifierVerdict: v.optional(verifierVerdict),
   })
     .index("by_ticketId", ["ticketId"])
+    .index("by_workflowRunId", ["workflowRunId"])
     .index("by_status", ["status"])
     .index("by_harness_and_status", ["harness", "status"]),
 

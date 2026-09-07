@@ -12,6 +12,7 @@ import {
 } from "@workspace/ui/components/dialog";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import { useConvexAuth } from "convex/react";
 import DOMPurify from "dompurify";
 
 const richText = cn(
@@ -65,9 +66,10 @@ export function IssueDialog({
   onImport: () => void;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { isAuthenticated } = useConvexAuth();
   const { data: details, isPending } = useQuery({
     ...convexAction(api.jira.issueDetails, { jiraKey: jiraKey ?? "" }),
-    enabled: jiraKey !== null,
+    enabled: isAuthenticated && jiraKey !== null,
   });
 
   return (

@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 
 import { AuthVisual } from "@/components/auth-visual";
 import { LoginForm } from "@/components/login-form";
-import { isAuthenticated } from "@/lib/auth-server";
+import { getCurrentUser } from "@/lib/current-user-server";
 
 export default async function LoginPage() {
-  if (await isAuthenticated()) {
+  if (await getCurrentUser()) {
     redirect("/triage");
   }
 

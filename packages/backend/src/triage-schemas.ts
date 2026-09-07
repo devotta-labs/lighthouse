@@ -25,9 +25,15 @@ export const triageRunRequestSchema = z.object({
   skipVerifier: z.boolean().optional(),
 });
 
-export const harborAuthorizationSchema = z.object({
-  permission: z.enum(["start", "read"]),
-});
+export const harborAuthorizationSchema = z
+  .object({
+    permission: z.enum(["start", "read"]),
+    workflowRunId: z.string().optional(),
+  })
+  .refine(
+    (body) => body.workflowRunId === undefined || body.permission === "read",
+    { message: "Invalid workflow access request.", path: ["workflowRunId"] }
+  );
 
 export const harborStartRunSchema = z.object({
   harness: executionHarnessProviderSchema,

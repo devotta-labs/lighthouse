@@ -7,12 +7,15 @@ import { responseError } from "@workspace/backend/validation";
 import type { TriageRunRecord } from "@workspace/triage-agent";
 import type { z } from "zod";
 
-const DEFAULT_CONVEX_SITE_URL = "http://127.0.0.1:3211";
+import { getConvexSiteUrl } from "@/lib/convex-url";
 
-function convexSiteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? DEFAULT_CONVEX_SITE_URL
-  ).replace(/\/+$/, "");
+export class HarborRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(`Harbor request failed: ${message}`);
+    this.status = status;
+  }
 }
 
 async function harborServiceRequest(
@@ -20,7 +23,7 @@ async function harborServiceRequest(
   apiKey: string,
   init: RequestInit
 ): Promise<Response> {
-  return await fetch(`${convexSiteUrl()}${path}`, {
+  return await fetch(`${getConvexSiteUrl().replace(/\/+$/, "")}${path}`, {
     ...init,
     cache: "no-store",
     headers: {
@@ -32,13 +35,14 @@ async function harborServiceRequest(
 
 export async function authorizeHarborApiKey(
   apiKey: string,
-  permission: "start" | "read"
+  permission: "start" | "read",
+  workflowRunId?: string
 ): Promise<boolean> {
   const response = await harborServiceRequest(
     "/service/triage/authorize",
     apiKey,
     {
-      body: JSON.stringify({ permission }),
+      body: JSON.stringify({ permission, workflowRunId }),
       headers: { "content-type": "application/json" },
       method: "POST",
     }
@@ -64,8 +68,9 @@ export async function startHarborTriageRun({
     method: "POST",
   });
   if (!response.ok) {
-    throw new Error(
-      `Harbor authorization failed: ${await responseError(response, response.statusText)}`
+    throw new HarborRequestError(
+      response.status,
+      await responseError(response, response.statusText)
     );
   }
   return harborStartRunResponseSchema.parse(await response.json());
@@ -84,8 +89,9 @@ export async function getHarborTriageRun(
     return null;
   }
   if (!response.ok) {
-    throw new Error(
-      `Harbor authorization failed: ${await responseError(response, response.statusText)}`
+    throw new HarborRequestError(
+      response.status,
+      await responseError(response, response.statusText)
     );
   }
   return triageRunRecordSchema.parse(await response.json());

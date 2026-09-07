@@ -1,6 +1,6 @@
 import { triageRunRequestSchema } from "@workspace/backend/triage-schemas";
 
-import { authorizeTriageRequest } from "@/lib/triage/auth";
+import { getTriagePrincipal } from "@/lib/triage/auth";
 import { startTriageRun } from "@/lib/triage/start-run";
 
 export async function POST(request: Request) {
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
-  const principal = await authorizeTriageRequest(request, "start");
+  const principal = await getTriagePrincipal(request);
   if (!principal) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
@@ -36,14 +36,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const started = await startTriageRun(body.jiraKey, body.harness, {
-    harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
-    rerunNote: body.rerunNote,
-    sandboxName: body.sandboxName,
-    skipVerifier: body.skipVerifier,
-  });
+  const started = await startTriageRun(
+    body.jiraKey,
+    body.harness,
+    {
+      harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
+      rerunNote: body.rerunNote,
+      sandboxName: body.sandboxName,
+      skipVerifier: body.skipVerifier,
+    },
+    principal.kind === "user" ? principal.authToken : undefined
+  );
   if (!started.ok) {
-    return Response.json({ error: started.error }, { status: 400 });
+    return Response.json(
+      { error: started.error },
+      {
+        status: started.error === "Not authenticated" ? 401 : 400,
+      }
+    );
   }
 
   return Response.json(

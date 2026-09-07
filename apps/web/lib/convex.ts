@@ -3,11 +3,10 @@ import {
   createConvexClient,
 } from "@workspace/backend/client";
 
+import { getConvexUrl } from "@/lib/convex-url";
+
 export function convexClient(authToken?: string) {
-  return createConvexClient(
-    process.env.CONVEX_URL ?? "http://127.0.0.1:3210",
-    authToken
-  );
+  return createConvexClient(getConvexUrl(), authToken);
 }
 
 export function codexCredentialPool() {

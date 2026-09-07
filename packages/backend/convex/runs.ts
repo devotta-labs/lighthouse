@@ -1,7 +1,9 @@
 import { v } from "convex/values";
 
 import { recordParticipantUserId } from "../src/participants";
-import { mutation, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
+import { authComponent } from "./auth";
 import {
   currentAuthUserId,
   requireAuthenticatedUser,
@@ -21,6 +23,33 @@ const MAX_CONCURRENT_RUNS = {
   "claude-code": 1,
   codex: 1,
 } as const;
+
+async function hasWorkflow(
+  ctx: QueryCtx,
+  workflowRunId: string
+): Promise<boolean> {
+  const run = await ctx.db
+    .query("triageRuns")
+    .withIndex("by_workflowRunId", (q) => q.eq("workflowRunId", workflowRunId))
+    .unique();
+  return run !== null;
+}
+
+export const canAccessWorkflow = query({
+  args: { workflowRunId: v.string() },
+  handler: async (ctx, { workflowRunId }) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    return user ? hasWorkflow(ctx, workflowRunId) : false;
+  },
+  returns: v.boolean(),
+});
+
+// Harbor's HTTP action validates the API key before calling this function.
+export const hasWorkflowInternal = internalQuery({
+  args: { workflowRunId: v.string() },
+  handler: (ctx, { workflowRunId }) => hasWorkflow(ctx, workflowRunId),
+  returns: v.boolean(),
+});
 
 export const get = query({
   args: { runId: v.id("triageRuns") },
