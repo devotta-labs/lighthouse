@@ -1,15 +1,14 @@
 import { api } from "@workspace/backend/convex/_generated/api";
-import { getToken } from "@/lib/auth-server";
 import { convexClient } from "@/lib/convex";
-import { authorizeTriageRequest } from "@/lib/triage/auth";
+import { getTriagePrincipal } from "@/lib/triage/auth";
 import { triageRunId } from "@/lib/triage/convex";
-import { getHarborTriageRun } from "@/lib/triage/harbor";
+import { getHarborTriageRun, HarborRequestError } from "@/lib/triage/harbor";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  const principal = await authorizeTriageRequest(request, "read");
+  const principal = await getTriagePrincipal(request);
   if (!principal) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
@@ -23,12 +22,8 @@ export async function GET(
         : Response.json({ error: "Run not found." }, { status: 404 });
     }
 
-    const token = await getToken();
-    if (!token) {
-      return Response.json({ error: "Not authenticated" }, { status: 401 });
-    }
     const convexRunId = triageRunId(runId);
-    const client = convexClient(token);
+    const client = convexClient(principal.authToken);
     const [run, artifacts] = await Promise.all([
       client.query(api.runs.get, { runId: convexRunId }),
       client.query(api.runs.artifactsForRun, { runId: convexRunId }),
@@ -39,7 +34,7 @@ export async function GET(
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : String(error) },
-      { status: 400 }
+      { status: error instanceof HarborRequestError ? error.status : 400 }
     );
   }
 }

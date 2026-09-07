@@ -18,8 +18,10 @@ import {
 import { start } from "workflow/api";
 import { getToken } from "@/lib/auth-server";
 import { convexClient } from "@/lib/convex";
-
-import { startHarborTriageRun } from "@/lib/triage/harbor";
+import {
+  authorizeHarborApiKey,
+  startHarborTriageRun,
+} from "@/lib/triage/harbor";
 import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
 import { triageWorkflow } from "@/workflows/triage/workflow";
 
@@ -41,21 +43,34 @@ export async function startTriageRun(
     rerunNote?: string;
     sandboxName?: string;
     skipVerifier?: boolean;
-  } = {}
+  } = {},
+  requestAuthToken?: string
 ): Promise<StartTriageRunResult> {
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { error: `Invalid ticket key: ${jiraKey}`, ok: false };
   }
-  const harnessAvailability = await getExecutionHarnessAvailability(harness);
-  if (!harnessAvailability.available) {
-    return { error: harnessAvailability.error, ok: false };
-  }
   try {
-    assertVercelAuth();
-    const authToken = await getToken();
+    const authToken = options.harborApiKey
+      ? undefined
+      : (requestAuthToken ?? (await getToken()));
     if (!(authToken || options.harborApiKey)) {
       return { error: "Not authenticated", ok: false };
     }
+
+    const client = convexClient(authToken);
+    // Check before credential-pool access, Jira requests, or workflow startup.
+    // The later Convex mutation still enforces its own access boundary.
+    const authorized = options.harborApiKey
+      ? await authorizeHarborApiKey(options.harborApiKey, "start")
+      : await client.query(api.users.currentUser, {});
+    if (!authorized) {
+      return { error: "Not authenticated", ok: false };
+    }
+    const harnessAvailability = await getExecutionHarnessAvailability(harness);
+    if (!harnessAvailability.available) {
+      return { error: harnessAvailability.error, ok: false };
+    }
+    assertVercelAuth();
 
     const issue = await fetchIssue(jiraKey);
     const skipVerifier =
@@ -64,7 +79,6 @@ export async function startTriageRun(
     const workflowCapabilityHash = createHash("sha256")
       .update(workflowToken)
       .digest("hex");
-    const client = convexClient(authToken ?? "");
     const { runId } = options.harborApiKey
       ? await startHarborTriageRun({
           apiKey: options.harborApiKey,

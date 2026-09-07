@@ -7,6 +7,7 @@ import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
+import { useConvexAuth } from "convex/react";
 import { useState } from "react";
 import { ArtifactGallery } from "@/components/artifact-gallery";
 import { CollapsibleReportCard } from "@/components/collapsible-report-card";
@@ -84,8 +85,9 @@ function CheckRow({ check }: { check: Check }) {
 }
 
 function ArtifactStrip({ runId }: { runId: Id<"triageRuns"> }) {
+  const { isAuthenticated } = useConvexAuth();
   const { data: artifacts } = useQuery(
-    convexQuery(api.runs.artifactsForRun, { runId })
+    convexQuery(api.runs.artifactsForRun, isAuthenticated ? { runId } : "skip")
   );
 
   if (!artifacts || artifacts.length === 0) {

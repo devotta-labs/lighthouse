@@ -1,35 +1,38 @@
-import { redirect } from "next/navigation";
-
-import { isAuthenticated } from "@/lib/auth-server";
-import { onboardingCompleted } from "@/lib/onboarding-server";
+import { api } from "@workspace/backend/convex/_generated/api";
+import { fetchAuthQuery, getToken } from "@/lib/auth-server";
+import { requireCurrentUser } from "@/lib/current-user-server";
 import { authorizeHarborApiKey } from "@/lib/triage/harbor";
 
 export async function requireTriagePageAuthentication() {
-  const completed = await onboardingCompleted();
-  if (completed === null) {
-    redirect("/login");
-  }
-  if (!completed) {
-    redirect("/onboarding");
-  }
+  return requireCurrentUser();
 }
 
 export type TriagePrincipal =
-  | { kind: "user" }
+  | { kind: "user"; authToken: string }
   | { kind: "harbor"; apiKey: string };
 
-export async function authorizeTriageRequest(
-  request: Request,
-  permission: "start" | "read"
+// Select credentials once. The Convex data operation validates the JWT or API
+// key and its permissions before doing any work; this is not an access check.
+export async function getTriagePrincipal(
+  request: Request
 ): Promise<TriagePrincipal | null> {
-  if (await isAuthenticated()) {
-    return { kind: "user" };
-  }
-
   const apiKey = request.headers.get("x-api-key")?.trim();
-  if (!(apiKey && (await authorizeHarborApiKey(apiKey, permission)))) {
-    return null;
+  if (apiKey) {
+    return { apiKey, kind: "harbor" };
   }
+  const authToken = await getToken();
+  return authToken ? { authToken, kind: "user" } : null;
+}
 
-  return { apiKey, kind: "harbor" };
+// Workflow storage lives outside Convex. Verify both credentials and the
+// triage run before reading a result or opening its stream.
+export async function authorizeTriageWorkflowRequest(
+  request: Request,
+  workflowRunId: string
+): Promise<boolean> {
+  const apiKey = request.headers.get("x-api-key")?.trim();
+  if (apiKey) {
+    return authorizeHarborApiKey(apiKey, "read", workflowRunId);
+  }
+  return fetchAuthQuery(api.runs.canAccessWorkflow, { workflowRunId });
 }

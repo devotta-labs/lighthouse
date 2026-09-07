@@ -5,25 +5,29 @@
   "private": true,
   "scripts": {
     "codex:credential": "node scripts/put-codex-credential.mjs",
-    "dev": "convex dev --run seed:development",
-    "test": "tsx --test src/*.test.ts",
+    "dev": "pnpm --dir ../../apps/web exec convex dev",
+    "test": "tsx --test src/*.test.ts && vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.6.25",
+    "@better-auth/api-key": "1.6.30",
     "@convex-dev/better-auth": "^0.12.5",
     "@convex-dev/migrations": "^0.3.6",
     "@vercel/sandbox": "^2.8.0",
-    "better-auth": "~1.6.25",
-    "convex": "^1.42.3",
-    "convex-helpers": "^0.1.120",
+    "better-auth": "~1.6.30",
+    "convex": "^1.45.0",
+    "convex-helpers": "^0.1.123",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@types/node": "^20.19.41",
+    "@edge-runtime/vm": "^5.0.0",
+    "@types/node": "^24.13.3",
     "@workspace/typescript-config": "workspace:*",
+    "convex-test": "^0.0.56",
     "tsx": "^4.23.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.2.2",
+    "vitest": "^4.1.11"
   },
   "exports": {
     "./convex/_generated/api": "./convex/_generated/api.js",

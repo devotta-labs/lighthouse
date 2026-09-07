@@ -4,11 +4,36 @@ import { test } from "node:test";
 import { jiraAgentIssueSchema, jiraIssueDetailsSchema } from "./jira";
 import { resumeSessionStateSchema } from "./resume-state";
 import {
+  harborAuthorizationSchema,
   harborStartRunSchema,
   triageRunRecordSchema,
   triageRunRequestSchema,
 } from "./triage-schemas";
 import { responseError, storageUploadResponseSchema } from "./validation";
+
+test("preserves workflow access checks in Harbor authorization requests", () => {
+  const workflowRequest = {
+    permission: "read",
+    workflowRunId: "triage-workflow",
+  };
+  assert.deepEqual(
+    harborAuthorizationSchema.parse(workflowRequest),
+    workflowRequest
+  );
+  for (const permission of ["start", "read"]) {
+    assert.deepEqual(harborAuthorizationSchema.parse({ permission }), {
+      permission,
+    });
+  }
+  for (const invalid of [
+    { ...workflowRequest, permission: "start" },
+    { ...workflowRequest, workflowRunId: 42 },
+    { ...workflowRequest, workflowRunId: null },
+    { ...workflowRequest, permission: "other" },
+  ]) {
+    assert.equal(harborAuthorizationSchema.safeParse(invalid).success, false);
+  }
+});
 
 test("rejects malformed triage options before they reach a workflow", () => {
   const valid = {

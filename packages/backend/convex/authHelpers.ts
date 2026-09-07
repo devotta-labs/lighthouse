@@ -56,10 +56,9 @@ export async function requireAuthenticatedUser(ctx: AuthContext) {
 export async function currentAuthUserId(
   ctx: GenericCtx<DataModel>
 ): Promise<string | undefined> {
-  try {
-    const user = await authComponent.getAuthUser(ctx);
-    return user._id;
-  } catch {}
+  // Better Auth's JWT subject is its user ID. Service capabilities have no
+  // user identity; permission checks remain in each public function.
+  return (await ctx.auth.getUserIdentity())?.subject;
 }
 
 export async function requireRole(ctx: GenericCtx<DataModel>, role: "admin") {

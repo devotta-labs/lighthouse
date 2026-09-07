@@ -95,7 +95,7 @@ pnpm --filter @workspace/backend codex:credential \
 ```
 
 For local development, the upload command reads `CONVEX_URL` and
-`CODEX_CREDENTIAL_POOL_SECRET` from `packages/backend/.env.local`, and the
+`CODEX_CREDENTIAL_POOL_SECRET` from `apps/web/.env.local`, and the
 Lighthouse development wrapper configures the same pool secret in local Convex.
 Repeat with a different `CODEX_HOME` for each concurrent slot.
 
