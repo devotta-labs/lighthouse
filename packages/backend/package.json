@@ -37,6 +37,8 @@
     "./client": "./src/client.ts",
     "./validation": "./src/validation.ts",
     "./triage-schemas": "./src/triage-schemas.ts",
+    "./verifier-rubric": "./src/verifier-rubric.ts",
+    "./verifier-verdict": "./src/verifier-verdict.ts",
     "./jira": "./src/jira.ts",
     "./resume-state": "./src/resume-state.ts"
   }

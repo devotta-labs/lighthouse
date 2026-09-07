@@ -2,6 +2,9 @@ import { z } from "zod";
 
 export const TRIAGE_RESULT_JSON_SCHEMA_PATH = "/tmp/triage-result.schema.json";
 
+export const TRIAGE_RESULT_FORMATTING =
+  "Use bold only for the opening conclusion and exceptionally important findings. Keep routine UI labels, control names, dates, settings, and reproduction steps in plain text. Use Markdown headings for section titles and inline code for exact technical evidence.";
+
 const checkSchema = z.object({
   dhis2Version: z
     .string()
@@ -30,7 +33,7 @@ const checkSchema = z.object({
   details: z
     .string()
     .describe(
-      "Markdown with two sections. '### Observed': concrete observations only — exact error messages, response codes, observed vs expected values — plain language first, evidence after; no speculation about causes. '### Environment': two-column markdown table (component, version) with the DHIS2 version and revision, the exact app versions tested, and the Global Shell version. Write the prose in ASD-STE100 Simplified Technical English: short sentences, active voice, simple words; keep technical terms and evidence exact."
+      `Markdown with two sections. '### Observed': concrete observations only — exact error messages, response codes, observed vs expected values — plain language first, evidence after; no speculation about causes. '### Environment': two-column markdown table (component, version) with the DHIS2 version and revision, the exact app versions tested, and the Global Shell version. Write the prose in ASD-STE100 Simplified Technical English: short sentences, active voice, simple words; keep technical terms and evidence exact. ${TRIAGE_RESULT_FORMATTING}`
     ),
 });
 
@@ -43,7 +46,7 @@ export const triageResultSchema = z.object({
   summary: z
     .string()
     .describe(
-      "Markdown: a bold one-line plain-language conclusion, a short factual overview of what was observed across versions, then one '### Steps to reproduce' section with portable steps. State facts and observations only; do not infer root causes or guess at explanations. Write the prose in ASD-STE100 Simplified Technical English: short sentences, active voice, simple words; keep technical terms and evidence exact."
+      `Markdown: a bold one-line plain-language conclusion, a short factual overview of what was observed across versions, then one '### Steps to reproduce' section with portable steps. State facts and observations only; do not infer root causes or guess at explanations. Write the prose in ASD-STE100 Simplified Technical English: short sentences, active voice, simple words; keep technical terms and evidence exact. ${TRIAGE_RESULT_FORMATTING}`
     ),
   checks: z
     .array(checkSchema)

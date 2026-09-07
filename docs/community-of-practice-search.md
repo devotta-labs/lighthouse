@@ -484,6 +484,11 @@ schema.
 
 ### Candidate scoring
 
+The following describes the original retrieval exploration, not the production
+grading policy. New verifier runs use the categorical rubric in
+[Verifier reference grading](verifier-reference-grading.md). Community posts
+always belong in Related, never Potential duplicates.
+
 Increase confidence for:
 
 - The same application or product surface.

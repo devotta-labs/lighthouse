@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 
 import { recordParticipantUserId } from "../src/participants";
+import { validateGradedVerifierVerdict } from "../src/verifier-verdict";
 import type { QueryCtx } from "./_generated/server";
 import { internalQuery, mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
@@ -381,6 +382,13 @@ export const reportVerifierVerdict = mutation({
     }
     if (run.status !== "running" || stages.verifier.status !== "running") {
       throw new Error("The verifier stage is not running");
+    }
+    if ("rubricVersion" in args.verdict) {
+      const ticket = await ctx.db.get(run.ticketId);
+      if (!ticket) {
+        throw new Error("Ticket not found");
+      }
+      validateGradedVerifierVerdict(args.verdict, ticket.jiraKey);
     }
     await ctx.db.patch(args.runId, { verifierVerdict: args.verdict });
   },
