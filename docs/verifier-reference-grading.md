@@ -106,4 +106,9 @@ can still finish. No data migration or backfill is needed.
 Deploy the widened Convex schema and validation before deploying the updated
 verifier writer. Then deploy the app and agent together. The prompt and tooltip
 definitions share `packages/backend/src/verifier-rubric.ts`; validation also checks
-canonical Jira duplicate URLs, required B missing evidence, required C conflicting evidence, and duplicate/self references.
+canonical Jira URLs in both widgets, required B missing evidence, required C
+conflicting evidence, and duplicate/self references. Every widget reference must
+also appear in Sources. Identity checks recognize Jira URL variants (HTTP/HTTPS,
+trailing slash, letter case, query and fragment) and ignore fragments on other
+references, while preserving their query parameters. Validation does not rewrite
+stored URLs or change historical verdicts.

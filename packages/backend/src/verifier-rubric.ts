@@ -39,6 +39,23 @@ export const RELATED_CATEGORIES = {
 export const JIRA_ISSUE_URL_PATTERN =
   /^https:\/\/dhis2\.atlassian\.net\/browse\/([A-Z][A-Z0-9]*-\d+)(?:[?#].*)?$/;
 
+const JIRA_ISSUE_PATH_PATTERN = /^\/browse\/([A-Z][A-Z0-9]*-\d+)\/?$/i;
+
 export function jiraIssueKey(url: string): string | undefined {
-  return JIRA_ISSUE_URL_PATTERN.exec(url)?.[1];
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return;
+  }
+  if (
+    !["http:", "https:"].includes(parsed.protocol) ||
+    parsed.hostname !== "dhis2.atlassian.net" ||
+    parsed.port ||
+    parsed.username ||
+    parsed.password
+  ) {
+    return;
+  }
+  return JIRA_ISSUE_PATH_PATTERN.exec(parsed.pathname)?.[1]?.toUpperCase();
 }

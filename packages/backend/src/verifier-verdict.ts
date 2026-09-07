@@ -22,15 +22,29 @@ const referenceFields = {
   url: z.url(),
 };
 
-const duplicateFields = {
-  ...referenceFields,
-  relation: z.literal("potential_duplicate"),
+const jiraReferenceFields = {
   source: z.literal("jira"),
   url: z
     .url()
     .regex(JIRA_ISSUE_URL_PATTERN)
     .describe(
       "Canonical https://dhis2.atlassian.net/browse/KEY URL of another Jira ticket whose contents you read. Never a community post or the current ticket."
+    ),
+};
+
+const duplicateFields = {
+  ...referenceFields,
+  ...jiraReferenceFields,
+  relation: z.literal("potential_duplicate"),
+};
+
+const relatedFields = {
+  ...referenceFields,
+  grade: z.enum(["A", "B", "C"]),
+  relation: z
+    .literal("related")
+    .describe(
+      "Include only source-supported context adding a concrete fact this ticket lacks. Explain the documented connection, contribution, and important limitation in rationale. Omit speculative usefulness, general topic overlap, and empty backlinks. Categories describe the contribution independently of source type."
     ),
 };
 
@@ -59,14 +73,12 @@ export const gradedRelatedItemSchema = z.union([
       ),
   }),
   z.object({
-    ...referenceFields,
-    grade: z.enum(["A", "B", "C"]),
-    relation: z
-      .literal("related")
-      .describe(
-        "Include only source-supported context adding a concrete fact this ticket lacks. Explain the documented connection, contribution, and important limitation in rationale. Omit speculative usefulness, general topic overlap, and empty backlinks. Categories describe the contribution independently of source type."
-      ),
-    source: z.enum(["jira", "community", "other"]),
+    ...relatedFields,
+    ...jiraReferenceFields,
+  }),
+  z.object({
+    ...relatedFields,
+    source: z.enum(["community", "other"]),
   }),
 ]);
 
@@ -95,26 +107,38 @@ export const gradedVerifierVerdictSchema = z.object({
     ),
 });
 
+function referenceIdentity(value: string): string {
+  const url = new URL(value);
+  url.hash = "";
+  return jiraIssueKey(value) ?? url.href;
+}
+
 export function validateGradedVerifierVerdict(
   value: unknown,
   currentJiraKey: string
 ) {
   const verdict = gradedVerifierVerdictSchema.parse(value);
+  const sources = new Set(
+    verdict.sources.map((source) => referenceIdentity(source.url))
+  );
   const seen = new Set<string>();
   for (const item of verdict.relatedItems) {
     const issueKey = jiraIssueKey(item.url);
     if (issueKey === currentJiraKey) {
       throw new Error("The current Jira ticket belongs only in Sources.");
     }
-    const url = new URL(item.url);
-    url.hash = "";
-    const reference = issueKey ?? url.href;
+    const reference = referenceIdentity(item.url);
     if (seen.has(reference)) {
       throw new Error(
         "List each reference only once across Potential duplicates and Related."
       );
     }
     seen.add(reference);
+  }
+  for (const item of verdict.relatedItems) {
+    if (!sources.has(referenceIdentity(item.url))) {
+      throw new Error(`Include the reference in Sources: ${item.url}`);
+    }
   }
   return verdict;
 }

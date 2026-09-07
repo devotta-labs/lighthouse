@@ -109,6 +109,7 @@ empty values enter this exact totals calculation qualifies; a general Data Visua
 guide or reporting-rate discussion without a relevant passage does not. Keep general
 background out of Related. Do not invent a fallback category or submit D.
 
+Use canonical https://dhis2.atlassian.net/browse/KEY URLs for Jira entries in Related too.
 Use source other for references outside Jira and the Community of Practice. Explain
 supporting evidence and material differences or uncertainty in each rationale.
 Do not infer causation from similar titles or timing alone; distinguish suspected

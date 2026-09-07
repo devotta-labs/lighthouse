@@ -38,7 +38,7 @@ function verdict(relatedItems: unknown[]) {
       "The ticket identifies the metrics, layout, and observed failure.",
     relatedItems,
     rubricVersion: 1,
-    sources: [{ title: community.title, url: community.url }],
+    sources: [duplicate, community].map(({ title, url }) => ({ title, url })),
     summary: "The ticket contains enough information to attempt reproduction.",
   };
 }
@@ -247,6 +247,127 @@ test("a Jira reference cannot occupy both widgets, even with different fragments
 test("Sources can include a reference also in Related", () => {
   const input = verdict([duplicate, community]);
   assert.deepEqual(validateGradedVerifierVerdict(input, "DHIS2-22013"), input);
+});
+
+test("all Jira widget entries require canonical URLs", () => {
+  for (const relation of ["potential_duplicate", "related"]) {
+    for (const url of [
+      `${duplicate.url}/`,
+      duplicate.url.replace("https:", "http:"),
+      duplicate.url.toLowerCase(),
+      community.url,
+    ]) {
+      assert.equal(
+        gradedRelatedItemSchema.safeParse({ ...duplicate, relation, url })
+          .success,
+        false,
+        `${relation}: ${url}`
+      );
+    }
+  }
+});
+
+test("Jira URL variants cannot bypass identity checks under another source type", () => {
+  for (const url of [
+    `${duplicate.url}/`,
+    duplicate.url.replace("https:", "http:"),
+    "https://DHIS2.atlassian.net:443/browse/dhis2-4681/?focusedCommentId=1#comment-1",
+  ]) {
+    const item = { ...community, source: "other", url };
+    assert.throws(
+      () => validateGradedVerifierVerdict(verdict([item]), "DHIS2-4681"),
+      /current Jira ticket/,
+      url
+    );
+    assert.throws(
+      () =>
+        validateGradedVerifierVerdict(
+          verdict([duplicate, item]),
+          "DHIS2-22013"
+        ),
+      /only once/,
+      url
+    );
+  }
+});
+
+test("every widget reference must also appear in Sources", () => {
+  for (const item of [duplicate, community]) {
+    const input = verdict([item]);
+    input.sources = [];
+    assert.throws(
+      () => validateGradedVerifierVerdict(input, "DHIS2-22013"),
+      /Include the reference in Sources/
+    );
+    input.sources = verdict([]).sources.filter(
+      (source) => source.url !== item.url
+    );
+    assert.throws(
+      () => validateGradedVerifierVerdict(input, "DHIS2-22013"),
+      /Include the reference in Sources/
+    );
+  }
+});
+
+test("Sources completeness compares normalized identities without rewriting URLs", () => {
+  for (const url of [
+    `${duplicate.url}/`,
+    duplicate.url.replace("https:", "http:"),
+    "https://DHIS2.atlassian.net:443/browse/dhis2-4681/?focusedCommentId=1#comment-1",
+  ]) {
+    const input = {
+      ...verdict([
+        duplicate,
+        { ...community, url: `${community.url}#reply-2` },
+      ]),
+      sources: [
+        { title: duplicate.title, url },
+        { title: community.title, url: `${community.url}#reply-1` },
+        {
+          title: "Current report",
+          url: "https://dhis2.atlassian.net/browse/DHIS2-22013",
+        },
+      ],
+    };
+    assert.deepEqual(
+      validateGradedVerifierVerdict(input, "DHIS2-22013"),
+      input
+    );
+  }
+});
+
+test("different hosts, issues, and non-Jira query parameters do not satisfy Sources", () => {
+  for (const url of [
+    duplicate.url.replace(
+      "dhis2.atlassian.net",
+      "dhis2.atlassian.net.evil.example"
+    ),
+    duplicate.url.replace(
+      "dhis2.atlassian.net",
+      "dhis2.atlassian.net@community.dhis2.org"
+    ),
+    duplicate.url.replace("4681", "4682"),
+  ]) {
+    assert.throws(
+      () =>
+        validateGradedVerifierVerdict(
+          {
+            ...verdict([duplicate]),
+            sources: [{ title: duplicate.title, url }],
+          },
+          "DHIS2-22013"
+        ),
+      /Include the reference in Sources/
+    );
+  }
+  assert.throws(
+    () =>
+      validateGradedVerifierVerdict(
+        verdict([{ ...community, url: `${community.url}?page=2` }]),
+        "DHIS2-22013"
+      ),
+    /Include the reference in Sources/
+  );
 });
 
 test("storage accepts historical verdicts without changing their confidence or placement", () => {
