@@ -1,11 +1,8 @@
 import { api } from "@workspace/backend/convex/_generated/api";
-
 import { getToken } from "@/lib/auth-server";
+import { convexClient } from "@/lib/convex";
 import { authorizeTriageRequest } from "@/lib/triage/auth";
-import {
-  authenticatedTriageConvexClient,
-  triageRunId,
-} from "@/lib/triage/convex";
+import { triageRunId } from "@/lib/triage/convex";
 import { getHarborTriageRun } from "@/lib/triage/harbor";
 
 export async function GET(
@@ -31,7 +28,7 @@ export async function GET(
       return Response.json({ error: "Not authenticated" }, { status: 401 });
     }
     const convexRunId = triageRunId(runId);
-    const client = authenticatedTriageConvexClient(token);
+    const client = convexClient(token);
     const [run, artifacts] = await Promise.all([
       client.query(api.runs.get, { runId: convexRunId }),
       client.query(api.runs.artifactsForRun, { runId: convexRunId }),

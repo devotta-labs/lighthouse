@@ -15,9 +15,9 @@ import {
   verifierSessionId,
 } from "@workspace/triage-agent";
 import { start } from "workflow/api";
-
 import { getToken } from "@/lib/auth-server";
-import { authenticatedTriageConvexClient } from "@/lib/triage/convex";
+import { convexClient } from "@/lib/convex";
+
 import { startHarborTriageRun } from "@/lib/triage/harbor";
 import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
 import { triageWorkflow } from "@/workflows/triage/workflow";
@@ -63,7 +63,7 @@ export async function startTriageRun(
     const workflowCapabilityHash = createHash("sha256")
       .update(workflowToken)
       .digest("hex");
-    const client = authenticatedTriageConvexClient(authToken ?? "");
+    const client = convexClient(authToken ?? "");
     const { runId } = options.harborApiKey
       ? await startHarborTriageRun({
           apiKey: options.harborApiKey,

@@ -27,7 +27,7 @@ export function AppShell({
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="h-svh min-w-0">
+      <SidebarInset className="h-dvh min-w-0">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator className="mr-2" orientation="vertical" />

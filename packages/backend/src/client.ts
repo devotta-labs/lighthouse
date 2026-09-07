@@ -1,6 +1,6 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import type { ConvexHttpClient } from "convex/browser";
+import { ConvexHttpClient } from "convex/browser";
+import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 
 export interface CodexCredentialLease {
   authJson: string;
@@ -78,3 +78,11 @@ export function createCodexCredentialPool(
 }
 
 export type CodexCredentialPool = ReturnType<typeof createCodexCredentialPool>;
+
+export function createConvexClient(url: string, authToken?: string) {
+  const client = new ConvexHttpClient(url);
+  if (authToken) {
+    client.setAuth(authToken);
+  }
+  return client;
+}

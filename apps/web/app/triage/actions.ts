@@ -7,13 +7,10 @@ import {
   stopExternalTriageSandbox,
 } from "@workspace/triage-agent";
 import { getRun } from "workflow/api";
-
 import { getToken } from "@/lib/auth-server";
+import { convexClient } from "@/lib/convex";
 import { teardownTriageRun } from "@/lib/triage/cancel-run";
-import {
-  authenticatedTriageConvexClient,
-  triageRunId,
-} from "@/lib/triage/convex";
+import { triageRunId } from "@/lib/triage/convex";
 import { startTriageRun } from "@/lib/triage/start-run";
 
 export type StartTriageResult =
@@ -49,7 +46,7 @@ export async function cancelTriage(
       return { error: "Not authenticated", ok: false };
     }
 
-    const client = authenticatedTriageConvexClient(authToken);
+    const client = convexClient(authToken);
     const runId = triageRunId(convexRunId);
     const claim = await client.mutation(api.runs.requestCancellation, {
       runId,

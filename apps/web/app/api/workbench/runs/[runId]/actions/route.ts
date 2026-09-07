@@ -7,12 +7,9 @@ import {
 } from "@workspace/workbench-agent";
 import { getRun } from "workflow/api";
 import { z } from "zod";
-
 import { getToken } from "@/lib/auth-server";
-import {
-  workbenchConvexClient,
-  workbenchCredentialPool,
-} from "@/lib/workbench/convex";
+import { codexCredentialPool, convexClient } from "@/lib/convex";
+
 import { readJsonRequest } from "@/lib/workbench/request-schema";
 import { activateQueuedWorkbenchTurn } from "@/lib/workbench/start-turn";
 
@@ -25,7 +22,7 @@ const checkpointCodex = async (
   if (harness !== "codex") {
     return;
   }
-  const pool = workbenchCredentialPool();
+  const pool = codexCredentialPool();
   const authJson = await readWorkbenchCodexAuth(runId);
   if (authJson) {
     await pool.checkpoint(runId, authJson, false);
@@ -37,7 +34,7 @@ const releaseCodex = async (
   harness: "claude-code" | "codex" | undefined
 ): Promise<void> => {
   if (harness === "codex") {
-    await workbenchCredentialPool().releaseRun(runId);
+    await codexCredentialPool().releaseRun(runId);
   }
 };
 
@@ -64,7 +61,7 @@ export async function POST(
   }
   const { runId: rawRunId } = await params;
   const runId = rawRunId as Id<"workbenchRuns">;
-  const client = workbenchConvexClient(token);
+  const client = convexClient(token);
 
   try {
     if (parsed.data.action === "cancel") {
@@ -119,7 +116,7 @@ export async function DELETE(
   }
   const { runId: rawRunId } = await params;
   const runId = rawRunId as Id<"workbenchRuns">;
-  const client = workbenchConvexClient(token);
+  const client = convexClient(token);
   try {
     const result = await client.mutation(api.workbenchRuns.end, { runId });
     await Promise.all(result.workflowRunIds.map(cancelWorkflow));

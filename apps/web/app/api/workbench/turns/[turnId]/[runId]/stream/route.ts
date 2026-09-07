@@ -4,9 +4,8 @@ import type { TriageUIMessage } from "@workspace/triage-agent";
 import { createUIMessageStreamResponse, type InferUIMessageChunk } from "ai";
 import { getRun } from "workflow/api";
 import { z } from "zod";
-
 import { getToken } from "@/lib/auth-server";
-import { workbenchConvexClient } from "@/lib/workbench/convex";
+import { convexClient } from "@/lib/convex";
 
 const startIndexSchema = z.coerce.number().int().nonnegative().catch(0);
 
@@ -21,10 +20,9 @@ export async function GET(
   const { runId: requestedWorkflowRunId, turnId } = await params;
   let streamInfo: { index: number; workflowRunId: string } | null;
   try {
-    streamInfo = await workbenchConvexClient(token).query(
-      api.workbenchRuns.streamInfo,
-      { turnId: turnId as Id<"workbenchTurns"> }
-    );
+    streamInfo = await convexClient(token).query(api.workbenchRuns.streamInfo, {
+      turnId: turnId as Id<"workbenchTurns">,
+    });
   } catch (error) {
     const forbidden = String(error).includes("Forbidden");
     return Response.json(

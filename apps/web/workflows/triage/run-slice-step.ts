@@ -9,9 +9,9 @@ import {
   getTriageSandbox,
 } from "@workspace/triage-agent";
 import { FatalError, getWritable } from "workflow";
+import { codexCredentialPool } from "@/lib/convex";
 
 import {
-  triageCodexCredentialPool,
   triageRunId,
   triageRunSink,
   verifierRunSink,
@@ -59,9 +59,7 @@ export async function runTriageSlice({
   const recentDiagnostics: string[] = [];
   const runId = triageRunId(input.convexRunId);
   const credentialPool =
-    executionHarness.provider === "codex"
-      ? triageCodexCredentialPool()
-      : undefined;
+    executionHarness.provider === "codex" ? codexCredentialPool() : undefined;
   const credential = credentialPool
     ? await credentialPool.acquire(runId)
     : undefined;

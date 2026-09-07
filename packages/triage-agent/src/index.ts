@@ -5,6 +5,7 @@ export {
   VercelAuthError,
   vercelAuthSchema,
 } from "@workspace/agent-runtime";
+export { createConvexClient } from "@workspace/backend/client";
 export type { Dhis2Attachment as TriageAttachment } from "@workspace/dhis2-agent-core";
 export {
   createTriageTools,
@@ -44,7 +45,6 @@ export {
   ticketSnapshot,
 } from "./jira/client.ts";
 export {
-  createConvexClient,
   createConvexRunSink,
   createConvexVerifierRunSink,
   createRun,

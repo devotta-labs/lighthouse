@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import { ConvexHttpClient } from "convex/browser";
+import type { ConvexHttpClient } from "convex/browser";
 
 import type { TriageRunSink } from "../agent/tools.ts";
 import type { ExecutionHarnessProvider } from "../harness/index.ts";
@@ -11,14 +11,6 @@ export interface TicketSnapshot {
   comments: Array<{ author: string; body: string }>;
   description: string;
   summary: string;
-}
-
-export function createConvexClient(url: string, authToken?: string) {
-  const client = new ConvexHttpClient(url);
-  if (authToken) {
-    client.setAuth(authToken);
-  }
-  return client;
 }
 
 export async function createRun(
