@@ -8,6 +8,8 @@ import {
 } from "@/components/database-settings";
 import { preloadAuthQuery } from "@/lib/auth-server";
 
+export const maxDuration = 180;
+
 export default function SettingsPage() {
   return (
     <AppShell
@@ -24,6 +26,17 @@ export default function SettingsPage() {
 }
 
 async function DatabaseSettingsLoader() {
-  const preloadedDatabases = await preloadAuthQuery(api.databases.list, {});
-  return <DatabaseSettings preloadedDatabases={preloadedDatabases} />;
+  const [preloadedDatabases, preloadedCodexCredentials, preloadedCodexLogin] =
+    await Promise.all([
+      preloadAuthQuery(api.databases.list, {}),
+      preloadAuthQuery(api.codexCredentials.list, {}),
+      preloadAuthQuery(api.codexCredentials.latestLogin, {}),
+    ]);
+  return (
+    <DatabaseSettings
+      preloadedCodexCredentials={preloadedCodexCredentials}
+      preloadedCodexLogin={preloadedCodexLogin}
+      preloadedDatabases={preloadedDatabases}
+    />
+  );
 }

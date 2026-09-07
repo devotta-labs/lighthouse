@@ -195,14 +195,28 @@ export default defineSchema({
 
   codexCredentials: defineTable({
     authJson: v.string(),
+    email: v.optional(v.string()),
     leasedByRunId: v.optional(
       v.union(v.id("triageRuns"), v.id("workbenchRuns"))
     ),
     name: v.string(),
+    planType: v.optional(v.string()),
     updatedAt: v.number(),
   })
     .index("by_name", ["name"])
     .index("by_leasedByRunId", ["leasedByRunId"]),
+
+  codexLogins: defineTable({
+    expiresAt: v.number(),
+    name: v.string(),
+    startedByUserId: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("completed"),
+      v.literal("cancelled"),
+      v.literal("failed")
+    ),
+  }).index("by_startedByUserId", ["startedByUserId"]),
 
   harnessFeedback: defineTable({
     category: harnessFeedbackCategory,

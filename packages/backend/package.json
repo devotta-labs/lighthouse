@@ -35,6 +35,7 @@
     "./constants": "./src/constants.ts",
     "./workbench": "./src/workbench.ts",
     "./client": "./src/client.ts",
+    "./codex-sign-in": "./src/codex-sign-in.ts",
     "./validation": "./src/validation.ts",
     "./triage-schemas": "./src/triage-schemas.ts",
     "./verifier-rubric": "./src/verifier-rubric.ts",
