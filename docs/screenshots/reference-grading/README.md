@@ -9,8 +9,10 @@ of any production run. Temporary capture code was removed after capture.
 | --- | --- |
 | ![Confidence labels and broad placement](before.png) | ![Relationship categories and Jira-only duplicates](after.png) |
 
-The originating community post moves to Related A. Jira candidates use B for
-incomplete evidence and C for conflicting evidence. Documentation is Related C.
+Jira candidates use B for incomplete evidence and C for conflicting evidence.
+The originating post adds a saved pivot table (Related A), a closely matching CoP
+report adds a demonstrated empty-data condition (Related B), and specific
+documentation explains empty-value handling (Related C).
 Sources retains all references that informed the assessment. Existing runs retain
 the presentation shown on the left; new runs use the presentation on the right.
 
@@ -26,3 +28,11 @@ The letters describe categories rather than numeric scores. A means probably the
 same problem; B and C explain what prevents that conclusion. C can capture either
 different observable symptoms or different claimed causes; its explanation states
 the actual conflict and what remains unresolved.
+
+Related applies a usefulness threshold before assigning a category. Every reference
+must add a concrete fact supported by the source. General overlap, speculative
+connections, and empty backlinks are omitted.
+
+| Related B: documented overlap | Related B: concrete contribution |
+| --- | --- |
+| ![Closely related experience criteria](related-criteria.png) | ![Documented condition missing from the current ticket](related-details.png) |

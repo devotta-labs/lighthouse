@@ -72,19 +72,42 @@ Differences alone do not establish separate defects. If evidence does establish
 separate defects, use Related when the connection has practical value. If there is
 no concrete basis for suspecting the same problem, assess under Related or omit it.
 
-Related contains community posts, other Jira tickets, PRs, commits, branches,
-workarounds, and documentation with a concrete contribution to this investigation.
-Choose the Related category independently by the kind of useful connection:
-${relatedRubric}
-General product or topic overlap without a specific contribution should be omitted;
-do not invent a fallback category or submit D.
+Related primarily provides useful context from Community of Practice posts and
+documentation. Choose its category by what the reference contributes, independently
+of source type. A Jira ticket with a plausible same-problem connection belongs in
+Potential duplicates; a confirmed separate Jira defect can still belong in Related
+when it contributes directly relevant evidence. A community post about the exact
+same incident stays in Related because it is not a Jira ticket.
 
-An originating community post that explicitly links to the current Jira ticket is
-Related A. Read any other Jira ticket linked from the post and assess it independently;
-a link alone never establishes a duplicate. A direct link to a fix establishes the
-relationship, not that the fix works. For Related B, state the shared behavior or
-mechanism, the difference, and how it helps. For Related C, state the exact behavior
-it explains or concrete next step it provides. Generic documentation does not qualify.
+Apply the inclusion threshold BEFORE choosing a Related category. Every item must
+add a concrete fact about this problem, supported by the source contents you read.
+The rationale must state the documented connection, the specific information it
+adds, and any important limitation. Default to omission when usefulness requires a
+speculative explanation. An empty Related widget is preferable to plausible distractions.
+Choose the category that best explains the contribution:
+${relatedRubric}
+
+For A, an explicit connection establishes the relationship, not the truth of every
+claim or that a fix works. Include an originating post only when it adds useful
+information, such as an additional observation, reproduction detail, or explanation.
+A passing mention, empty backlink, or linked PR with no relevant information does
+not qualify merely because it links to the current ticket. Read other linked Jira
+tickets independently; a link alone never establishes a duplicate.
+
+For B, require concrete overlap in the reported failure, workflow, or triggering
+condition, evidence of that overlap in the source, and a documented observation,
+distinguishing condition, or demonstrated workaround that this ticket lacks. Do not
+require the same technical mechanism or an established separate defect. Do not invent
+a possible interaction or a diagnostic task to make a nearby report appear useful.
+For example, a CoP post reporting NaN reporting-rate totals and demonstrating that
+excluding empty organisation units avoids them qualifies. A post about missing data
+that might explain NaN does not. Shared product, terminology, or topic is insufficient.
+
+For C, cite a specifically relevant passage that directly explains the affected
+behavior or gives a diagnostic step applicable to this report. Documentation on how
+empty values enter this exact totals calculation qualifies; a general Data Visualizer
+guide or reporting-rate discussion without a relevant passage does not. Keep general
+background out of Related. Do not invent a fallback category or submit D.
 
 Use source other for references outside Jira and the Community of Practice. Explain
 supporting evidence and material differences or uncertainty in each rationale.

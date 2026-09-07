@@ -87,7 +87,10 @@ test("new runs show Related A–C and use distinct criteria for the same letter"
   assert.ok(duplicate);
   assert.ok(analogue);
   assert.equal(relatedItemCategory(duplicate)?.label, "Incomplete evidence");
-  assert.equal(relatedItemCategory(analogue)?.label, "Concrete analogue");
+  assert.equal(
+    relatedItemCategory(analogue)?.label,
+    "Closely related experience"
+  );
 });
 
 test("duplicate C stays in Potential duplicates with its distinct conflict explanation", () => {
@@ -114,7 +117,7 @@ test("duplicate C stays in Potential duplicates with its distinct conflict expla
   assert.equal(
     relatedItemCategory({ ...reference, grade: "C", relation: "related" })
       ?.label,
-    "Useful context"
+    "Relevant guidance"
   );
 });
 

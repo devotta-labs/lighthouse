@@ -20,19 +20,19 @@ export const DUPLICATE_CATEGORIES = {
 
 export const RELATED_CATEGORIES = {
   A: {
-    label: "Direct connection",
+    label: "Direct context",
     criteria:
-      "The source explicitly connects to this ticket or documents the same reported incident, such as the originating community post or a PR addressing the ticket.",
+      "Useful information from an originating discussion, explanation, or fix explicitly connected to this ticket or incident.",
   },
   B: {
-    label: "Concrete analogue",
+    label: "Closely related experience",
     criteria:
-      "A specific shared behavior or mechanism, with a stated difference and a clear investigative use. Similar wording alone is insufficient.",
+      "Closely matching behavior with a documented observation, condition, or workaround that adds concrete information about this problem.",
   },
   C: {
-    label: "Useful context",
+    label: "Relevant guidance",
     criteria:
-      "Establishes an exact expected behavior, prerequisite, or diagnostic step relevant to this report. State its practical use; general documentation is insufficient.",
+      "Documentation that directly explains the affected behavior or provides a specifically applicable diagnostic step.",
   },
 } as const;
 

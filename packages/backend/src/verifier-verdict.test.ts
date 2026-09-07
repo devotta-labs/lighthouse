@@ -23,7 +23,8 @@ const duplicate = {
 
 const community = {
   grade: "A",
-  rationale: "The originating community report links to DHIS2-22013.",
+  rationale:
+    "The originating community report links to DHIS2-22013 and supplies the saved pivot table needed to reproduce the incident.",
   relation: "related",
   source: "community",
   title: "How does PIVOT Table calculate the row-total?",
@@ -178,13 +179,13 @@ test("C requires an explicit conflict and remains restricted to other Jira ticke
   );
 });
 
-test("a concrete analogue and useful documentation are accepted in Related", () => {
+test("documented CoP experience and specifically applicable guidance are accepted in Related", () => {
   const analogue = {
-    ...duplicate,
+    ...community,
     grade: "B",
     relation: "related",
     rationale:
-      "The same calculation fails for a different metric. Its workaround gives a comparison to test.",
+      "This CoP report also shows NaN reporting-rate totals. It demonstrates that excluding empty organisation units avoids the failure, a condition not described in the current ticket.",
   };
   const context = {
     ...community,

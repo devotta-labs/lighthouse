@@ -61,7 +61,11 @@ export const gradedRelatedItemSchema = z.union([
   z.object({
     ...referenceFields,
     grade: z.enum(["A", "B", "C"]),
-    relation: z.literal("related"),
+    relation: z
+      .literal("related")
+      .describe(
+        "Include only source-supported context adding a concrete fact this ticket lacks. Explain the documented connection, contribution, and important limitation in rationale. Omit speculative usefulness, general topic overlap, and empty backlinks. Categories describe the contribution independently of source type."
+      ),
     source: z.enum(["jira", "community", "other"]),
   }),
 ]);
