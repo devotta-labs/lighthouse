@@ -1,10 +1,4 @@
-interface AdfNode {
-  attrs?: { level?: number; language?: string; href?: string; url?: string };
-  content?: AdfNode[];
-  marks?: Array<{ type: string; attrs?: { href?: string } }>;
-  text?: string;
-  type?: string;
-}
+import type { AdfNode } from "@workspace/backend/jira";
 
 function inline(node: AdfNode): string {
   if (node.type === "text") {
@@ -79,11 +73,11 @@ function block(node: AdfNode, indent = ""): string {
   }
 }
 
-export function adfToText(doc: unknown): string {
-  if (!doc || typeof doc !== "object") {
+export function adfToText(doc: AdfNode | null | undefined): string {
+  if (!doc) {
     return "";
   }
-  return (((doc as AdfNode).content ?? []) as AdfNode[])
+  return (doc.content ?? [])
     .map((node) => block(node))
     .filter((text) => text.trim().length > 0)
     .join("\n\n");

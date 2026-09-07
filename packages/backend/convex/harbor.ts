@@ -1,4 +1,9 @@
 import { v } from "convex/values";
+import {
+  harborAuthorizationSchema,
+  harborStartRunSchema,
+} from "../src/triage-schemas";
+import { idSchema } from "../src/validation";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -135,80 +140,20 @@ export const authorize = httpAction(async (ctx, request) => {
     return unauthorized("Missing Harbor API key.");
   }
 
-  const body = (await request.json().catch(() => null)) as {
-    permission?: unknown;
-  } | null;
-  if (body?.permission !== "start" && body?.permission !== "read") {
+  const parsed = harborAuthorizationSchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
     return Response.json(
       { error: "Permission must be start or read." },
       { status: 400 }
     );
   }
 
-  return (await isAuthorized(ctx, apiKey, body.permission))
+  return (await isAuthorized(ctx, apiKey, parsed.data.permission))
     ? Response.json({ authorized: true })
     : unauthorized();
 });
-
-interface StartRunBody {
-  harness?: unknown;
-  ticket?: {
-    jiraKey?: unknown;
-    summary?: unknown;
-    jiraUrl?: unknown;
-    issueType?: unknown;
-  };
-  ticketSnapshot?: {
-    summary?: unknown;
-    description?: unknown;
-    comments?: unknown;
-    affectedVersions?: unknown;
-  };
-  workflowCapabilityHash?: unknown;
-}
-
-function validStartRunBody(body: StartRunBody | null): body is {
-  ticket: {
-    jiraKey: string;
-    summary: string;
-    jiraUrl: string;
-    issueType?: string;
-  };
-  ticketSnapshot: {
-    summary: string;
-    description: string;
-    comments: Array<{ author: string; body: string }>;
-    affectedVersions: string[];
-  };
-  harness: "claude-code" | "codex";
-  workflowCapabilityHash: string;
-} {
-  return Boolean(
-    body &&
-      typeof body.ticket?.jiraKey === "string" &&
-      typeof body.ticket.summary === "string" &&
-      typeof body.ticket.jiraUrl === "string" &&
-      (body.ticket.issueType === undefined ||
-        typeof body.ticket.issueType === "string") &&
-      typeof body.ticketSnapshot?.summary === "string" &&
-      typeof body.ticketSnapshot.description === "string" &&
-      Array.isArray(body.ticketSnapshot.comments) &&
-      body.ticketSnapshot.comments.every(
-        (comment) =>
-          comment !== null &&
-          typeof comment === "object" &&
-          typeof (comment as { author?: unknown }).author === "string" &&
-          typeof (comment as { body?: unknown }).body === "string"
-      ) &&
-      Array.isArray(body.ticketSnapshot.affectedVersions) &&
-      body.ticketSnapshot.affectedVersions.every(
-        (version) => typeof version === "string"
-      ) &&
-      (body.harness === "claude-code" || body.harness === "codex") &&
-      typeof body.workflowCapabilityHash === "string" &&
-      /^[0-9a-f]{64}$/.test(body.workflowCapabilityHash)
-  );
-}
 
 export const startRun = httpAction(async (ctx, request) => {
   const apiKey = apiKeyFrom(request);
@@ -219,15 +164,20 @@ export const startRun = httpAction(async (ctx, request) => {
     return unauthorized();
   }
 
-  const body = (await request.json().catch(() => null)) as StartRunBody | null;
-  if (!validStartRunBody(body)) {
+  const parsed = harborStartRunSchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
     return Response.json(
       { error: "Invalid triage run payload." },
       { status: 400 }
     );
   }
 
-  const result = await ctx.runMutation(internal.harbor.startRunInternal, body);
+  const result = await ctx.runMutation(
+    internal.harbor.startRunInternal,
+    parsed.data
+  );
   return Response.json(result, { status: 201 });
 });
 
@@ -247,7 +197,7 @@ export const getRun = httpAction(async (ctx, request) => {
 
   try {
     const result = await ctx.runQuery(internal.harbor.getRunInternal, {
-      runId: runId as Id<"triageRuns">,
+      runId: idSchema("triageRuns").parse(runId),
     });
     return result
       ? Response.json(result)

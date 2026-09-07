@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { responseError } from "@workspace/backend/validation";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -175,9 +176,8 @@ export function WorkbenchLanding({
         `/api/workbench/runs/${deleteTarget.id}/actions`,
         { method: "DELETE" }
       );
-      const result = (await response.json()) as { error?: string };
       if (!response.ok) {
-        throw new Error(result.error ?? "Could not delete run");
+        throw new Error(await responseError(response, "Could not delete run"));
       }
       setDeleteTarget(null);
       toast.success("Run deleted");

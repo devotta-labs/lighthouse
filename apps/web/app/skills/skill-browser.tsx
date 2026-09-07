@@ -54,7 +54,7 @@ function bodyOf(content: string): string {
 }
 
 function sectionHeadings(content: HTMLElement | null): HTMLHeadingElement[] {
-  return [...(content?.querySelectorAll("h2") ?? [])] as HTMLHeadingElement[];
+  return [...(content?.querySelectorAll("h2") ?? [])];
 }
 
 function SkillRail({

@@ -1,33 +1,16 @@
 import { triageResultSchema } from "@workspace/triage-agent/result-schema";
 import { z } from "zod";
 
-function normalizeLegacyResult(value: unknown): unknown {
-  if (typeof value !== "object" || value === null) {
-    return value;
-  }
-  const result = value as Record<string, unknown>;
-  if (!Array.isArray(result.checks)) {
-    return value;
-  }
-
-  return {
-    ...result,
-    checks: result.checks.map((checkValue) => {
-      if (typeof checkValue !== "object" || checkValue === null) {
-        return checkValue;
-      }
-      const check = checkValue as Record<string, unknown>;
-      return check.verdict === "blocked"
-        ? { ...check, verdict: "skipped" }
-        : checkValue;
-    }),
-  };
-}
-
-const compatibleTriageResultSchema = z.preprocess(
-  normalizeLegacyResult,
-  triageResultSchema
-);
+const checkSchema = triageResultSchema.shape.checks.element;
+const compatibleTriageResultSchema = triageResultSchema.extend({
+  checks: z.array(
+    checkSchema.extend({
+      verdict: z
+        .union([checkSchema.shape.verdict, z.literal("blocked")])
+        .transform((verdict) => (verdict === "blocked" ? "skipped" : verdict)),
+    })
+  ),
+});
 
 export const workflowRunRecordSchema = z
   .object({

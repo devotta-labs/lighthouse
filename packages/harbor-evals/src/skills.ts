@@ -1,66 +1,20 @@
+import type { SkillExpectation } from "./expectation.ts";
+import { parseToolCalls } from "./transcript.ts";
+
+export type { SkillExpectation } from "./expectation.ts";
+
 import type { ProcessComparison } from "./global-shell.ts";
-
-type JsonRecord = Record<string, unknown>;
-
-export interface SkillExpectation {
-  required: string[];
-}
-
-function record(value: unknown): JsonRecord | undefined {
-  return typeof value === "object" && value !== null
-    ? (value as JsonRecord)
-    : undefined;
-}
-
-function toolName(part: JsonRecord): string | undefined {
-  if (typeof part.tool === "string") {
-    return part.tool;
-  }
-  if (typeof part.toolName === "string") {
-    return part.toolName;
-  }
-  return typeof part.type === "string" && part.type.startsWith("tool-")
-    ? part.type.slice("tool-".length)
-    : undefined;
-}
-
-function toolCalls(transcript: unknown[]): JsonRecord[] {
-  const calls: JsonRecord[] = [];
-
-  for (const entry of transcript) {
-    const item = record(entry);
-    if (!item) {
-      continue;
-    }
-
-    if (item.type === "tool-call") {
-      calls.push(item);
-    }
-
-    if (!Array.isArray(item.parts)) {
-      continue;
-    }
-    for (const rawPart of item.parts) {
-      const part = record(rawPart);
-      if (part && toolName(part)) {
-        calls.push(part);
-      }
-    }
-  }
-
-  return calls;
-}
 
 export function extractInvokedSkills(transcript: unknown[]): Set<string> {
   const invoked = new Set<string>();
 
-  for (const call of toolCalls(transcript)) {
-    const input = record(call.input);
+  for (const call of parseToolCalls(transcript)) {
+    const input = call.input;
     if (!input) {
       continue;
     }
 
-    if (toolName(call) === "Skill" && typeof input.skill === "string") {
+    if (call.name === "Skill" && typeof input.skill === "string") {
       invoked.add(input.skill);
       continue;
     }

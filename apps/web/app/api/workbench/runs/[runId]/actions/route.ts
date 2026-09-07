@@ -1,5 +1,6 @@
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { idSchema } from "@workspace/backend/validation";
 import {
   destroyWorkbenchSandbox,
   readWorkbenchCodexAuth,
@@ -60,7 +61,7 @@ export async function POST(
     return Response.json({ error: "Unknown action" }, { status: 400 });
   }
   const { runId: rawRunId } = await params;
-  const runId = rawRunId as Id<"workbenchRuns">;
+  const runId = idSchema("workbenchRuns").parse(rawRunId);
   const client = convexClient(token);
 
   try {
@@ -115,7 +116,7 @@ export async function DELETE(
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
   const { runId: rawRunId } = await params;
-  const runId = rawRunId as Id<"workbenchRuns">;
+  const runId = idSchema("workbenchRuns").parse(rawRunId);
   const client = convexClient(token);
   try {
     const result = await client.mutation(api.workbenchRuns.end, { runId });

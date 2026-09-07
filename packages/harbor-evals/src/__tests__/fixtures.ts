@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { taskExpectationSchema } from "../expectation.ts";
 
 import type { TaskExpectation } from "../graders/types.ts";
 
@@ -16,5 +17,5 @@ export async function readExpectation(
     "tests",
     "expected.json"
   );
-  return JSON.parse(await readFile(path, "utf8")) as TaskExpectation;
+  return taskExpectationSchema.parse(JSON.parse(await readFile(path, "utf8")));
 }

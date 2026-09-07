@@ -1,7 +1,11 @@
+import { executionHarnessProviderSchema } from "@workspace/backend/triage-schemas";
+import { idSchema } from "@workspace/backend/validation";
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 import { z } from "zod";
 
-const attachmentSchema = z.object({ uploadId: z.string().min(1) }).strict();
+const attachmentSchema = z
+  .object({ uploadId: idSchema("workbenchUploads") })
+  .strict();
 
 const promptSchema = z
   .string()
@@ -17,8 +21,8 @@ const attachmentsSchema = z
 export const workbenchRunRequestSchema = z
   .object({
     attachments: attachmentsSchema,
-    databaseId: z.string().min(1).optional(),
-    harness: z.enum(["claude-code", "codex"]),
+    databaseId: idSchema("databases").optional(),
+    harness: executionHarnessProviderSchema,
     prompt: promptSchema,
   })
   .strict();
@@ -62,8 +66,23 @@ export async function readJsonRequest(request: Request): Promise<unknown> {
     offset += chunk.byteLength;
   }
   try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return null;
   }
 }
+
+export const workbenchTurnResponseSchema = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    runId: idSchema("workbenchRuns"),
+    turnId: idSchema("workbenchTurns"),
+  }),
+  z.object({
+    ok: z.literal(false),
+    error: z.string(),
+    runId: idSchema("workbenchRuns").optional(),
+    turnId: idSchema("workbenchTurns").optional(),
+  }),
+]);
+export type StartTurnResult = z.infer<typeof workbenchTurnResponseSchema>;

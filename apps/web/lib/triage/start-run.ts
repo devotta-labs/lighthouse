@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { api } from "@workspace/backend/convex/_generated/api";
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import {
   assertVercelAuth,
   buildTriagePrompt,
@@ -27,7 +28,7 @@ const JIRA_KEY_PATTERN = /^DHIS2-\d+$/;
 export type StartTriageRunResult =
   | {
       ok: true;
-      convexRunId: string;
+      convexRunId: Id<"triageRuns">;
       workflowRunId: string;
     }
   | { ok: false; error: string };

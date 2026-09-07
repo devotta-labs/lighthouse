@@ -1,62 +1,29 @@
-import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
+import { triageRunRequestSchema } from "@workspace/backend/triage-schemas";
 
 import { authorizeTriageRequest } from "@/lib/triage/auth";
 import { startTriageRun } from "@/lib/triage/start-run";
 
-function isExecutionHarnessProvider(
-  value: unknown
-): value is ExecutionHarnessProvider {
-  return value === "claude-code" || value === "codex";
-}
-
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as {
-    jiraKey?: unknown;
-    harness?: unknown;
-    rerunNote?: unknown;
-    sandboxName?: unknown;
-    skipVerifier?: unknown;
-  } | null;
-
-  if (
-    typeof body?.jiraKey !== "string" ||
-    !isExecutionHarnessProvider(body.harness)
-  ) {
+  const parsed = triageRunRequestSchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    const messages: Record<string, string> = {
+      rerunNote: "Invalid rerun note.",
+      sandboxName: "Invalid Harbor sandbox name.",
+      skipVerifier: "skipVerifier must be a boolean.",
+    };
     return Response.json(
       {
         error:
+          (typeof field === "string" && messages[field]) ||
           "Request body must include a jiraKey and a claude-code or codex harness.",
       },
       { status: 400 }
     );
   }
-
-  if (
-    body.rerunNote !== undefined &&
-    (typeof body.rerunNote !== "string" || body.rerunNote.trim().length === 0)
-  ) {
-    return Response.json({ error: "Invalid rerun note." }, { status: 400 });
-  }
-  if (
-    body.skipVerifier !== undefined &&
-    typeof body.skipVerifier !== "boolean"
-  ) {
-    return Response.json(
-      { error: "skipVerifier must be a boolean." },
-      { status: 400 }
-    );
-  }
-
-  if (
-    body.sandboxName !== undefined &&
-    (typeof body.sandboxName !== "string" ||
-      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(body.sandboxName))
-  ) {
-    return Response.json(
-      { error: "Invalid Harbor sandbox name." },
-      { status: 400 }
-    );
-  }
+  const body = parsed.data;
 
   const principal = await authorizeTriageRequest(request, "start");
   if (!principal) {
@@ -71,9 +38,9 @@ export async function POST(request: Request) {
 
   const started = await startTriageRun(body.jiraKey, body.harness, {
     harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
-    rerunNote: body.rerunNote as string | undefined,
+    rerunNote: body.rerunNote,
     sandboxName: body.sandboxName,
-    skipVerifier: body.skipVerifier as boolean | undefined,
+    skipVerifier: body.skipVerifier,
   });
   if (!started.ok) {
     return Response.json({ error: started.error }, { status: 400 });
