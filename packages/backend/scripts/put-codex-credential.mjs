@@ -6,18 +6,18 @@ import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
 
 const backend = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-process.loadEnvFile(resolve(backend, ".env.local"));
+process.loadEnvFile(resolve(backend, "../../apps/web/.env.local"));
 
 const [name, path] = process.argv.slice(2);
 if (!(name && path)) {
   throw new Error("Usage: pnpm codex:credential <name> <path-to-auth.json>");
 }
 
-const url = process.env.CONVEX_URL;
+const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET;
 if (!(url && secret)) {
   throw new Error(
-    "CONVEX_URL and CODEX_CREDENTIAL_POOL_SECRET must be configured"
+    "NEXT_PUBLIC_CONVEX_URL and CODEX_CREDENTIAL_POOL_SECRET must be configured in apps/web/.env.local"
   );
 }
 

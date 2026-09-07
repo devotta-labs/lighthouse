@@ -1,11 +1,5 @@
-import { AuthBoundary } from "@/components/auth-boundary";
-import { requireTriagePageAuthentication } from "@/lib/triage/auth";
+import { AuthenticatedLayout } from "@/components/authenticated-layout";
 
-export default async function SkillsLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  await requireTriagePageAuthentication();
-  return <AuthBoundary>{children}</AuthBoundary>;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <AuthenticatedLayout>{children}</AuthenticatedLayout>;
 }

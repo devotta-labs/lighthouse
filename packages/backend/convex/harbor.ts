@@ -137,6 +137,7 @@ export const authorize = httpAction(async (ctx, request) => {
 
   const body = (await request.json().catch(() => null)) as {
     permission?: unknown;
+    workflowRunId?: unknown;
   } | null;
   if (body?.permission !== "start" && body?.permission !== "read") {
     return Response.json(
@@ -145,9 +146,30 @@ export const authorize = httpAction(async (ctx, request) => {
     );
   }
 
-  return (await isAuthorized(ctx, apiKey, body.permission))
-    ? Response.json({ authorized: true })
-    : unauthorized();
+  if (
+    body.workflowRunId !== undefined &&
+    (typeof body.workflowRunId !== "string" || body.permission !== "read")
+  ) {
+    return Response.json(
+      { error: "Invalid workflow access request." },
+      { status: 400 }
+    );
+  }
+  if (!(await isAuthorized(ctx, apiKey, body.permission))) {
+    return unauthorized();
+  }
+  if (
+    typeof body.workflowRunId === "string" &&
+    !(await ctx.runQuery(internal.runs.hasWorkflowInternal, {
+      workflowRunId: body.workflowRunId,
+    }))
+  ) {
+    return Response.json(
+      { error: "Triage workflow not found." },
+      { status: 404 }
+    );
+  }
+  return Response.json({ authorized: true });
 });
 
 interface StartRunBody {

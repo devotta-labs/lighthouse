@@ -1,6 +1,6 @@
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 
-import { authorizeTriageRequest } from "@/lib/triage/auth";
+import { getTriagePrincipal } from "@/lib/triage/auth";
 import { startTriageRun } from "@/lib/triage/start-run";
 
 function isExecutionHarnessProvider(
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const principal = await authorizeTriageRequest(request, "start");
+  const principal = await getTriagePrincipal(request);
   if (!principal) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
@@ -69,14 +69,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const started = await startTriageRun(body.jiraKey, body.harness, {
-    harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
-    rerunNote: body.rerunNote as string | undefined,
-    sandboxName: body.sandboxName,
-    skipVerifier: body.skipVerifier as boolean | undefined,
-  });
+  const started = await startTriageRun(
+    body.jiraKey,
+    body.harness,
+    {
+      harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
+      rerunNote: body.rerunNote as string | undefined,
+      sandboxName: body.sandboxName,
+      skipVerifier: body.skipVerifier as boolean | undefined,
+    },
+    principal.kind === "user" ? principal.authToken : undefined
+  );
   if (!started.ok) {
-    return Response.json({ error: started.error }, { status: 400 });
+    return Response.json(
+      { error: started.error },
+      {
+        status: started.error === "Not authenticated" ? 401 : 400,
+      }
+    );
   }
 
   return Response.json(

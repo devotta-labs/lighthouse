@@ -15,24 +15,22 @@
   "scripts": {
     "build": "turbo build",
     "check": "ultracite check",
-    "convex:clear": "node scripts/clear-convex.mjs",
-    "dev": "portless run",
-    "dev:app": "node scripts/dev.mjs",
+    "dev": "pnpm --dir apps/web dev:backend",
     "fix": "ultracite fix",
     "format": "ultracite fix",
     "lint": "ultracite check",
     "prepare": "husky",
     "test": "turbo test",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "convex": "pnpm --dir apps/web exec convex",
+    "dev:setup": "pnpm convex init",
+    "dev:seed": "pnpm convex dev --once --run seed:development",
+    "build:deploy": "pnpm convex deploy --cmd \"pnpm --dir ../.. build\""
   },
   "version": "0.0.1",
   "private": true,
   "packageManager": "pnpm@10.33.4",
   "engines": {
     "node": ">=24"
-  },
-  "portless": {
-    "name": "lighthouse",
-    "script": "dev:app"
   }
 }

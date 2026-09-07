@@ -37,13 +37,44 @@ function toMember(user: AuthUser) {
 export const myRole = query({
   args: {},
   handler: async (ctx) => {
-    try {
-      const user = await authComponent.getAuthUser(ctx);
-      return user.role === "admin" ? "admin" : "user";
-    } catch {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    return user ? toMember(user).role : null;
+  },
+});
+
+export const currentUser = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await authComponent.safeGetAuthUser(ctx);
+    const identity = await ctx.auth.getUserIdentity();
+    if (!(user && identity)) {
       return null;
     }
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+
+    return {
+      email: user.email,
+      id: user._id,
+      name: user.name,
+      onboardingCompleted: profile?.onboardingCompletedAt !== undefined,
+      role: toMember(user).role,
+    };
   },
+  returns: v.union(
+    v.null(),
+    v.object({
+      email: v.string(),
+      id: v.string(),
+      name: v.string(),
+      onboardingCompleted: v.boolean(),
+      role,
+    })
+  ),
 });
 
 export const list = query({

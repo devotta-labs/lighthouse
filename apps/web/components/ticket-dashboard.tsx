@@ -1,11 +1,7 @@
 "use client";
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
-import {
-  convexAction,
-  convexQuery,
-  useConvexMutation,
-} from "@convex-dev/react-query";
+import { convexAction, useConvexMutation } from "@convex-dev/react-query";
 import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
@@ -47,14 +43,14 @@ import {
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { cn } from "@workspace/ui/lib/utils";
-import type { Preloaded } from "convex/react";
+import { type Preloaded, useConvexAuth } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-
 import { startTriage } from "@/app/triage/actions";
+import { useCurrentUser } from "@/components/auth-boundary";
 import {
   CancelRunDialog,
   useCancelTriage,
@@ -320,8 +316,7 @@ function ActionsCard({
   const [isIssueDialogOpen, setIsIssueDialogOpen] = useState(false);
   const [rerunRequest, setRerunRequest] = useState<RerunRequest | null>(null);
   const router = useRouter();
-  const { data: myRole } = useQuery(convexQuery(api.users.myRole, {}));
-  const isAdmin = myRole === "admin";
+  const isAdmin = useCurrentUser().role === "admin";
   const cancel = useCancelTriage(
     latest?._id ?? "",
     () => setIsConfirmingCancel(false),
@@ -650,9 +645,10 @@ export function TicketDashboard({
   preloadedDashboard: Preloaded<typeof api.tickets.dashboard>;
 }) {
   const data = usePreloadedAuthQuery(preloadedDashboard);
+  const { isAuthenticated } = useConvexAuth();
   const { data: jiraMetadata } = useQuery({
     ...convexAction(api.jira.issueMetadata, { jiraKey }),
-    enabled: data !== undefined && data !== null,
+    enabled: isAuthenticated && data !== undefined && data !== null,
     staleTime: JIRA_METADATA_STALE_TIME,
   });
 

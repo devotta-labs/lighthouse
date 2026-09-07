@@ -6,7 +6,7 @@ import { createUIMessageStreamResponse, type InferUIMessageChunk } from "ai";
 import { getRun } from "workflow/api";
 import { z } from "zod";
 
-import { authorizeTriageRequest } from "@/lib/triage/auth";
+import { authorizeTriageWorkflowRequest } from "@/lib/triage/auth";
 
 const startIndexSchema = z.coerce.number().int().nonnegative().catch(0);
 const stageSchema = z.enum(["verifier", "triage"]);
@@ -16,11 +16,11 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ runId: string; stage: string }> }
 ) {
-  if (!(await authorizeTriageRequest(request, "read"))) {
+  const { runId, stage: rawStage } = await params;
+  if (!(await authorizeTriageWorkflowRequest(request, runId))) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const { runId, stage: rawStage } = await params;
   const stage = stageSchema.safeParse(rawStage);
   if (!stage.success) {
     return Response.json({ error: "Unknown triage stage" }, { status: 404 });

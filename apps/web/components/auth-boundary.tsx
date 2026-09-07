@@ -1,46 +1,79 @@
 "use client";
 
-import { CircleNotchIcon } from "@phosphor-icons/react";
-import { Authenticated, AuthLoading, Unauthenticated } from "convex/react";
+import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
+import { AuthBoundary as ConvexAuthBoundary } from "@convex-dev/better-auth/react";
+import { api } from "@workspace/backend/convex/_generated/api";
+import { type Preloaded, useConvexAuth } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { createContext, useContext, useEffect } from "react";
 
-function AuthPending() {
+import { convexBetterAuthClient } from "@/lib/auth-client";
+import { isAuthError } from "@/lib/auth-error";
+
+type CurrentUser = NonNullable<
+  FunctionReturnType<typeof api.users.currentUser>
+>;
+const CurrentUserContext = createContext<CurrentUser | null>(null);
+
+export function useCurrentUser(): CurrentUser {
+  const currentUser = useContext(CurrentUserContext);
+  if (!currentUser) {
+    throw new Error("useCurrentUser requires an authenticated layout");
+  }
+  return currentUser;
+}
+
+interface AuthBoundaryProps {
+  admin: boolean;
+  children: React.ReactNode;
+  preloadedCurrentUser: Preloaded<typeof api.users.currentUser>;
+}
+
+function CurrentUserBoundary({
+  admin,
+  children,
+  preloadedCurrentUser,
+}: AuthBoundaryProps) {
+  const currentUser = usePreloadedAuthQuery(preloadedCurrentUser);
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const router = useRouter();
+  let redirectTo: string | undefined;
+  if (!((isLoading || isAuthenticated) && currentUser)) {
+    redirectTo = "/login";
+  } else if (!currentUser.onboardingCompleted) {
+    redirectTo = "/onboarding";
+  } else if (admin && currentUser.role !== "admin") {
+    redirectTo = "/triage";
+  }
+
+  useEffect(() => {
+    if (redirectTo) {
+      router.replace(redirectTo);
+    }
+  }, [redirectTo, router]);
+
+  if (redirectTo || !currentUser) {
+    return null;
+  }
+
+  // Render verified SSR data while the websocket authenticates. New queries
+  // must wait for useConvexAuth().isAuthenticated or usePreloadedAuthQuery.
   return (
-    <div
-      aria-live="polite"
-      className="flex min-h-svh items-center justify-center"
-      role="status"
-    >
-      <CircleNotchIcon
-        aria-hidden
-        className="size-9 text-muted-foreground motion-safe:animate-spin"
-      />
-      <span className="sr-only">Signing you in</span>
-    </div>
+    <CurrentUserContext value={currentUser}>{children}</CurrentUserContext>
   );
 }
 
-function RedirectToLogin() {
+export function AuthBoundary(props: AuthBoundaryProps) {
   const router = useRouter();
-
-  useEffect(() => {
-    router.replace("/login");
-  }, [router]);
-
-  return <AuthPending />;
-}
-
-export function AuthBoundary({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      <AuthLoading>
-        <AuthPending />
-      </AuthLoading>
-      <Unauthenticated>
-        <RedirectToLogin />
-      </Unauthenticated>
-      <Authenticated>{children}</Authenticated>
-    </>
+    <ConvexAuthBoundary
+      authClient={convexBetterAuthClient}
+      getAuthUserFn={api.users.currentUser}
+      isAuthError={isAuthError}
+      onUnauth={() => router.replace("/login")}
+    >
+      <CurrentUserBoundary {...props} />
+    </ConvexAuthBoundary>
   );
 }

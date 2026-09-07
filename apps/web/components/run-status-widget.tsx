@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
 import { cn } from "@workspace/ui/lib/utils";
+import { useConvexAuth } from "convex/react";
 import { useEffect, useState } from "react";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
@@ -78,8 +79,10 @@ function TicketRow({
 }
 
 function TicketSection({ jiraKey }: { jiraKey: string }) {
+  const { isAuthenticated } = useConvexAuth();
   const { data: details } = useQuery({
     ...convexAction(api.jira.issueMetadata, { jiraKey }),
+    enabled: isAuthenticated,
     staleTime: 5 * 60 * 1000,
   });
 

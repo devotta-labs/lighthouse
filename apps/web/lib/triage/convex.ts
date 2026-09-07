@@ -8,17 +8,14 @@ import {
   type TriageRunSink,
 } from "@workspace/triage-agent";
 
-const DEFAULT_CONVEX_URL = "http://127.0.0.1:3210";
+import { getConvexUrl } from "@/lib/convex-url";
 
 export function triageConvexClient() {
-  return createConvexClient(process.env.CONVEX_URL ?? DEFAULT_CONVEX_URL);
+  return createConvexClient(getConvexUrl());
 }
 
 export function authenticatedTriageConvexClient(authToken: string) {
-  return createConvexClient(
-    process.env.CONVEX_URL ?? DEFAULT_CONVEX_URL,
-    authToken
-  );
+  return createConvexClient(getConvexUrl(), authToken);
 }
 
 export function triageRunId(convexRunId: string): Id<"triageRuns"> {
