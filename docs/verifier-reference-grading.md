@@ -72,8 +72,10 @@ incident remains in Related because it is not a Jira ticket.
   terminology, and broad topic overlap do not qualify.
 
 Only A–C are submitted. General background belongs only in Sources if it materially
-informed the assessment. UI badges show only the letter; hover or keyboard focus
-reveals the category and inclusion criteria.
+informed the assessment. UI badges show only the letter. Hovering the category pill
+for 1.5 seconds reveals its category and inclusion criteria, anchored to that pill. Each pill waits
+independently; moving between pills does not bypass the delay. Keyboard focus shows
+the tooltip immediately. The row separately expands the reference details.
 
 ## Review examples
 

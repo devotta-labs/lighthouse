@@ -36,7 +36,8 @@ connections, and empty backlinks are omitted.
 ## Compact widget captures
 
 Both widgets remain visible, with no preview captions. Related uses the shorter
-labels Direct context, Similar report, and Guidance.
+labels Direct context, Similar report, and Guidance. Hover tooltips anchor to the
+category pill and open after 1.5 seconds; keyboard focus opens them immediately.
 
 | Widgets | Duplicate hover | Related hover |
 | --- | --- | --- |

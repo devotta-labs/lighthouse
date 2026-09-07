@@ -68,6 +68,8 @@ const SOURCE_LABELS = {
   other: "source",
 } as const;
 
+const CATEGORY_TOOLTIP_DELAY_MS = 1500;
+
 const DISCLOSURE_TRANSITION = {
   duration: 0.24,
   ease: [0.32, 0.72, 0, 1] as const,
@@ -99,6 +101,10 @@ function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
     "grade" in item
       ? CATEGORY_STYLES[item.grade]
       : CONFIDENCE_STYLES[item.confidence];
+  const badgeClassName = cn(
+    "inline-flex h-4 shrink-0 items-center rounded-full px-1.5 font-medium text-[9px] capitalize leading-none",
+    badgeStyle
+  );
   const [open, setOpen] = useState(false);
   const contentId = useId();
   const displayTitle = relatedItemDisplayTitle({ source, title, url });
@@ -107,7 +113,7 @@ function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
     <button
       aria-controls={contentId}
       aria-expanded={open}
-      className="-mx-2 flex h-8 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={() => setOpen((current) => !current)}
       type="button"
     >
@@ -115,10 +121,8 @@ function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
         {displayTitle}
       </span>
       <span
-        className={cn(
-          "inline-flex h-4 shrink-0 items-center rounded-full px-1.5 font-medium text-[9px] capitalize leading-none",
-          badgeStyle
-        )}
+        aria-hidden={category ? true : undefined}
+        className={cn(badgeClassName, category && "invisible")}
       >
         {badge}
       </span>
@@ -135,21 +139,32 @@ function RelatedItemDisclosure({ item }: { item: RelatedItem }) {
 
   return (
     <motion.div layout="position" transition={DISCLOSURE_TRANSITION}>
-      {category ? (
-        <Tooltip>
-          <TooltipTrigger render={trigger} />
-          <TooltipContent>
-            <span>
-              <strong>
-                {category.grade} · {category.label}.
-              </strong>{" "}
-              {category.criteria}
-            </span>
-          </TooltipContent>
-        </Tooltip>
-      ) : (
-        trigger
-      )}
+      <div className="relative -mx-2">
+        {trigger}
+        {category && (
+          <TooltipProvider delay={CATEGORY_TOOLTIP_DELAY_MS} timeout={0}>
+            <Tooltip>
+              <TooltipTrigger
+                aria-label={`Category ${category.grade}: ${category.label}`}
+                className={cn(
+                  badgeClassName,
+                  "absolute top-2 right-7.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                )}
+              >
+                {category.grade}
+              </TooltipTrigger>
+              <TooltipContent>
+                <span>
+                  <strong>
+                    {category.grade} · {category.label}.
+                  </strong>{" "}
+                  {category.criteria}
+                </span>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      </div>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -401,17 +416,15 @@ export function RunDashboard({
                 ))}
               </div>
             </Card>
-            <TooltipProvider>
-              {referenceGroups.map((group) => (
-                <CollapsibleReportCard key={group.relation} title={group.title}>
-                  <div className="divide-y px-3 pb-2">
-                    {group.items.map((item) => (
-                      <RelatedItemDisclosure item={item} key={item.url} />
-                    ))}
-                  </div>
-                </CollapsibleReportCard>
-              ))}
-            </TooltipProvider>
+            {referenceGroups.map((group) => (
+              <CollapsibleReportCard key={group.relation} title={group.title}>
+                <div className="divide-y px-3 pb-2">
+                  {group.items.map((item) => (
+                    <RelatedItemDisclosure item={item} key={item.url} />
+                  ))}
+                </div>
+              </CollapsibleReportCard>
+            ))}
             {run.verifierVerdict?.sources.length ? (
               <CollapsibleReportCard title="Sources">
                 <div className="space-y-1.5 px-3 pb-2.5">
