@@ -2,9 +2,10 @@ import { v } from "convex/values";
 import { resumeSessionStateSchema } from "../src/resume-state";
 
 import { WORKBENCH_LIMITS } from "../src/workbench";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import {
   authUserNames,
   requireRole,
@@ -36,6 +37,7 @@ export {
 } from "./workbench/attachments";
 
 const RUN_LIST_LIMIT = 100;
+const MESSAGE_DELETE_BATCH = 1000;
 const TRANSCRIPT_MESSAGE_BYTES = 900 * 1024;
 
 const validatePrompt = (rawPrompt: string): string => {
@@ -547,6 +549,7 @@ export const completeTurn = mutation({
       throw new Error("Turn is not running");
     }
     const now = Date.now();
+    const finalResponse = args.transcript?.finalResponse;
     const transcriptMessages = args.transcript?.messages;
     if (transcriptMessages !== undefined) {
       const existingMessages = await ctx.db
@@ -577,18 +580,14 @@ export const completeTurn = mutation({
       finishedAt: now,
       resumeFrom: resumeSessionStateSchema.parse(args.resumeFrom),
       status: "finished",
-      ...(args.transcript
-        ? {
-            ...(args.transcript.finalResponse === undefined
-              ? {}
-              : {
-                  finalResponse: args.transcript.finalResponse.slice(
-                    0,
-                    WORKBENCH_LIMITS.finalResponseCharacters
-                  ),
-                }),
-          }
-        : {}),
+      ...(finalResponse === undefined
+        ? {}
+        : {
+            finalResponse: finalResponse.slice(
+              0,
+              WORKBENCH_LIMITS.finalResponseCharacters
+            ),
+          }),
     });
     const nextTurnId = await promoteNextTurn(
       ctx,
@@ -795,6 +794,26 @@ export const finishDeleteCleanup = mutation({
   },
 });
 
+export const deleteRunMessages = internalMutation({
+  args: { runId: v.id("workbenchRuns") },
+  handler: async (ctx, args) => {
+    const messages = await ctx.db
+      .query("workbenchMessages")
+      .withIndex("by_runId", (q) => q.eq("runId", args.runId))
+      .take(MESSAGE_DELETE_BATCH);
+    for (const message of messages) {
+      await ctx.db.delete(message._id);
+    }
+    if (messages.length === MESSAGE_DELETE_BATCH) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.workbenchRuns.deleteRunMessages,
+        args
+      );
+    }
+  },
+});
+
 export const remove = mutation({
   args: { runId: v.id("workbenchRuns") },
   handler: async (ctx, args) => {
@@ -809,27 +828,25 @@ export const remove = mutation({
     if (run.status !== "ended" && run.status !== "failed") {
       throw new Error("End the run before deleting it");
     }
-    const [turns, messages, artifacts] = await Promise.all([
+    const [turns, artifacts] = await Promise.all([
       ctx.db
         .query("workbenchTurns")
         .withIndex("by_runId", (q) => q.eq("runId", args.runId))
         .take(TURN_LIMIT),
       ctx.db
-        .query("workbenchMessages")
-        .withIndex("by_runId", (q) => q.eq("runId", args.runId))
-        .collect(),
-      ctx.db
         .query("artifacts")
         .withIndex("by_runId", (q) => q.eq("runId", args.runId))
         .take(ARTIFACT_LIMIT),
     ]);
-    for (const message of messages) {
-      await ctx.db.delete(message._id);
-    }
     for (const turn of turns) {
       await deleteTurnAttachments(ctx, turn);
       await ctx.db.delete(turn._id);
     }
+    await ctx.scheduler.runAfter(
+      0,
+      internal.workbenchRuns.deleteRunMessages,
+      args
+    );
     for (const artifact of artifacts) {
       await ctx.storage.delete(artifact.storageId);
       await ctx.db.delete(artifact._id);
