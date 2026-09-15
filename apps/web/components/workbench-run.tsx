@@ -213,6 +213,9 @@ export function WorkbenchRun({
             {activeSharedInstances.map((instance) => (
               <li className="flex items-center gap-1.5" key={instance.port}>
                 <GlobeIcon className="size-3 shrink-0 text-foreground" />
+                <span className="shrink-0 text-muted-foreground text-xs">
+                  :{instance.port}
+                </span>
                 <a
                   className="truncate text-foreground text-xs underline"
                   href={instance.url}
