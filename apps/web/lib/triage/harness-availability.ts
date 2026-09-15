@@ -24,13 +24,26 @@ export async function getExecutionHarnessAvailability(
     throw error;
   }
 
-  if (harness !== "codex") {
-    return { available: true };
+  let setting: { disabled: boolean; reason?: string } | null;
+  try {
+    setting = await convexClient().query(api.harnessSettings.get, {
+      provider: harness,
+    });
+  } catch (error) {
+    return {
+      available: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+  if (setting?.disabled) {
+    return {
+      available: false,
+      error: setting.reason ?? `The ${harness} harness is disabled.`,
+    };
   }
 
-  // Codex is temporarily disabled. Set LIGHTHOUSE_CODEX_ENABLED=1 to re-enable.
-  if (process.env.LIGHTHOUSE_CODEX_ENABLED !== "1") {
-    return { available: false, error: "Codex is temporarily disabled." };
+  if (harness !== "codex") {
+    return { available: true };
   }
 
   const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET;

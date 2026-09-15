@@ -39,6 +39,8 @@ import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
+import { SettingsNav } from "@/components/settings-nav";
+
 const LEADING_SLASH = /^\//;
 
 const initialsOf = (name: string): string =>
@@ -75,17 +77,7 @@ export function DatabaseSettings({
         </p>
       </header>
       <div className="flex flex-col gap-8 md:grid md:grid-cols-[160px_1fr]">
-        <nav aria-label="Settings sections" className="flex flex-col gap-0.5">
-          <span className="border-foreground border-l-2 bg-accent/50 px-3 py-1.5 font-medium text-sm">
-            Databases
-          </span>
-          <span className="border-transparent border-l-2 px-3 py-1.5 text-muted-foreground text-sm">
-            Harnesses
-          </span>
-          <span className="border-transparent border-l-2 px-3 py-1.5 text-muted-foreground text-sm">
-            Sandboxes
-          </span>
-        </nav>
+        <SettingsNav active="databases" />
         <section className="flex min-w-0 flex-col gap-3">
           <TooltipProvider>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

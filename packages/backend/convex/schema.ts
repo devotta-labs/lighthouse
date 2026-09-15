@@ -204,6 +204,15 @@ export default defineSchema({
     .index("by_name", ["name"])
     .index("by_leasedByRunId", ["leasedByRunId"]),
 
+  harnessSettings: defineTable({
+    disabled: v.boolean(),
+    provider: executionHarnessProvider,
+    reason: v.optional(v.string()),
+    updatedAt: v.number(),
+    updatedByName: v.optional(v.string()),
+    updatedByUserId: v.optional(v.string()),
+  }).index("by_provider", ["provider"]),
+
   harnessFeedback: defineTable({
     category: harnessFeedbackCategory,
     detail: v.string(),

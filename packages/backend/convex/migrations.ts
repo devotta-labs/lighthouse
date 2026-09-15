@@ -109,6 +109,36 @@ export const wipeRunsForVerifierPipeline = internalMutation({
   },
 });
 
+// One-off seed run via `convex run migrations:disableCodexHarness` so Codex
+// stays off after the harnessSettings rollout. Safe to re-run.
+export const disableCodexHarness = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const existing = await ctx.db
+      .query("harnessSettings")
+      .withIndex("by_provider", (q) => q.eq("provider", "codex"))
+      .unique();
+    if (existing?.disabled) {
+      return { done: true, alreadyDisabled: true };
+    }
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        disabled: true,
+        reason: "Subscription usage exhausted.",
+        updatedAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("harnessSettings", {
+        disabled: true,
+        provider: "codex",
+        reason: "Subscription usage exhausted.",
+        updatedAt: Date.now(),
+      });
+    }
+    return { done: true, alreadyDisabled: false };
+  },
+});
+
 export const failRunsWithoutCapability = internalMutation({
   args: {
     cursor: v.optional(v.union(v.string(), v.null())),
