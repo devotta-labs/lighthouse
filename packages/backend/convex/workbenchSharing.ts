@@ -34,8 +34,13 @@ export const recordSharedInstance = internalMutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
-    if (!run) {
-      return;
+    if (
+      !run ||
+      run.status === "ended" ||
+      run.status === "failed" ||
+      run.cleanupKind
+    ) {
+      throw new Error("The run's sandbox no longer exists");
     }
     const retained = (run.sharedInstances ?? []).filter(
       (instance) => instance.port !== args.port

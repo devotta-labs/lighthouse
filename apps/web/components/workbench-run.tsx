@@ -87,6 +87,9 @@ export function WorkbenchRun({
   );
   const queuedTurns = turns.filter((turn) => turn.status === "queued");
   const terminal = run.status === "ended" || run.status === "failed";
+  const activeSharedInstances = run.sharedInstances.filter(
+    (instance) => instance.expiresAt > Date.now()
+  );
 
   const action = async (name: "cancel" | "end") => {
     setActing(true);
@@ -203,11 +206,11 @@ export function WorkbenchRun({
       </section>
       <section>
         <h3 className="mb-2 font-medium text-sm">Public URLs</h3>
-        {run.sharedInstances.length === 0 ? (
+        {activeSharedInstances.length === 0 ? (
           <p className="text-muted-foreground text-xs">No public URLs</p>
         ) : (
           <ul className="space-y-1.5">
-            {run.sharedInstances.map((instance) => (
+            {activeSharedInstances.map((instance) => (
               <li className="flex items-center gap-1.5" key={instance.port}>
                 <GlobeIcon className="size-3 shrink-0 text-foreground" />
                 <a

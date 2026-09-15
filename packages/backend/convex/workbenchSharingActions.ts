@@ -13,6 +13,7 @@ import type { Id } from "./_generated/dataModel";
 import { action } from "./_generated/server";
 
 const DHIS2_WEB_PORT = 8080;
+const ROUTE_SYNC_ATTEMPTS = 3;
 
 const getVercelAuth = () => {
   const projectId = process.env.VERCEL_PROJECT_ID;
@@ -46,6 +47,30 @@ const validSharePort = (port: number): void => {
   }
 };
 
+const hasAllPorts = (sandbox: Sandbox, ports: number[]): boolean => {
+  const exposed = sandbox.routes.map((route) => route.port);
+  return ports.every((port) => exposed.includes(port));
+};
+
+// Route updates are full-list replacements, so concurrent calls can revert each
+// other. Re-read routes each attempt until the desired port state holds.
+const syncExposedPorts = async (
+  runId: Id<"workbenchRuns">,
+  desired: (exposed: number[]) => number[],
+  satisfied: (sandbox: Sandbox) => boolean
+): Promise<Sandbox> => {
+  let sandbox = await getSandbox(runId);
+  for (let attempt = 0; attempt < ROUTE_SYNC_ATTEMPTS; attempt += 1) {
+    if (satisfied(sandbox)) {
+      return sandbox;
+    }
+    const exposed = sandbox.routes.map((route) => route.port);
+    await sandbox.update({ ports: desired(exposed) });
+    sandbox = await getSandbox(runId);
+  }
+  return sandbox;
+};
+
 export const shareInstance = action({
   args: {
     port: v.optional(v.number()),
@@ -62,7 +87,11 @@ export const shareInstance = action({
 
     let sandbox: Sandbox;
     try {
-      sandbox = await getSandbox(runId);
+      sandbox = await syncExposedPorts(
+        runId,
+        (exposed) => (exposed.includes(port) ? exposed : [...exposed, port]),
+        (current) => hasAllPorts(current, [port])
+      );
     } catch (error) {
       if (isMissingSandboxError(error)) {
         throw new Error("The run's sandbox no longer exists", {
@@ -71,20 +100,32 @@ export const shareInstance = action({
       }
       throw error;
     }
-
-    const exposed = sandbox.routes.map((route) => route.port);
-    if (!exposed.includes(port)) {
-      await sandbox.update({ ports: [...exposed, port] });
-      sandbox = await getSandbox(runId);
+    if (!hasAllPorts(sandbox, [port])) {
+      throw new Error(`Port ${port} could not be exposed on the sandbox`);
     }
     const url = sandbox.domain(port);
     const expiresAt = Date.now() + WORKBENCH_SHARE_TTL_MS;
-    await ctx.runMutation(internal.workbenchSharing.recordSharedInstance, {
-      expiresAt,
-      port,
-      runId,
-      url,
-    });
+    try {
+      await ctx.runMutation(internal.workbenchSharing.recordSharedInstance, {
+        expiresAt,
+        port,
+        runId,
+        url,
+      });
+    } catch (error) {
+      // The run was claimed for cleanup between authorization and recording;
+      // roll back the route so no dead URL is exposed.
+      try {
+        await syncExposedPorts(
+          runId,
+          (exposed) => exposed.filter((routePort) => routePort !== port),
+          (current) => !hasAllPorts(current, [port])
+        );
+      } catch {
+        // Sandbox is already gone; nothing to roll back.
+      }
+      throw error;
+    }
     return { expiresAt, port, url };
   },
 });
@@ -104,13 +145,11 @@ export const unshareInstance = action({
     validSharePort(port);
 
     try {
-      const sandbox = await getSandbox(runId);
-      const exposed = sandbox.routes.map((route) => route.port);
-      if (exposed.includes(port)) {
-        await sandbox.update({
-          ports: exposed.filter((routePort) => routePort !== port),
-        });
-      }
+      await syncExposedPorts(
+        runId,
+        (exposed) => exposed.filter((routePort) => routePort !== port),
+        (current) => !hasAllPorts(current, [port])
+      );
     } catch (error) {
       if (!isMissingSandboxError(error)) {
         throw error;
