@@ -130,6 +130,19 @@ export const shareInstance = action({
       }
       throw error;
     }
+    // A concurrent expiry may have deregistered the route between our port
+    // update and the record; re-verify so the URL we just stored is live.
+    try {
+      await syncExposedPorts(
+        runId,
+        (exposed) => (exposed.includes(port) ? exposed : [...exposed, port]),
+        (current) => hasAllPorts(current, [port])
+      );
+    } catch (error) {
+      if (!isMissingSandboxError(error)) {
+        throw error;
+      }
+    }
     return { expiresAt, port, url };
   },
 });
@@ -194,6 +207,27 @@ export const expireSharedInstance = internalAction({
         args.runId,
         (exposed) => exposed.filter((routePort) => routePort !== args.port),
         (current) => !hasAllPorts(current, [args.port])
+      );
+    } catch (error) {
+      if (!isMissingSandboxError(error)) {
+        throw error;
+      }
+      return;
+    }
+    // A re-share may have landed while the route was being removed. Restore it.
+    const renewed = await ctx.runQuery(
+      internal.workbenchSharing.shareRecordExpiresAt,
+      { port: args.port, runId: args.runId }
+    );
+    if (renewed === null) {
+      return;
+    }
+    try {
+      await syncExposedPorts(
+        args.runId,
+        (exposed) =>
+          exposed.includes(args.port) ? exposed : [...exposed, args.port],
+        (current) => hasAllPorts(current, [args.port])
       );
     } catch (error) {
       if (!isMissingSandboxError(error)) {
