@@ -1,7 +1,10 @@
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { requireWorkbenchTurnCapability } from "./authHelpers";
+import { IDLE_STOP_DELAY_MS } from "./workbench/turnState";
 
 export const authorizeShare = internalQuery({
   args: {
@@ -14,6 +17,9 @@ export const authorizeShare = internalQuery({
       args.turnId,
       args.workflowToken
     );
+    if (turn.status !== "running") {
+      throw new Error("This turn is no longer active");
+    }
     const run = await ctx.db.get(turn.runId);
     if (!run) {
       throw new Error("Run not found");
@@ -22,6 +28,20 @@ export const authorizeShare = internalQuery({
       throw new Error("The run's sandbox no longer exists");
     }
     return { runId: run._id };
+  },
+});
+
+export const shareRecordExpiresAt = internalQuery({
+  args: {
+    port: v.number(),
+    runId: v.id("workbenchRuns"),
+  },
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId);
+    return (
+      run?.sharedInstances?.find((instance) => instance.port === args.port)
+        ?.expiresAt ?? null
+    );
   },
 });
 
@@ -56,6 +76,11 @@ export const recordSharedInstance = internalMutation({
         },
       ],
     });
+    await ctx.scheduler.runAfter(
+      Math.max(0, args.expiresAt - Date.now()),
+      internal.workbenchSharingActions.expireSharedInstance,
+      { expiresAt: args.expiresAt, port: args.port, runId: args.runId }
+    );
   },
 });
 
@@ -69,10 +94,61 @@ export const removeSharedInstance = internalMutation({
     if (!run) {
       return;
     }
+    const remaining = (run.sharedInstances ?? []).filter(
+      (instance) => instance.port !== args.port
+    );
+    const patch: {
+      idleStopScheduledId?: Id<"_scheduled_functions">;
+      sharedInstances: typeof remaining;
+    } = { sharedInstances: remaining };
+
+    // If a deferred idle-stop is pending, re-arm it at the earlier of the
+    // original deadline or the latest remaining share expiry.
+    if (
+      run.idleStopScheduledId &&
+      run.status === "idle" &&
+      run.lastTurnFinishedAt !== undefined
+    ) {
+      await ctx.scheduler
+        .cancel(run.idleStopScheduledId)
+        .catch(() => undefined);
+      const sharedUntil = Math.max(
+        0,
+        ...remaining.map((instance) => instance.expiresAt)
+      );
+      const deadline = Math.max(
+        run.lastTurnFinishedAt + IDLE_STOP_DELAY_MS,
+        sharedUntil
+      );
+      patch.idleStopScheduledId = await ctx.scheduler.runAfter(
+        Math.max(0, deadline - Date.now()),
+        internal.workbenchLifecycleActions.stopIdleSandbox,
+        { idleSince: run.lastTurnFinishedAt, runId: args.runId }
+      );
+    }
+    await ctx.db.patch(args.runId, patch);
+  },
+});
+
+export const removeExpiredSharedInstance = internalMutation({
+  args: {
+    expiresAt: v.number(),
+    port: v.number(),
+    runId: v.id("workbenchRuns"),
+  },
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId);
+    const current = run?.sharedInstances?.find(
+      (instance) => instance.port === args.port
+    );
+    if (!(run && current && current.expiresAt === args.expiresAt)) {
+      return false;
+    }
     await ctx.db.patch(args.runId, {
       sharedInstances: (run.sharedInstances ?? []).filter(
         (instance) => instance.port !== args.port
       ),
     });
+    return true;
   },
 });

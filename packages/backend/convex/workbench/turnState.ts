@@ -2,7 +2,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 
-const IDLE_STOP_DELAY_MS = 30 * 60 * 1000;
+export const IDLE_STOP_DELAY_MS = 30 * 60 * 1000;
 export const TURN_LIMIT = 200;
 export async function nextTurnIndex(
   ctx: Pick<MutationCtx, "db">,

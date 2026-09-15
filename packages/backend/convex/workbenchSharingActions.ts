@@ -6,11 +6,12 @@ import { v } from "convex/values";
 import {
   WORKBENCH_SANDBOX_PORTS,
   WORKBENCH_SHARE_TTL_MS,
+  WORKBENCH_SHAREABLE_PORTS,
   workbenchSandboxName,
 } from "../src/workbench";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
 
 const DHIS2_WEB_PORT = 8080;
 const ROUTE_SYNC_ATTEMPTS = 3;
@@ -44,6 +45,9 @@ const validSharePort = (port: number): void => {
     throw new Error(
       `Port ${port} is reserved by the agent bridge and cannot be shared`
     );
+  }
+  if (!(WORKBENCH_SHAREABLE_PORTS as readonly number[]).includes(port)) {
+    throw new Error(`Port ${port} is not allowed to be shared publicly`);
   }
 };
 
@@ -161,5 +165,40 @@ export const unshareInstance = action({
       runId,
     });
     return { port };
+  },
+});
+
+export const expireSharedInstance = internalAction({
+  args: {
+    expiresAt: v.number(),
+    port: v.number(),
+    runId: v.id("workbenchRuns"),
+  },
+  handler: async (ctx, args) => {
+    const stored = await ctx.runQuery(
+      internal.workbenchSharing.shareRecordExpiresAt,
+      { port: args.port, runId: args.runId }
+    );
+    if (stored !== args.expiresAt) {
+      return;
+    }
+    const removed = await ctx.runMutation(
+      internal.workbenchSharing.removeExpiredSharedInstance,
+      { expiresAt: args.expiresAt, port: args.port, runId: args.runId }
+    );
+    if (!removed) {
+      return;
+    }
+    try {
+      await syncExposedPorts(
+        args.runId,
+        (exposed) => exposed.filter((routePort) => routePort !== args.port),
+        (current) => !hasAllPorts(current, [args.port])
+      );
+    } catch (error) {
+      if (!isMissingSandboxError(error)) {
+        throw error;
+      }
+    }
   },
 });
