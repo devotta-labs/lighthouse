@@ -2,40 +2,19 @@ import {
   type HarnessWorkflowAgent,
   type HarnessWorkflowState,
   type HarnessWorkflowStreamResult,
-  type HarnessWorkflowUsageSummary,
   type RunHarnessAgentTimeSliceOptions,
   runHarnessAgentTimeSlice,
 } from "@ai-sdk/workflow-harness";
-import { z } from "zod";
 
-type UsageCompatibilityOptions = Omit<
+type RunHarnessTimeSliceOptions = Omit<
   RunHarnessAgentTimeSliceOptions,
   "agent"
 > & {
   agent: HarnessWorkflowAgent;
-  onNativeUsage?: () => void;
 };
 
-const usageSummarySchema = z
-  .object({
-    inputTokens: z.number().optional().catch(undefined),
-    outputTokens: z.number().optional().catch(undefined),
-  })
-  .refine(
-    (usage) =>
-      usage.inputTokens !== undefined || usage.outputTokens !== undefined
-  );
-
-export function toWorkflowUsageSummary(
-  usage: unknown
-): HarnessWorkflowUsageSummary | undefined {
-  const parsed = usageSummarySchema.safeParse(usage);
-  return parsed.success ? parsed.data : undefined;
-}
-
-function captureStreamResult(
+function captureStreamError(
   agent: HarnessWorkflowAgent,
-  capture: (result: HarnessWorkflowStreamResult) => void,
   captureError: (error: string) => void
 ): HarnessWorkflowAgent {
   const observe = (
@@ -60,78 +39,33 @@ function captureStreamResult(
   });
 
   return {
-    continueStream: async (options) => {
-      const result = observe(await agent.continueStream(options));
-      capture(result);
-      return result;
-    },
+    continueStream: async (options) =>
+      observe(await agent.continueStream(options)),
     createSession: (options) => agent.createSession(options),
-    stream: async (options) => {
-      const result = observe(await agent.stream(options));
-      capture(result);
-      return result;
-    },
+    stream: async (options) => observe(await agent.stream(options)),
   };
 }
 
 /**
- * @ai-sdk/workflow-harness@1.0.54 still reads provider-style nested token
- * counts, while HarnessStreamTextResult in AI SDK 7.0.48 exposes flat
- * LanguageModelUsage. Patch the terminal result until the upstream runner
- * accepts the public StreamTextResult shape.
+ * Surfaces the underlying harness error text. The upstream runner collapses
+ * stream errors to a generic message, so the real `errorText` is captured
+ * while it flows through and written back onto the failed state.
  */
 export async function runHarnessTimeSlice(
-  options: UsageCompatibilityOptions
+  options: RunHarnessTimeSliceOptions
 ): Promise<HarnessWorkflowState> {
-  const { agent, onNativeUsage, ...timeSliceOptions } = options;
-  let streamResult: HarnessWorkflowStreamResult | undefined;
+  const { agent, ...timeSliceOptions } = options;
   let harnessError: string | undefined;
   const state = await runHarnessAgentTimeSlice({
     ...timeSliceOptions,
-    agent: captureStreamResult(
-      agent,
-      (result) => {
-        streamResult = result;
-      },
-      (error) => {
-        harnessError ??= error;
-      }
-    ),
+    agent: captureStreamError(agent, (error) => {
+      harnessError ??= error;
+    }),
   });
 
   if (state.status === "failed" && harnessError !== undefined) {
     return { ...state, error: harnessError };
   }
 
-  if (
-    state.status !== "finished" ||
-    state.finalResult === null ||
-    state.finalResult === undefined
-  ) {
-    return state;
-  }
-
-  if (
-    state.finalResult.usage !== null &&
-    state.finalResult.usage !== undefined
-  ) {
-    onNativeUsage?.();
-    return state;
-  }
-
-  const rawUsage = await Promise.resolve(streamResult?.totalUsage).catch(
-    () => undefined
-  );
-  const usage = toWorkflowUsageSummary(rawUsage);
-  if (usage === undefined) {
-    return state;
-  }
-
-  return {
-    ...state,
-    finalResult: {
-      ...state.finalResult,
-      usage,
-    },
-  };
+  return state;
 }
