@@ -1,10 +1,35 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
+import type { Doc } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireAuthenticatedUser, requireRole } from "./authHelpers";
 import { executionHarnessProvider } from "./schema";
 
 const PROVIDERS = ["claude-code", "codex"] as const;
+
+export const harnessDisabledError = async (
+  ctx: Pick<MutationCtx, "db">,
+  provider: Doc<"harnessSettings">["provider"]
+): Promise<string | null> => {
+  const settings = await ctx.db
+    .query("harnessSettings")
+    .withIndex("by_provider", (q) => q.eq("provider", provider))
+    .unique();
+  return settings?.disabled
+    ? (settings.reason ?? `The ${provider} harness is disabled.`)
+    : null;
+};
+
+export const requireHarnessEnabled = async (
+  ctx: Pick<MutationCtx, "db">,
+  provider: Doc<"harnessSettings">["provider"]
+): Promise<void> => {
+  const error = await harnessDisabledError(ctx, provider);
+  if (error) {
+    throw new ConvexError(error);
+  }
+};
 
 // Unauthenticated read for the server-side availability gate, which runs
 // without a user session. Only exposes whether a provider is disabled.

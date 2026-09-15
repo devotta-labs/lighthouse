@@ -1,6 +1,7 @@
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { harnessDisabledError } from "../harnessSettings";
 
 const IDLE_STOP_DELAY_MS = 30 * 60 * 1000;
 export const TURN_LIMIT = 200;
@@ -72,7 +73,7 @@ export async function promoteNextTurn(
   now: number
 ): Promise<Id<"workbenchTurns"> | null> {
   const next = await firstQueuedTurn(ctx, run._id);
-  if (!next) {
+  if (!next || (await harnessDisabledError(ctx, run.harness))) {
     await transitionToIdle(ctx, run, now);
     return null;
   }
@@ -103,7 +104,7 @@ export async function prepareNextTurn(
   now: number
 ): Promise<Id<"workbenchTurns"> | null> {
   const next = await firstQueuedTurn(ctx, run._id);
-  if (!next) {
+  if (!next || (await harnessDisabledError(ctx, run.harness))) {
     await transitionToIdle(ctx, run, now);
     return null;
   }

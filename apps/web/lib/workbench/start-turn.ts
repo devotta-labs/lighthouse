@@ -120,6 +120,9 @@ export const activateQueuedWorkbenchTurn = async (
       await delay(CLEANUP_POLL_INTERVAL_MS);
       continue;
     }
+    if (activation.state === "disabled") {
+      return { error: activation.error };
+    }
     if (activation.state === "started") {
       return await launchPromotedWorkbenchTurns(
         client,

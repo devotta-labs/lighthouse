@@ -10,6 +10,7 @@ import {
   requireRole,
   requireWorkbenchTurnCapability,
 } from "./authHelpers";
+import { harnessDisabledError, requireHarnessEnabled } from "./harnessSettings";
 import { executionHarnessProvider } from "./schema";
 import { ARTIFACT_LIMIT, safeArtifact } from "./workbench/artifacts";
 import { consumeUploads, deleteTurnAttachments } from "./workbench/attachments";
@@ -241,6 +242,7 @@ export const enqueue = mutation({
     if (!run) {
       throw new Error("Run not found");
     }
+    await requireHarnessEnabled(ctx, run.harness);
     if (run.status === "ended" || run.status === "failed") {
       throw new Error("This run cannot accept another turn");
     }
@@ -301,6 +303,10 @@ export const activateNextQueuedTurn = mutation({
     const run = await ctx.db.get(args.runId);
     if (!run) {
       return { state: "missing" as const };
+    }
+    const disabledError = await harnessDisabledError(ctx, run.harness);
+    if (disabledError) {
+      return { error: disabledError, state: "disabled" as const };
     }
     if (run.cleanupKind === "stop") {
       return { state: "cleanup" as const };
