@@ -80,6 +80,7 @@ export const workbenchTurnResponseSchema = z.discriminatedUnion("ok", [
   }),
   z.object({
     ok: z.literal(false),
+    code: z.literal("harness_disabled").optional(),
     error: z.string(),
     runId: idSchema("workbenchRuns").optional(),
     turnId: idSchema("workbenchTurns").optional(),

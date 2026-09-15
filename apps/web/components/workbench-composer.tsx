@@ -148,6 +148,24 @@ export function WorkbenchComposer({
         method: "POST",
       });
       if (!response.ok) {
+        const result = workbenchTurnResponseSchema.safeParse(
+          await response
+            .clone()
+            .json()
+            .catch(() => null)
+        );
+        if (
+          runId &&
+          result.success &&
+          !result.data.ok &&
+          result.data.code === "harness_disabled"
+        ) {
+          toast.error("Harness disabled", {
+            description:
+              "This run’s harness has been disabled. Start a new run with another harness.",
+          });
+          return;
+        }
         throw new Error(
           await responseError(response, "Could not start the Workbench turn")
         );

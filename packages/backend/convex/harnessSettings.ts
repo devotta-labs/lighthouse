@@ -28,7 +28,10 @@ export const requireHarnessEnabled = async (
 ): Promise<void> => {
   const error = await harnessDisabledError(ctx, provider);
   if (error) {
-    throw new ConvexError(error);
+    throw new ConvexError({
+      code: "harness_disabled",
+      message: error,
+    });
   }
 };
 
