@@ -2,7 +2,7 @@ import { api } from "@workspace/backend/convex/_generated/api";
 import { AppShell } from "@/components/app-shell";
 import { TicketDashboard } from "@/components/ticket-dashboard";
 import { preloadAuthQuery } from "@/lib/auth-server";
-import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
+import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
 
 export default async function TicketDashboardPage({
   params,
@@ -10,8 +10,8 @@ export default async function TicketDashboardPage({
   params: Promise<{ jiraKey: string }>;
 }) {
   const { jiraKey } = await params;
-  const [codexAvailability, preloadedDashboard] = await Promise.all([
-    getExecutionHarnessAvailability("codex"),
+  const [harnessAvailability, preloadedDashboard] = await Promise.all([
+    getAllHarnessAvailability(),
     preloadAuthQuery(api.tickets.dashboard, { jiraKey }),
   ]);
 
@@ -25,7 +25,7 @@ export default async function TicketDashboardPage({
       flush
     >
       <TicketDashboard
-        isCodexConfigured={codexAvailability.available}
+        harnessAvailability={harnessAvailability}
         jiraKey={jiraKey}
         preloadedDashboard={preloadedDashboard}
       />

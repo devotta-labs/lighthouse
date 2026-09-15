@@ -33,6 +33,10 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import {
+  firstAvailableHarness,
+  type HarnessAvailability,
+} from "@/components/harness-picker";
 import { workbenchTurnResponseSchema } from "@/lib/workbench/request-schema";
 
 export interface WorkbenchDatabase {
@@ -84,12 +88,12 @@ export function WorkbenchComposer({
   databases,
   runId,
   disabled = false,
-  isCodexConfigured = false,
+  harnessAvailability = { "claude-code": true },
 }: {
   databases?: readonly WorkbenchDatabase[];
   runId?: Id<"workbenchRuns">;
   disabled?: boolean;
-  isCodexConfigured?: boolean;
+  harnessAvailability?: HarnessAvailability;
 }) {
   const router = useRouter();
   const generateUploadUrl = useMutation(
@@ -103,13 +107,16 @@ export function WorkbenchComposer({
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
   const [harness, setHarness] = useState<ExecutionHarnessProvider>(() =>
-    isCodexConfigured ? "codex" : "claude-code"
+    firstAvailableHarness(harnessAvailability)
   );
   const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>();
   const selectedDatabase = databases?.find(
     (database) => database._id === databaseId
   );
-  const canSubmit = !(disabled || pending) && text.trim().length > 0;
+  const canSubmit =
+    !(disabled || pending) &&
+    text.trim().length > 0 &&
+    (runId !== undefined || harnessAvailability[harness] === true);
 
   const submit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
@@ -141,6 +148,24 @@ export function WorkbenchComposer({
         method: "POST",
       });
       if (!response.ok) {
+        const result = workbenchTurnResponseSchema.safeParse(
+          await response
+            .clone()
+            .json()
+            .catch(() => null)
+        );
+        if (
+          runId &&
+          result.success &&
+          !result.data.ok &&
+          result.data.code === "harness_disabled"
+        ) {
+          toast.error("Harness disabled", {
+            description:
+              "This run’s harness has been disabled. Start a new run with another harness.",
+          });
+          return;
+        }
         throw new Error(
           await responseError(response, "Could not start the Workbench turn")
         );
@@ -342,13 +367,17 @@ export function WorkbenchComposer({
                   }
                   value={harness}
                 >
-                  <DropdownMenuRadioItem closeOnClick value="claude-code">
+                  <DropdownMenuRadioItem
+                    closeOnClick
+                    disabled={!harnessAvailability["claude-code"]}
+                    value="claude-code"
+                  >
                     <HarnessIcon className="size-4" provider="claude-code" />
                     {HARNESS_LABELS["claude-code"]}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem
                     closeOnClick
-                    disabled={!isCodexConfigured}
+                    disabled={!harnessAvailability.codex}
                     value="codex"
                   >
                     <HarnessIcon className="size-4" provider="codex" />

@@ -17,7 +17,10 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { startTriage } from "@/app/triage/actions";
-import { HarnessPicker } from "@/components/harness-picker";
+import {
+  type HarnessAvailability,
+  HarnessPicker,
+} from "@/components/harness-picker";
 
 export interface RerunRequest {
   skipVerifier: boolean;
@@ -25,13 +28,13 @@ export interface RerunRequest {
 
 export function RerunDialog({
   defaultHarness,
-  isCodexConfigured,
+  harnessAvailability,
   jiraKey,
   onClose,
   request,
 }: {
   defaultHarness: ExecutionHarnessProvider;
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   jiraKey: string;
   onClose: () => void;
   request: RerunRequest | null;
@@ -80,7 +83,7 @@ export function RerunDialog({
             <Label>Harness</Label>
             <HarnessPicker
               disabled={isPending}
-              isCodexConfigured={isCodexConfigured}
+              harnessAvailability={harnessAvailability}
               onChange={setHarness}
               value={harness}
             />
@@ -127,7 +130,10 @@ export function RerunDialog({
           <Button disabled={isPending} onClick={onClose} variant="outline">
             Cancel
           </Button>
-          <Button disabled={isPending} onClick={start}>
+          <Button
+            disabled={isPending || !harnessAvailability[harness]}
+            onClick={start}
+          >
             {isPending ? "Starting…" : "Start run"}
           </Button>
         </DialogFooter>

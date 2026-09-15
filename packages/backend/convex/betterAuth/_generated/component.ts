@@ -619,12 +619,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           join?: any;
           limit?: number;
           model:
-            | "user"
-            | "session"
-            | "account"
-            | "verification"
-            | "apikey"
-            | "jwks";
+            "user" | "session" | "account" | "verification" | "apikey" | "jwks";
           offset?: number;
           paginationOpts: {
             cursor: string | null;
@@ -653,12 +648,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               | "starts_with"
               | "ends_with";
             value:
-              | string
-              | number
-              | boolean
-              | Array<string>
-              | Array<number>
-              | null;
+              string | number | boolean | Array<string> | Array<number> | null;
           }>;
         },
         any,
@@ -670,12 +660,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           join?: any;
           model:
-            | "user"
-            | "session"
-            | "account"
-            | "verification"
-            | "apikey"
-            | "jwks";
+            "user" | "session" | "account" | "verification" | "apikey" | "jwks";
           select?: Array<string>;
           where?: Array<{
             connector?: "AND" | "OR";
@@ -694,12 +679,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               | "starts_with"
               | "ends_with";
             value:
-              | string
-              | number
-              | boolean
-              | Array<string>
-              | Array<number>
-              | null;
+              string | number | boolean | Array<string> | Array<number> | null;
           }>;
         },
         any,

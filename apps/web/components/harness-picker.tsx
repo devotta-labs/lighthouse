@@ -6,19 +6,28 @@ import { cn } from "@workspace/ui/lib/utils";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
 
+export type HarnessAvailability = Partial<
+  Record<ExecutionHarnessProvider, boolean>
+>;
+
 export const HARNESS_OPTIONS: ExecutionHarnessProvider[] = [
   "codex",
   "claude-code",
 ];
 
+export const firstAvailableHarness = (
+  availability: HarnessAvailability
+): ExecutionHarnessProvider =>
+  HARNESS_OPTIONS.find((option) => availability[option]) ?? "claude-code";
+
 export function HarnessPicker({
   disabled = false,
-  isCodexConfigured,
+  harnessAvailability,
   onChange,
   value,
 }: {
   disabled?: boolean;
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   onChange: (harness: ExecutionHarnessProvider) => void;
   value: ExecutionHarnessProvider;
 }) {
@@ -26,7 +35,7 @@ export function HarnessPicker({
     <div className="space-y-2">
       {HARNESS_OPTIONS.map((option) => {
         const isSelected = value === option;
-        const isUnavailable = option === "codex" && !isCodexConfigured;
+        const isUnavailable = !harnessAvailability[option];
         return (
           <button
             aria-pressed={isSelected}
@@ -44,10 +53,10 @@ export function HarnessPicker({
             {HARNESS_LABELS[option]}
             {isUnavailable && (
               <span className="ml-auto text-muted-foreground text-xs">
-                Not configured
+                Unavailable
               </span>
             )}
-            {isSelected && (
+            {isSelected && !isUnavailable && (
               <CheckIcon className="ml-auto size-4 text-primary" />
             )}
           </button>

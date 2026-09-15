@@ -26,6 +26,10 @@ import { useId, useState } from "react";
 import { CollapsibleReportCard } from "@/components/collapsible-report-card";
 import { formatDateTime, useTicker } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import {
+  firstAvailableHarness,
+  type HarnessAvailability,
+} from "@/components/harness-picker";
 import { RerunDialog, type RerunRequest } from "@/components/rerun-dialog";
 import { RunNotFound } from "@/components/run-not-found";
 import { RunResultCard } from "@/components/run-result-card";
@@ -230,12 +234,12 @@ function QuietLink({
 }
 
 export function RunDashboard({
-  isCodexConfigured,
+  harnessAvailability,
   jiraKey,
   preloadedRun,
   runId,
 }: {
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   jiraKey: string;
   preloadedRun: Preloaded<typeof api.runs.watch>;
   runId: string;
@@ -451,11 +455,11 @@ export function RunDashboard({
       {run.harness && (
         <RerunDialog
           defaultHarness={
-            run.harness === "codex" && !isCodexConfigured
-              ? "claude-code"
-              : run.harness
+            run.harness && harnessAvailability[run.harness]
+              ? run.harness
+              : firstAvailableHarness(harnessAvailability)
           }
-          isCodexConfigured={isCodexConfigured}
+          harnessAvailability={harnessAvailability}
           jiraKey={jiraKey}
           onClose={() => setRerunRequest(null)}
           request={rerunRequest}

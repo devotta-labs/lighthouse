@@ -15,6 +15,7 @@ import type * as codexCredentials from "../codexCredentials.js";
 import type * as crons from "../crons.js";
 import type * as databases from "../databases.js";
 import type * as harbor from "../harbor.js";
+import type * as harnessSettings from "../harnessSettings.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as jira from "../jira.js";
@@ -46,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   databases: typeof databases;
   harbor: typeof harbor;
+  harnessSettings: typeof harnessSettings;
   http: typeof http;
   invites: typeof invites;
   jira: typeof jira;

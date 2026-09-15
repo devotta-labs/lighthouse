@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { RunDashboard } from "@/components/run-dashboard";
 import { preloadAuthQuery } from "@/lib/auth-server";
-import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
+import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
 import { runRouteParamsSchema } from "@/lib/triage/run-route-params";
 
 export default async function TriageRunPage({
@@ -16,8 +16,8 @@ export default async function TriageRunPage({
     notFound();
   }
   const { jiraKey, runId } = parsedParams.data;
-  const [codexAvailability, preloadedRun] = await Promise.all([
-    getExecutionHarnessAvailability("codex"),
+  const [harnessAvailability, preloadedRun] = await Promise.all([
+    getAllHarnessAvailability(),
     preloadAuthQuery(api.runs.watch, { runId }),
   ]);
 
@@ -32,7 +32,7 @@ export default async function TriageRunPage({
       flush
     >
       <RunDashboard
-        isCodexConfigured={codexAvailability.available}
+        harnessAvailability={harnessAvailability}
         jiraKey={jiraKey}
         preloadedRun={preloadedRun}
         runId={runId}

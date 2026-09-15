@@ -3,6 +3,7 @@ import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { assertVercelAuth } from "@workspace/workbench-agent";
+import { ConvexError } from "convex/values";
 import { start } from "workflow/api";
 import { convexClient } from "@/lib/convex";
 import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
@@ -24,6 +25,26 @@ const CLEANUP_POLL_ATTEMPTS = 120;
 
 const delay = async (milliseconds: number): Promise<void> =>
   await new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+const failedTurnResult = (
+  error: unknown
+): Extract<StartTurnResult, { ok: false }> => {
+  if (
+    error instanceof ConvexError &&
+    typeof error.data === "object" &&
+    error.data !== null &&
+    !Array.isArray(error.data) &&
+    error.data.code === "harness_disabled" &&
+    typeof error.data.message === "string"
+  ) {
+    return {
+      code: "harness_disabled",
+      error: error.data.message,
+      ok: false,
+    };
+  }
+  return { error: String(error), ok: false };
+};
 
 export const createWorkflowCapability = (): WorkflowCapability => {
   const token = randomBytes(32).toString("base64url");
@@ -120,6 +141,9 @@ export const activateQueuedWorkbenchTurn = async (
       await delay(CLEANUP_POLL_INTERVAL_MS);
       continue;
     }
+    if (activation.state === "disabled") {
+      return {};
+    }
     if (activation.state === "started") {
       return await launchPromotedWorkbenchTurns(
         client,
@@ -171,7 +195,7 @@ export const startWorkbenchRun = async (input: {
           turnId,
         };
   } catch (error) {
-    return { error: String(error), ok: false };
+    return failedTurnResult(error);
   }
 };
 
@@ -213,6 +237,6 @@ export const enqueueWorkbenchTurn = async (input: {
           turnId,
         };
   } catch (error) {
-    return { error: String(error), ok: false };
+    return failedTurnResult(error);
   }
 };

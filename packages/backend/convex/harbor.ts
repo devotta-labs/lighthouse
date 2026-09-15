@@ -13,6 +13,7 @@ import {
 } from "./_generated/server";
 
 import { createAuth, HARBOR_API_KEY_CONFIG_ID } from "./auth";
+import { requireHarnessEnabled } from "./harnessSettings";
 import { executionHarnessProvider, ticketSnapshot } from "./schema";
 
 const ticketFields = v.object({
@@ -30,6 +31,7 @@ export const startRunInternal = internalMutation({
     workflowCapabilityHash: v.string(),
   },
   handler: async (ctx, args) => {
+    await requireHarnessEnabled(ctx, args.harness);
     const existingTicket = await ctx.db
       .query("tickets")
       .withIndex("by_jiraKey", (query) =>
