@@ -1,34 +1,12 @@
-import { executionHarnessProviderSchema } from "@workspace/backend/triage-schemas";
 import { idSchema } from "@workspace/backend/validation";
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 import { z } from "zod";
 
-const attachmentSchema = z
-  .object({ uploadId: idSchema("workbenchUploads") })
-  .strict();
-
-const promptSchema = z
-  .string()
-  .trim()
-  .min(1, "Prompt is required")
-  .max(WORKBENCH_LIMITS.promptCharacters);
-
-const attachmentsSchema = z
-  .array(attachmentSchema)
-  .max(WORKBENCH_LIMITS.attachmentsPerTurn)
-  .optional();
-
-export const workbenchRunRequestSchema = z
+export const workbenchTurnLaunchSchema = z
   .object({
-    attachments: attachmentsSchema,
-    databaseId: idSchema("databases").optional(),
-    harness: executionHarnessProviderSchema,
-    prompt: promptSchema,
+    turnId: idSchema("workbenchTurns"),
+    workflowToken: z.string().min(1),
   })
-  .strict();
-
-export const workbenchTurnRequestSchema = z
-  .object({ attachments: attachmentsSchema, prompt: promptSchema })
   .strict();
 
 export async function readJsonRequest(request: Request): Promise<unknown> {
@@ -71,19 +49,3 @@ export async function readJsonRequest(request: Request): Promise<unknown> {
     return null;
   }
 }
-
-export const workbenchTurnResponseSchema = z.discriminatedUnion("ok", [
-  z.object({
-    ok: z.literal(true),
-    runId: idSchema("workbenchRuns"),
-    turnId: idSchema("workbenchTurns"),
-  }),
-  z.object({
-    ok: z.literal(false),
-    code: z.literal("harness_disabled").optional(),
-    error: z.string(),
-    runId: idSchema("workbenchRuns").optional(),
-    turnId: idSchema("workbenchTurns").optional(),
-  }),
-]);
-export type StartTurnResult = z.infer<typeof workbenchTurnResponseSchema>;

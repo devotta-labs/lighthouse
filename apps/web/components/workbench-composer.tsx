@@ -11,10 +11,7 @@ import {
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { executionHarnessProviderSchema } from "@workspace/backend/triage-schemas";
-import {
-  responseError,
-  storageUploadResponseSchema,
-} from "@workspace/backend/validation";
+import { storageUploadResponseSchema } from "@workspace/backend/validation";
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { Button } from "@workspace/ui/components/button";
@@ -28,7 +25,8 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
-import { useMutation } from "convex/react";
+import { useConvex, useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -37,7 +35,8 @@ import {
   firstAvailableHarness,
   type HarnessAvailability,
 } from "@/components/harness-picker";
-import { workbenchTurnResponseSchema } from "@/lib/workbench/request-schema";
+import { authClient } from "@/lib/auth-client";
+import { createWorkflowCapability } from "@/lib/workbench/capability";
 
 export interface WorkbenchDatabase {
   _id: Id<"databases">;
@@ -45,6 +44,17 @@ export interface WorkbenchDatabase {
 }
 
 const NO_DATABASE_VALUE = "none";
+const OPTIMISTIC_ID_PREFIX = "optimistic:";
+
+const optimisticId = <T extends string>(): T =>
+  `${OPTIMISTIC_ID_PREFIX}${crypto.randomUUID()}` as T;
+
+const isHarnessDisabledError = (error: unknown): boolean =>
+  error instanceof ConvexError &&
+  typeof error.data === "object" &&
+  error.data !== null &&
+  !Array.isArray(error.data) &&
+  (error.data as { code?: unknown }).code === "harness_disabled";
 
 const uploadAttachments = async (
   files: readonly File[],
@@ -96,91 +106,231 @@ export function WorkbenchComposer({
   harnessAvailability?: HarnessAvailability;
 }) {
   const router = useRouter();
+  const convex = useConvex();
+  const { data: session } = authClient.useSession();
   const generateUploadUrl = useMutation(
     api.workbenchRuns.generateAttachmentUploadUrl
   );
   const finalizeUpload = useMutation(
     api.workbenchRuns.finalizeAttachmentUpload
   );
+  const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>();
+  const selectedDatabase = databases?.find(
+    (database) => database._id === databaseId
+  );
+  const createRun = useMutation(api.workbenchRuns.create).withOptimisticUpdate(
+    (localStore, args) => {
+      const list = localStore.getQuery(api.workbenchRuns.list);
+      if (list === undefined) {
+        return;
+      }
+      const now = Date.now();
+      localStore.setQuery(
+        api.workbenchRuns.list,
+        {},
+        {
+          ...list,
+          runs: [
+            {
+              _creationTime: now,
+              _id: optimisticId<Id<"workbenchRuns">>(),
+              databaseId: args.databaseId,
+              databaseName: selectedDatabase?.name,
+              harness: args.harness,
+              lastTurnFinishedAt: undefined,
+              name: undefined,
+              prompt: args.prompt,
+              sharedInstances: [],
+              startedByName: session?.user.name ?? "You",
+              startedByUserId: session?.user.id ?? "",
+              status: "queued",
+            },
+            ...list.runs,
+          ],
+        }
+      );
+    }
+  );
+  const enqueueTurn = useMutation(
+    api.workbenchRuns.enqueue
+  ).withOptimisticUpdate((localStore, args) => {
+    const data = localStore.getQuery(api.workbenchRuns.get, {
+      runId: args.runId,
+    });
+    if (data === undefined || data === null) {
+      return;
+    }
+    const now = Date.now();
+    localStore.setQuery(
+      api.workbenchRuns.get,
+      { runId: args.runId },
+      {
+        ...data,
+        turns: [
+          ...data.turns,
+          {
+            _creationTime: now,
+            _id: optimisticId<Id<"workbenchTurns">>(),
+            attachments: [],
+            error: undefined,
+            finalResponse: undefined,
+            finishedAt: undefined,
+            hasTranscript: false,
+            index: (data.turns.at(-1)?.index ?? 0) + 1,
+            prompt: args.prompt,
+            runId: args.runId,
+            startedAt: now,
+            status: "queued",
+            workflowRunId: undefined,
+          },
+        ],
+      }
+    );
+  });
+  const failTurn = useMutation(api.workbenchRuns.failTurn);
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
+  const draftVersion = useRef(0);
+  const markDraftDirty = () => {
+    draftVersion.current += 1;
+  };
   const [harness, setHarness] = useState<ExecutionHarnessProvider>(() =>
     firstAvailableHarness(harnessAvailability)
-  );
-  const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>();
-  const selectedDatabase = databases?.find(
-    (database) => database._id === databaseId
   );
   const canSubmit =
     !(disabled || pending) &&
     text.trim().length > 0 &&
     (runId !== undefined || harnessAvailability[harness] === true);
 
+  const launchTurn = async (
+    launchedRunId: Id<"workbenchRuns">,
+    turnId: Id<"workbenchTurns">,
+    workflowToken: string
+  ): Promise<void> => {
+    const request = async () => {
+      const response = await fetch(
+        `/api/workbench/runs/${launchedRunId}/turns`,
+        {
+          body: JSON.stringify({ turnId, workflowToken }),
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          method: "POST",
+        }
+      );
+      return response.ok;
+    };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (await request().catch(() => false)) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    const state = await convex
+      .query(api.workbenchRuns.turnLaunchState, { turnId, workflowToken })
+      .catch(() => null);
+    if (state === null || state.workflowRunId || state.status !== "queued") {
+      return;
+    }
+    const next = await createWorkflowCapability();
+    const failure = await failTurn({
+      error: "Could not launch the Workbench turn",
+      nextWorkflowCapabilityHash: next.hash,
+      nextWorkflowCapabilityToken: next.token,
+      turnId,
+      workflowToken,
+    }).catch(() => null);
+    if (failure?.nextTurnId && failure.nextWorkflowToken) {
+      await fetch(`/api/workbench/runs/${launchedRunId}/turns`, {
+        body: JSON.stringify({
+          turnId: failure.nextTurnId,
+          workflowToken: failure.nextWorkflowToken,
+        }),
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        method: "POST",
+      }).catch(() => undefined);
+    }
+    toast.error("Could not start the Workbench turn", {
+      description: "The turn could not be launched. Try sending it again.",
+    });
+  };
+
   const submit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
     if (!canSubmit) {
       return;
     }
+    const prompt = text.trim();
+    const submittedFiles = files;
+    const submittedDraft = draftVersion.current;
+    setText("");
+    setFiles([]);
     setPending(true);
     try {
-      const attachments = await uploadAttachments(
-        files,
+      const uploads = await uploadAttachments(
+        submittedFiles,
         generateUploadUrl,
         finalizeUpload
       );
-      const endpoint = runId
-        ? `/api/workbench/runs/${runId}/turns`
-        : "/api/workbench/runs";
-      const response = await fetch(endpoint, {
-        body: JSON.stringify(
-          runId
-            ? { attachments, prompt: text.trim() }
-            : {
-                attachments,
-                databaseId: selectedDatabase?._id,
-                harness,
-                prompt: text.trim(),
-              }
-        ),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      if (!response.ok) {
-        const result = workbenchTurnResponseSchema.safeParse(
-          await response
-            .clone()
-            .json()
-            .catch(() => null)
-        );
-        if (
-          runId &&
-          result.success &&
-          !result.data.ok &&
-          result.data.code === "harness_disabled"
-        ) {
-          toast.error("Harness disabled", {
-            description:
-              "This run’s harness has been disabled. Start a new run with another harness.",
-          });
-          return;
+      const attachmentUploadIds =
+        uploads.length > 0
+          ? uploads.map(({ uploadId }) => uploadId)
+          : undefined;
+      const capability = await createWorkflowCapability();
+      if (runId) {
+        const { startedTurnId } = await enqueueTurn({
+          attachmentUploadIds,
+          prompt,
+          runId,
+          workflowCapabilityHash: capability.hash,
+          workflowCapabilityToken: capability.token,
+        });
+        if (startedTurnId) {
+          launchTurn(runId, startedTurnId, capability.token).catch(
+            () => undefined
+          );
         }
-        throw new Error(
-          await responseError(response, "Could not start the Workbench turn")
+      } else {
+        const { runId: createdRunId, turnId } = await createRun({
+          attachmentUploadIds,
+          databaseId: selectedDatabase?._id,
+          harness,
+          prompt,
+          workflowCapabilityHash: capability.hash,
+          workflowCapabilityToken: capability.token,
+        });
+        router.push(`/workbench/runs/${createdRunId}`);
+        launchTurn(createdRunId, turnId, capability.token).catch(
+          () => undefined
         );
-      }
-      const result = workbenchTurnResponseSchema.parse(await response.json());
-      if (!result.ok) {
-        throw new Error(result.error);
-      }
-      setText("");
-      setFiles([]);
-      if (!runId && result.runId) {
-        router.push(`/workbench/runs/${result.runId}`);
       }
     } catch (error) {
+      const draftUntouched = draftVersion.current === submittedDraft;
+      if (draftUntouched) {
+        setText(prompt);
+        setFiles(submittedFiles);
+      }
+      const action = draftUntouched
+        ? undefined
+        : {
+            label: "Restore draft",
+            onClick: () => {
+              setText(prompt);
+              setFiles(submittedFiles);
+            },
+          };
+      if (isHarnessDisabledError(error)) {
+        toast.error("Harness disabled", {
+          action,
+          description:
+            "This run’s harness has been disabled. Start a new run with another harness.",
+        });
+        return;
+      }
       toast.error("Could not submit Workbench turn", {
+        action,
         description: String(error),
       });
     } finally {
@@ -272,11 +422,12 @@ export function WorkbenchComposer({
               <button
                 aria-label={`Remove ${file.name}`}
                 className="flex size-11 shrink-0 items-center justify-center md:size-5"
-                onClick={() =>
+                onClick={() => {
+                  markDraftDirty();
                   setFiles((current) =>
                     current.filter((_, candidate) => candidate !== index)
-                  )
-                }
+                  );
+                }}
                 type="button"
               >
                 <XIcon />
@@ -289,7 +440,10 @@ export function WorkbenchComposer({
         aria-label="Workbench prompt"
         className="max-h-[min(30dvh,12rem)] min-h-20 resize-none overflow-y-auto border-0 text-base shadow-none focus-visible:ring-0 md:text-sm"
         disabled={disabled}
-        onChange={(event) => setText(event.currentTarget.value)}
+        onChange={(event) => {
+          markDraftDirty();
+          setText(event.currentTarget.value);
+        }}
         onKeyDown={handleKeyDown}
         placeholder="Describe the task…"
         value={text}
@@ -302,6 +456,7 @@ export function WorkbenchComposer({
             const input = event.currentTarget;
             const selected = Array.from(input.files ?? []);
             if (selected.length > 0) {
+              markDraftDirty();
               setFiles((current) =>
                 [...current, ...selected].slice(
                   0,
