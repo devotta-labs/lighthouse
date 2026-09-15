@@ -44,13 +44,13 @@ export async function snapshotWorkbenchTranscript(
       await reader.cancel();
     }
     const messages = await reduceTranscriptChunks(chunks);
-    finalResponse = findFinalResponse(messages)?.text;
+    finalResponse = findFinalResponse(messages)?.text ?? "";
     const serialized = JSON.stringify(messages);
     if (
       new TextEncoder().encode(serialized).byteLength >
       WORKBENCH_LIMITS.transcriptBytes
     ) {
-      return finalResponse ? { finalResponse } : null;
+      return finalResponse === undefined ? null : { finalResponse };
     }
     const uploadUrl = await convexClient().mutation(
       api.workbenchRuns.generateTranscriptUploadUrl,
@@ -65,7 +65,7 @@ export async function snapshotWorkbenchTranscript(
       method: "POST",
     });
     if (!response.ok) {
-      return finalResponse ? { finalResponse } : null;
+      return finalResponse === undefined ? null : { finalResponse };
     }
     const body: unknown = await response.json();
     if (
@@ -74,10 +74,10 @@ export async function snapshotWorkbenchTranscript(
       !("storageId" in body) ||
       typeof body.storageId !== "string"
     ) {
-      return finalResponse ? { finalResponse } : null;
+      return finalResponse === undefined ? null : { finalResponse };
     }
     return { finalResponse, storageId: body.storageId as Id<"_storage"> };
   } catch {
-    return finalResponse ? { finalResponse } : null;
+    return finalResponse === undefined ? null : { finalResponse };
   }
 }

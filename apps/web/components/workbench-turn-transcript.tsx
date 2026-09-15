@@ -144,7 +144,9 @@ function SnapshotTurn({
         onToggle={() => setWorkOpen((value) => !value)}
         open={workOpen}
       />
-      {!workOpen && <Response>{finalResponse}</Response>}
+      {!workOpen && finalResponse.trim().length > 0 && (
+        <Response>{finalResponse}</Response>
+      )}
       {workOpen && transcriptUrl !== null && (
         <>
           {transcript.status === "loading" && (

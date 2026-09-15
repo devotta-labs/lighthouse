@@ -572,7 +572,7 @@ export const completeTurn = mutation({
       finishedAt: now,
       resumeFrom: resumeSessionStateSchema.parse(args.resumeFrom),
       status: "finished",
-      ...(transcriptStorageIsValid && args.transcript
+      ...(args.transcript
         ? {
             ...(args.transcript.finalResponse === undefined
               ? {}
@@ -582,7 +582,7 @@ export const completeTurn = mutation({
                     WORKBENCH_LIMITS.finalResponseCharacters
                   ),
                 }),
-            ...(args.transcript.storageId
+            ...(transcriptStorageIsValid && args.transcript.storageId
               ? { transcriptStorageId: args.transcript.storageId }
               : {}),
           }
