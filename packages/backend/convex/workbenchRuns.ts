@@ -68,7 +68,10 @@ const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
 const safeTurn = (turn: Doc<"workbenchTurns">) => ({
   _creationTime: turn._creationTime,
   _id: turn._id,
-  attachments: (turn.attachments ?? []).map(({ fileName }) => ({ fileName })),
+  attachments: (turn.attachments ?? []).map(({ fileName, uploadId }) => ({
+    fileName,
+    uploadId,
+  })),
   error: turn.error,
   finishedAt: turn.finishedAt,
   index: turn.index,

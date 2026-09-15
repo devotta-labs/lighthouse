@@ -34,7 +34,10 @@ export function WorkbenchTurnTranscript({
   turnId,
   workflowRunId,
 }: {
-  attachments?: readonly { fileName: string }[];
+  attachments?: readonly {
+    fileName: string;
+    uploadId?: Id<"workbenchUploads">;
+  }[];
   error?: string;
   finishedAt?: number;
   prompt: string;
@@ -48,10 +51,10 @@ export function WorkbenchTurnTranscript({
       <div className="flex min-w-0 flex-col items-end gap-2">
         {attachments.length > 0 && (
           <ul className="flex flex-wrap justify-end gap-1.5">
-            {attachments.map((attachment) => (
+            {attachments.map((attachment, index) => (
               <li
                 className="inline-flex min-w-0 max-w-full items-center gap-1.5 border px-2 py-1 text-muted-foreground text-xs"
-                key={attachment.fileName}
+                key={attachment.uploadId ?? `${index}-${attachment.fileName}`}
               >
                 <PaperclipIcon className="shrink-0" />
                 <span className="min-w-0 max-w-40 truncate">
