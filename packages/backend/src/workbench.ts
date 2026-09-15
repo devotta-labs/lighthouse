@@ -17,10 +17,12 @@ export const WORKBENCH_SANDBOX_PORTS = [4000] as const;
 // Ports in WORKBENCH_SANDBOX_PORTS cannot be shared or unshared.
 export const WORKBENCH_SHARE_TTL_MS = 4 * 60 * 60 * 1000;
 
-// Only these sandbox ports may be shared publicly. Anything else (databases,
-// debug servers) must not be exposed — the agent's bridge port is already
-// denied by WORKBENCH_SANDBOX_PORTS.
-export const WORKBENCH_SHAREABLE_PORTS = [8080] as const;
+// Vercel sandboxes expose at most this many ports total. The ports in
+// WORKBENCH_SANDBOX_PORTS already consume part of that budget, so the rest
+// are available for on-demand sharing of whichever services the agent runs.
+export const WORKBENCH_SANDBOX_PORT_LIMIT = 4;
+export const WORKBENCH_MAX_SHARED_PORTS =
+  WORKBENCH_SANDBOX_PORT_LIMIT - WORKBENCH_SANDBOX_PORTS.length;
 
 export const workbenchSessionId = (runId: string): string =>
   `workbench-${runId}`;

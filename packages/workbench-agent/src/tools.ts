@@ -1,5 +1,8 @@
 import { posix } from "node:path";
-import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
+import {
+  WORKBENCH_LIMITS,
+  WORKBENCH_MAX_SHARED_PORTS,
+} from "@workspace/backend/workbench";
 import { type Experimental_SandboxSession, tool } from "ai";
 import { z } from "zod";
 
@@ -97,8 +100,7 @@ const sharePortSchema = z.object({
 
 export const createWorkbenchTools = (sink: WorkbenchRunSink) => ({
   share_instance: tool({
-    description:
-      "Give the member a public URL for a service running in this sandbox. Call this only when the member explicitly asks to open or try the running app themselves — never expose ports proactively. The URL is reachable by anyone who has it until the sandbox stops or the share expires. Verify the service responds locally first.",
+    description: `Give the member a public URL for a service running in this sandbox. Call this only when the member explicitly asks to open or try the running app themselves — never expose ports proactively. The URL is reachable by anyone who has it until the sandbox stops or the share expires. Up to ${WORKBENCH_MAX_SHARED_PORTS} ports can be shared at once; unshare ones that are no longer needed. Verify the service responds locally first.`,
     execute: async ({ port }, { experimental_sandbox }) => {
       if (!experimental_sandbox) {
         throw new Error("share_instance requires an active sandbox session");

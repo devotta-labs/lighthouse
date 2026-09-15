@@ -6,7 +6,6 @@ import { v } from "convex/values";
 import {
   WORKBENCH_SANDBOX_PORTS,
   WORKBENCH_SHARE_TTL_MS,
-  WORKBENCH_SHAREABLE_PORTS,
   workbenchSandboxName,
 } from "../src/workbench";
 import { internal } from "./_generated/api";
@@ -45,9 +44,6 @@ const validSharePort = (port: number): void => {
     throw new Error(
       `Port ${port} is reserved by the agent bridge and cannot be shared`
     );
-  }
-  if (!(WORKBENCH_SHAREABLE_PORTS as readonly number[]).includes(port)) {
-    throw new Error(`Port ${port} is not allowed to be shared publicly`);
   }
 };
 

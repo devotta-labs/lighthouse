@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 
+import { WORKBENCH_MAX_SHARED_PORTS } from "../src/workbench";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
@@ -65,6 +66,14 @@ export const recordSharedInstance = internalMutation({
     const retained = (run.sharedInstances ?? []).filter(
       (instance) => instance.port !== args.port
     );
+    const liveShares = retained.filter(
+      (instance) => instance.expiresAt > Date.now()
+    );
+    if (liveShares.length >= WORKBENCH_MAX_SHARED_PORTS) {
+      throw new Error(
+        `A run can share at most ${WORKBENCH_MAX_SHARED_PORTS} ports at once`
+      );
+    }
     await ctx.db.patch(args.runId, {
       sharedInstances: [
         ...retained,
