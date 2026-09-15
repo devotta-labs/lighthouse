@@ -56,7 +56,7 @@ export function HarnessPicker({
                 Unavailable
               </span>
             )}
-            {isSelected && (
+            {isSelected && !isUnavailable && (
               <CheckIcon className="ml-auto size-4 text-primary" />
             )}
           </button>

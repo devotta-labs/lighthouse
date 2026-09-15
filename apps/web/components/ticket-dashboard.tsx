@@ -259,7 +259,10 @@ function TriageRunDialog({
           >
             Cancel
           </Button>
-          <Button disabled={isStarting} onClick={submit}>
+          <Button
+            disabled={isStarting || !harnessAvailability[harness]}
+            onClick={submit}
+          >
             <PlayIcon />
             {isStarting ? "Starting…" : "Start triage"}
           </Button>

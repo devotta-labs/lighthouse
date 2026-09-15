@@ -113,7 +113,10 @@ export function WorkbenchComposer({
   const selectedDatabase = databases?.find(
     (database) => database._id === databaseId
   );
-  const canSubmit = !(disabled || pending) && text.trim().length > 0;
+  const canSubmit =
+    !(disabled || pending) &&
+    text.trim().length > 0 &&
+    (runId !== undefined || harnessAvailability[harness] === true);
 
   const submit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();

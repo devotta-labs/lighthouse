@@ -130,7 +130,10 @@ export function RerunDialog({
           <Button disabled={isPending} onClick={onClose} variant="outline">
             Cancel
           </Button>
-          <Button disabled={isPending} onClick={start}>
+          <Button
+            disabled={isPending || !harnessAvailability[harness]}
+            onClick={start}
+          >
             {isPending ? "Starting…" : "Start run"}
           </Button>
         </DialogFooter>
