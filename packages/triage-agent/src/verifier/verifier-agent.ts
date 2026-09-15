@@ -49,6 +49,7 @@ export function createVerifierAgent<TOOLS extends ToolSet = ToolSet>(
     instructions: options.additionalInstructions
       ? `${VERIFIER_INSTRUCTIONS}\n\n${options.additionalInstructions}`
       : VERIFIER_INSTRUCTIONS,
+    model: executionHarness.model,
     permissionMode: "allow-all",
     sandbox: codexAuth
       ? withCodexAuthCheckpoint(sandboxProvider, codexAuth.checkpoint)

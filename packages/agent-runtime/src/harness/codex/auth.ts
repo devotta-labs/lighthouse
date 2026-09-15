@@ -96,7 +96,6 @@ export function withCodexAuthCheckpoint(
   return {
     providerId: provider.providerId,
     specificationVersion: provider.specificationVersion,
-    ...(provider.bridgePorts ? { bridgePorts: provider.bridgePorts } : {}),
     createSession: async (options) =>
       wrapSession(
         await provider.createSession(options),

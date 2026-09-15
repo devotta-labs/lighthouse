@@ -81,7 +81,6 @@ export function createAgentSandboxProvider({
 }: AgentSandboxProviderOptions = {}) {
   if (sandbox) {
     return createVercelSandbox({
-      ...(bridgePorts.length > 0 ? { bridgePorts: [...bridgePorts] } : {}),
       sandbox: withSandboxEnvironment(sandbox, env),
     });
   }

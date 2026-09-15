@@ -75,6 +75,7 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
     instructions: additionalInstructions
       ? `${TRIAGE_INSTRUCTIONS}\n\n${additionalInstructions}`
       : TRIAGE_INSTRUCTIONS,
+    model: executionHarness.model,
     permissionMode: "allow-all",
     sandbox: codexAuth
       ? withCodexAuthCheckpoint(sandboxProvider, codexAuth.checkpoint, {

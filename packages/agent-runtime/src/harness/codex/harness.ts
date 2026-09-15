@@ -62,18 +62,11 @@ export function toCodexHarnessSettings(
   config: CodexExecutionHarnessConfig
 ): CodexHarnessSettings {
   return {
-    // Explicit empty values prevent the upstream adapter from auto-detecting
-    // API keys, custom OpenAI endpoints, or AI Gateway credentials on the host.
-    // Subscription auth is provisioned as CODEX_HOME/auth.json in the sandbox.
-    auth: {
-      openai: {
-        apiKey: "",
-        baseUrl: "",
-        organization: "",
-        project: "",
-      },
-    },
-    model: config.model ?? DEFAULT_CODEX_MODEL,
+    // An explicit empty auth environment prevents the upstream adapter from
+    // auto-detecting API keys, custom OpenAI endpoints, or AI Gateway
+    // credentials on the host. Subscription auth is provisioned as
+    // CODEX_HOME/auth.json in the sandbox.
+    auth: {},
     reasoningEffort: config.reasoningEffort,
   };
 }
@@ -83,6 +76,7 @@ export function createCodexHarnessAdapter(
 ): ExecutionHarnessAdapter<CodexHarness> {
   return {
     harness: createCodex(toCodexHarnessSettings(config)),
+    model: config.model ?? DEFAULT_CODEX_MODEL,
     provider: config.provider,
     sandboxEnvironment: {},
   };
