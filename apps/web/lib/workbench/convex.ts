@@ -11,13 +11,13 @@ export const workbenchRunSink = (
   workflowToken: string
 ): WorkbenchRunSink => ({
   shareInstance: async ({ port }) =>
-    await convexClient().action(api.workbenchSharing.shareInstance, {
+    await convexClient().action(api.workbenchSharingActions.shareInstance, {
       port,
       turnId,
       workflowToken,
     }),
   unshareInstance: async ({ port }) => {
-    await convexClient().action(api.workbenchSharing.unshareInstance, {
+    await convexClient().action(api.workbenchSharingActions.unshareInstance, {
       port,
       turnId,
       workflowToken,
