@@ -30,7 +30,6 @@ export function useSnapshotTranscript(
       return;
     }
     fetchedUrl.current = url;
-    let active = true;
     setState({ messages: null, status: "loading" });
     fetch(url)
       .then(async (response) => {
@@ -42,7 +41,7 @@ export function useSnapshotTranscript(
         return snapshotSchema.parse(await response.json());
       })
       .then((messages) => {
-        if (active) {
+        if (fetchedUrl.current === url) {
           setState({
             messages: messages as TriageUIMessage[],
             status: "loaded",
@@ -50,13 +49,10 @@ export function useSnapshotTranscript(
         }
       })
       .catch(() => {
-        if (active) {
+        if (fetchedUrl.current === url) {
           setState({ messages: null, status: "error" });
         }
       });
-    return () => {
-      active = false;
-    };
   }, [enabled, url]);
 
   return state;
