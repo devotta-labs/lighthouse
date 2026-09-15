@@ -77,6 +77,12 @@ export const launchPromotedWorkbenchTurns = async (
       await startWorkflow(client, runId, turnId, workflowToken);
       return { launchedTurnId: turnId };
     } catch (error) {
+      const latest = await client
+        .query(api.workbenchRuns.turnLaunchState, { turnId, workflowToken })
+        .catch(() => null);
+      if (latest?.workflowRunId) {
+        return { launchedTurnId: turnId };
+      }
       lastError = `Workflow launch failed: ${String(error)}`;
       const nextCapability = createWorkflowCapability();
       const failure = await client.mutation(api.workbenchRuns.failTurn, {

@@ -300,8 +300,8 @@ export function WorkbenchComposer({
         );
       }
     } catch (error) {
-      setText(prompt);
-      setFiles(submittedFiles);
+      setText((current) => (current === "" ? prompt : current));
+      setFiles((current) => (current.length === 0 ? submittedFiles : current));
       if (isHarnessDisabledError(error)) {
         toast.error("Harness disabled", {
           description:
