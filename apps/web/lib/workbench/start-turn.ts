@@ -45,6 +45,18 @@ const startWorkflow = async (
       workflowToken,
     });
   } catch (error) {
+    // attachWorkflow can commit before its response is lost; check which
+    // workflow the turn points at before cancelling anything.
+    const latest = await client
+      .query(api.workbenchRuns.turnLaunchState, { turnId, workflowToken })
+      .catch(() => null);
+    if (latest?.workflowRunId) {
+      if (latest.workflowRunId !== workflow.runId) {
+        // A concurrent launch attached a different workflow; ours is orphaned.
+        await workflow.cancel().catch(() => undefined);
+      }
+      return;
+    }
     await workflow.cancel().catch(() => undefined);
     throw error;
   }

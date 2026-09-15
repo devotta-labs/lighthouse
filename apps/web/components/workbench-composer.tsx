@@ -192,6 +192,10 @@ export function WorkbenchComposer({
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
+  const draftVersion = useRef(0);
+  const markDraftDirty = () => {
+    draftVersion.current += 1;
+  };
   const [harness, setHarness] = useState<ExecutionHarnessProvider>(() =>
     firstAvailableHarness(harnessAvailability)
   );
@@ -258,6 +262,7 @@ export function WorkbenchComposer({
     }
     const prompt = text.trim();
     const submittedFiles = files;
+    const submittedDraft = draftVersion.current;
     setText("");
     setFiles([]);
     setPending(true);
@@ -300,8 +305,10 @@ export function WorkbenchComposer({
         );
       }
     } catch (error) {
-      setText((current) => (current === "" ? prompt : current));
-      setFiles((current) => (current.length === 0 ? submittedFiles : current));
+      if (draftVersion.current === submittedDraft) {
+        setText(prompt);
+        setFiles(submittedFiles);
+      }
       if (isHarnessDisabledError(error)) {
         toast.error("Harness disabled", {
           description:
@@ -401,11 +408,12 @@ export function WorkbenchComposer({
               <button
                 aria-label={`Remove ${file.name}`}
                 className="flex size-11 shrink-0 items-center justify-center md:size-5"
-                onClick={() =>
+                onClick={() => {
+                  markDraftDirty();
                   setFiles((current) =>
                     current.filter((_, candidate) => candidate !== index)
-                  )
-                }
+                  );
+                }}
                 type="button"
               >
                 <XIcon />
@@ -418,7 +426,10 @@ export function WorkbenchComposer({
         aria-label="Workbench prompt"
         className="max-h-[min(30dvh,12rem)] min-h-20 resize-none overflow-y-auto border-0 text-base shadow-none focus-visible:ring-0 md:text-sm"
         disabled={disabled}
-        onChange={(event) => setText(event.currentTarget.value)}
+        onChange={(event) => {
+          markDraftDirty();
+          setText(event.currentTarget.value);
+        }}
         onKeyDown={handleKeyDown}
         placeholder="Describe the task…"
         value={text}
@@ -431,6 +442,7 @@ export function WorkbenchComposer({
             const input = event.currentTarget;
             const selected = Array.from(input.files ?? []);
             if (selected.length > 0) {
+              markDraftDirty();
               setFiles((current) =>
                 [...current, ...selected].slice(
                   0,
