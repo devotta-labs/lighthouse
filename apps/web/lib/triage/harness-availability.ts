@@ -28,6 +28,11 @@ export async function getExecutionHarnessAvailability(
     return { available: true };
   }
 
+  // Codex is temporarily disabled. Set LIGHTHOUSE_CODEX_ENABLED=1 to re-enable.
+  if (process.env.LIGHTHOUSE_CODEX_ENABLED !== "1") {
+    return { available: false, error: "Codex is temporarily disabled." };
+  }
+
   const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET;
   if (!secret) {
     return {
