@@ -21,10 +21,20 @@ it("rejects external or malformed targets", () => {
   assert.equal(safeRedirectPath(undefined), undefined);
 });
 
+it("rejects characters URL parsers normalize or strip", () => {
+  // Browsers treat `\` as `/`: `/\host` navigates to `//host`.
+  assert.equal(safeRedirectPath("/\\evil.example.com"), undefined);
+  // Tab/CR/LF are stripped during URL parsing and can hide a second slash.
+  assert.equal(safeRedirectPath("/\t/evil.example.com"), undefined);
+  assert.equal(safeRedirectPath("/triage\r\njavascript:alert(1)"), undefined);
+});
+
 it("rejects targets that loop through login or hit the API", () => {
   assert.equal(safeRedirectPath("/login"), undefined);
   assert.equal(safeRedirectPath("/login?redirectTo=/triage"), undefined);
+  assert.equal(safeRedirectPath("/login#form"), undefined);
   assert.equal(safeRedirectPath("/api/auth/get-session"), undefined);
+  assert.equal(safeRedirectPath("/api#fragment"), undefined);
 });
 
 it("builds login URLs that round-trip the attempted page", () => {

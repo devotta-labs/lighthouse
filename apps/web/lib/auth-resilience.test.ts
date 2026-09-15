@@ -24,7 +24,7 @@ it("distinguishes transient session failures from real sign-outs", () => {
 it("retries failed token fetches until one returns a token", async () => {
   const responses = [
     { data: null, error: { status: 500 } },
-    { data: null, error: null },
+    { data: null, error: { status: 0 } },
     { data: { token: "jwt-token" }, error: null },
   ];
   let calls = 0;
@@ -34,6 +34,16 @@ it("retries failed token fetches until one returns a token", async () => {
   }, [0, 0]);
   assert.equal(result.data?.token, "jwt-token");
   assert.equal(calls, 3);
+});
+
+it("does not retry a tokenless success", async () => {
+  let calls = 0;
+  const result = await withTokenRetry(async () => {
+    calls += 1;
+    return { data: null, error: null };
+  }, [0, 0]);
+  assert.equal(result.error, null);
+  assert.equal(calls, 1);
 });
 
 it("does not retry a definitive 401", async () => {

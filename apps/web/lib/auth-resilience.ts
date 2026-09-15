@@ -45,7 +45,9 @@ export async function withTokenRetry(
   let attempt = 0;
   while (
     !result?.data?.token &&
-    result?.error?.status !== UNAUTHORIZED &&
+    result?.error !== null &&
+    result?.error !== undefined &&
+    result.error.status !== UNAUTHORIZED &&
     attempt < delaysMs.length
   ) {
     await sleep(delaysMs[attempt] ?? 0);
@@ -78,6 +80,13 @@ export function useResilientSession(): SessionResult {
   const result = authClient.useSession();
   if (result.data) {
     lastGoodSession = result.data;
+  } else if (
+    !(result.isPending || result.isRefetching) &&
+    (result.error === null || result.error.status === UNAUTHORIZED)
+  ) {
+    // Completed reads that are signed out or revoked retire the snapshot so a
+    // later transient failure can't resurrect a session the user left.
+    lastGoodSession = null;
   }
   if (!isTransientSessionFailure(result)) {
     return result;

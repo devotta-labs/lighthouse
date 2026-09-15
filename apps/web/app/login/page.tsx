@@ -9,10 +9,13 @@ import { getCurrentUser } from "@/lib/current-user-server";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ redirectTo?: string }>;
+  searchParams: Promise<{ redirectTo?: string | string[] }>;
 }) {
   const { redirectTo } = await searchParams;
-  const target = safeRedirectPath(redirectTo) ?? "/triage";
+  const target =
+    typeof redirectTo === "string"
+      ? (safeRedirectPath(redirectTo) ?? "/triage")
+      : "/triage";
   if (await getCurrentUser()) {
     redirect(target);
   }
