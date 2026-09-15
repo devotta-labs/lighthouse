@@ -49,6 +49,19 @@ export const claimIdleStop = internalMutation({
     ) {
       return null;
     }
+    const sharedUntil = Math.max(
+      0,
+      ...(run.sharedInstances ?? []).map((instance) => instance.expiresAt)
+    );
+    if (sharedUntil > Date.now()) {
+      const deferredId = await ctx.scheduler.runAfter(
+        sharedUntil - Date.now(),
+        internal.workbenchLifecycleActions.stopIdleSandbox,
+        { idleSince: args.idleSince, runId: args.runId }
+      );
+      await ctx.db.patch(args.runId, { idleStopScheduledId: deferredId });
+      return null;
+    }
     const cleanupStartedAt = Date.now();
     const watchdogId = await ctx.scheduler.runAfter(
       WORKBENCH_IDLE_STOP_LEASE_MS,

@@ -4,6 +4,7 @@ import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ArrowLeftIcon,
   DotsThreeIcon,
+  GlobeIcon,
   PlayIcon,
   SidebarSimpleIcon,
   StopCircleIcon,
@@ -86,6 +87,9 @@ export function WorkbenchRun({
   );
   const queuedTurns = turns.filter((turn) => turn.status === "queued");
   const terminal = run.status === "ended" || run.status === "failed";
+  const activeSharedInstances = run.sharedInstances.filter(
+    (instance) => instance.expiresAt > Date.now()
+  );
 
   const action = async (name: "cancel" | "end") => {
     setActing(true);
@@ -199,6 +203,28 @@ export function WorkbenchRun({
           <MetaRow label="Started" value={relativeTime(run._creationTime)} />
           <MetaRow label="Turns" value={String(visibleTurns.length)} />
         </dl>
+      </section>
+      <section>
+        <h3 className="mb-2 font-medium text-sm">Public URLs</h3>
+        {activeSharedInstances.length === 0 ? (
+          <p className="text-muted-foreground text-xs">No public URLs</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {activeSharedInstances.map((instance) => (
+              <li className="flex items-center gap-1.5" key={instance.port}>
+                <GlobeIcon className="size-3 shrink-0 text-foreground" />
+                <a
+                  className="truncate text-foreground text-xs underline"
+                  href={instance.url}
+                  rel="noopener"
+                  target="_blank"
+                >
+                  {instance.url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section>
         <h3 className="mb-2 font-medium text-sm">Artifacts</h3>

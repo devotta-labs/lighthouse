@@ -59,6 +59,7 @@ const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
   lastTurnFinishedAt: run.lastTurnFinishedAt,
   name: run.name,
   prompt: run.prompt,
+  sharedInstances: run.sharedInstances ?? [],
   startedByName,
   startedByUserId: run.startedByUserId,
   status: run.status,
