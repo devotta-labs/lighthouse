@@ -215,6 +215,7 @@ export function WorkbenchComposer({
         {
           body: JSON.stringify({ turnId, workflowToken }),
           headers: { "Content-Type": "application/json" },
+          keepalive: true,
           method: "POST",
         }
       );
@@ -247,6 +248,7 @@ export function WorkbenchComposer({
           workflowToken: failure.nextWorkflowToken,
         }),
         headers: { "Content-Type": "application/json" },
+        keepalive: true,
         method: "POST",
       }).catch(() => undefined);
     }
@@ -305,18 +307,30 @@ export function WorkbenchComposer({
         );
       }
     } catch (error) {
-      if (draftVersion.current === submittedDraft) {
+      const draftUntouched = draftVersion.current === submittedDraft;
+      if (draftUntouched) {
         setText(prompt);
         setFiles(submittedFiles);
       }
+      const action = draftUntouched
+        ? undefined
+        : {
+            label: "Restore draft",
+            onClick: () => {
+              setText(prompt);
+              setFiles(submittedFiles);
+            },
+          };
       if (isHarnessDisabledError(error)) {
         toast.error("Harness disabled", {
+          action,
           description:
             "This run’s harness has been disabled. Start a new run with another harness.",
         });
         return;
       }
       toast.error("Could not submit Workbench turn", {
+        action,
         description: String(error),
       });
     } finally {
