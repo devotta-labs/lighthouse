@@ -266,11 +266,9 @@ export function WorkbenchLanding({
               ) : (
                 visible.map((run) => {
                   const title = run.name ?? run.prompt;
-                  const runLink = (
-                    <Link
-                      className="block min-w-0 flex-1 px-3 py-2.5 transition-colors hover:bg-accent/40"
-                      href={`/workbench/runs/${run._id}`}
-                    >
+                  const isPending = run._id.startsWith("optimistic:");
+                  const runContent = (
+                    <>
                       <div className="flex items-center gap-2">
                         <RunStatusIndicator status={run.status} />
                         <span className="truncate text-sm">{title}</span>
@@ -279,8 +277,29 @@ export function WorkbenchLanding({
                         {initialsOf(run.startedByName)} ·{" "}
                         {relativeTime(run._creationTime)}
                       </div>
+                    </>
+                  );
+                  const runLink = (
+                    <Link
+                      className="block min-w-0 flex-1 px-3 py-2.5 transition-colors hover:bg-accent/40"
+                      href={`/workbench/runs/${run._id}`}
+                    >
+                      {runContent}
                     </Link>
                   );
+
+                  if (isPending) {
+                    return (
+                      <li
+                        className="group flex items-center opacity-60"
+                        key={run._id}
+                      >
+                        <span className="block min-w-0 flex-1 px-3 py-2.5">
+                          {runContent}
+                        </span>
+                      </li>
+                    );
+                  }
 
                   return (
                     <li className="group flex items-center" key={run._id}>

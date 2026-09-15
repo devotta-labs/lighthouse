@@ -3,9 +3,9 @@ import { idSchema } from "@workspace/backend/validation";
 import { getToken } from "@/lib/auth-server";
 import {
   readJsonRequest,
-  workbenchTurnRequestSchema,
+  workbenchTurnLaunchSchema,
 } from "@/lib/workbench/request-schema";
-import { enqueueWorkbenchTurn } from "@/lib/workbench/start-turn";
+import { launchWorkbenchTurn } from "@/lib/workbench/start-turn";
 
 export async function POST(
   request: Request,
@@ -15,7 +15,7 @@ export async function POST(
   if (!token) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const parsed = workbenchTurnRequestSchema.safeParse(
+  const parsed = workbenchTurnLaunchSchema.safeParse(
     await readJsonRequest(request)
   );
   if (!parsed.success) {
@@ -25,18 +25,11 @@ export async function POST(
     );
   }
   const { runId } = await params;
-  const result = await enqueueWorkbenchTurn({
-    attachments: parsed.data.attachments,
+  const result = await launchWorkbenchTurn({
     authToken: token,
-    prompt: parsed.data.prompt,
     runId: idSchema("workbenchRuns").parse(runId),
+    turnId: parsed.data.turnId,
+    workflowToken: parsed.data.workflowToken,
   });
-  const status = result.ok
-    ? 201
-    : result.error?.includes("Not authenticated")
-      ? 401
-      : result.error?.includes("Forbidden")
-        ? 403
-        : 400;
-  return Response.json(result, { status });
+  return Response.json(result, { status: result.ok ? 201 : 400 });
 }

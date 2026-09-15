@@ -319,8 +319,9 @@ export function WorkbenchRun({
                         {turn.prompt}
                       </span>
                       {!(
-                        (run.status === "queued" || run.status === "idle") &&
-                        index === 0
+                        ((run.status === "queued" || run.status === "idle") &&
+                          index === 0) ||
+                        turn._id.startsWith("optimistic:")
                       ) && (
                         <Button
                           aria-label="Remove queued turn"

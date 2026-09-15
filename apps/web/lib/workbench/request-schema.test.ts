@@ -3,66 +3,31 @@ import { describe, it } from "node:test";
 
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 
-import {
-  readJsonRequest,
-  workbenchRunRequestSchema,
-  workbenchTurnRequestSchema,
-} from "./request-schema";
+import { readJsonRequest, workbenchTurnLaunchSchema } from "./request-schema";
 
 describe("Workbench request validation", () => {
-  it("accepts a bounded run request", () => {
-    const result = workbenchRunRequestSchema.safeParse({
-      attachments: [{ uploadId: "upload-1" }],
-      harness: "codex",
-      prompt: "Inspect the instance",
+  it("accepts a bounded launch request", () => {
+    const result = workbenchTurnLaunchSchema.safeParse({
+      turnId: "turn-1",
+      workflowToken: "workflow-secret",
     });
 
     assert.equal(result.success, true);
-  });
-
-  it("accepts an optional database", () => {
-    const result = workbenchRunRequestSchema.safeParse({
-      databaseId: "database-1",
-      harness: "codex",
-      prompt: "Inspect the instance",
-    });
-
-    assert.equal(result.success, true);
-  });
-
-  it("rejects oversized prompts and attachment lists", () => {
-    assert.equal(
-      workbenchTurnRequestSchema.safeParse({
-        prompt: "x".repeat(WORKBENCH_LIMITS.promptCharacters + 1),
-      }).success,
-      false
-    );
-    assert.equal(
-      workbenchTurnRequestSchema.safeParse({
-        attachments: Array.from(
-          { length: WORKBENCH_LIMITS.attachmentsPerTurn + 1 },
-          (_, index) => ({ uploadId: `upload-${index}` })
-        ),
-        prompt: "Inspect",
-      }).success,
-      false
-    );
   });
 
   it("rejects malformed, unknown, and unsupported fields", () => {
     assert.equal(
-      workbenchRunRequestSchema.safeParse({
-        databaseId: "database-1",
-        harness: "codex",
-        prompt: "Inspect",
+      workbenchTurnLaunchSchema.safeParse({
+        turnId: "turn-1",
         version: "2.42",
+        workflowToken: "workflow-secret",
       }).success,
       false
     );
     assert.equal(
-      workbenchTurnRequestSchema.safeParse({
-        prompt: "Inspect",
-        storageId: "unowned-storage-id",
+      workbenchTurnLaunchSchema.safeParse({
+        turnId: "turn-1",
+        workflowToken: "",
       }).success,
       false
     );
