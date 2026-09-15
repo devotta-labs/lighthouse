@@ -36,6 +36,7 @@ export {
 } from "./workbench/attachments";
 
 const RUN_LIST_LIMIT = 100;
+const TRANSCRIPT_MESSAGE_BYTES = 900 * 1024;
 
 const validatePrompt = (rawPrompt: string): string => {
   const prompt = rawPrompt.trim();
@@ -65,26 +66,30 @@ const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
   status: run.status,
 });
 
-const safeTurn = async (ctx: QueryCtx, turn: Doc<"workbenchTurns">) => ({
-  _creationTime: turn._creationTime,
-  _id: turn._id,
-  attachments: (turn.attachments ?? []).map(({ fileName, uploadId }) => ({
-    fileName,
-    uploadId,
-  })),
-  error: turn.error,
-  finalResponse: turn.finalResponse,
-  finishedAt: turn.finishedAt,
-  index: turn.index,
-  prompt: turn.prompt,
-  runId: turn.runId,
-  startedAt: turn.startedAt,
-  status: turn.status,
-  transcriptUrl: turn.transcriptStorageId
-    ? await ctx.storage.getUrl(turn.transcriptStorageId)
-    : null,
-  workflowRunId: turn.workflowRunId,
-});
+const safeTurn = async (ctx: QueryCtx, turn: Doc<"workbenchTurns">) => {
+  const transcriptMessage = await ctx.db
+    .query("workbenchMessages")
+    .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
+    .first();
+  return {
+    _creationTime: turn._creationTime,
+    _id: turn._id,
+    attachments: (turn.attachments ?? []).map(({ fileName, uploadId }) => ({
+      fileName,
+      uploadId,
+    })),
+    error: turn.error,
+    finalResponse: turn.finalResponse,
+    finishedAt: turn.finishedAt,
+    hasTranscript: transcriptMessage !== null,
+    index: turn.index,
+    prompt: turn.prompt,
+    runId: turn.runId,
+    startedAt: turn.startedAt,
+    status: turn.status,
+    workflowRunId: turn.workflowRunId,
+  };
+};
 
 const memberNamesForRuns = async (
   ctx: QueryCtx,
@@ -362,24 +367,6 @@ export const removeQueuedTurn = mutation({
   },
 });
 
-export const generateTranscriptUploadUrl = mutation({
-  args: {
-    turnId: v.id("workbenchTurns"),
-    workflowToken: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const turn = await requireWorkbenchTurnCapability(
-      ctx,
-      args.turnId,
-      args.workflowToken
-    );
-    if (turn.status !== "running") {
-      throw new Error("Cannot upload a transcript for an inactive turn");
-    }
-    return await ctx.storage.generateUploadUrl();
-  },
-});
-
 export const attachWorkflow = mutation({
   args: {
     turnId: v.id("workbenchTurns"),
@@ -520,7 +507,7 @@ export const completeTurn = mutation({
     transcript: v.optional(
       v.object({
         finalResponse: v.optional(v.string()),
-        storageId: v.optional(v.id("_storage")),
+        messages: v.optional(v.array(v.any())),
       })
     ),
     turnId: v.id("workbenchTurns"),
@@ -560,14 +547,32 @@ export const completeTurn = mutation({
       throw new Error("Turn is not running");
     }
     const now = Date.now();
-    const transcriptMetadata = args.transcript?.storageId
-      ? await ctx.db.system.get("_storage", args.transcript.storageId)
-      : null;
-    const transcriptStorageIsValid =
-      !args.transcript?.storageId ||
-      (transcriptMetadata !== null &&
-        transcriptMetadata.size > 0 &&
-        transcriptMetadata.size <= WORKBENCH_LIMITS.transcriptBytes);
+    const transcriptMessages = args.transcript?.messages;
+    if (transcriptMessages !== undefined) {
+      const existingMessages = await ctx.db
+        .query("workbenchMessages")
+        .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
+        .collect();
+      for (const message of existingMessages) {
+        await ctx.db.delete(message._id);
+      }
+      for (const [index, message] of transcriptMessages
+        .slice(0, WORKBENCH_LIMITS.transcriptMessages)
+        .entries()) {
+        const messageByteLength = new TextEncoder().encode(
+          JSON.stringify(message)
+        ).byteLength;
+        if (messageByteLength > TRANSCRIPT_MESSAGE_BYTES) {
+          continue;
+        }
+        await ctx.db.insert("workbenchMessages", {
+          index,
+          message,
+          runId: run._id,
+          turnId: turn._id,
+        });
+      }
+    }
     await ctx.db.patch(turn._id, {
       finishedAt: now,
       resumeFrom: resumeSessionStateSchema.parse(args.resumeFrom),
@@ -582,9 +587,6 @@ export const completeTurn = mutation({
                     WORKBENCH_LIMITS.finalResponseCharacters
                   ),
                 }),
-            ...(transcriptStorageIsValid && args.transcript.storageId
-              ? { transcriptStorageId: args.transcript.storageId }
-              : {}),
           }
         : {}),
     });
@@ -600,6 +602,21 @@ export const completeTurn = mutation({
       nextTurnId,
       nextWorkflowToken: nextTurnId ? args.nextWorkflowCapabilityToken : null,
     };
+  },
+});
+
+export const transcript = query({
+  args: { turnId: v.id("workbenchTurns") },
+  handler: async (ctx, args) => {
+    await requireRole(ctx, "admin");
+    const messages = await ctx.db
+      .query("workbenchMessages")
+      .withIndex("by_turnId", (q) => q.eq("turnId", args.turnId))
+      .order("asc")
+      .collect();
+    return messages.length === 0
+      ? null
+      : messages.map((message) => message.message);
   },
 });
 
@@ -792,21 +809,25 @@ export const remove = mutation({
     if (run.status !== "ended" && run.status !== "failed") {
       throw new Error("End the run before deleting it");
     }
-    const [turns, artifacts] = await Promise.all([
+    const [turns, messages, artifacts] = await Promise.all([
       ctx.db
         .query("workbenchTurns")
         .withIndex("by_runId", (q) => q.eq("runId", args.runId))
         .take(TURN_LIMIT),
       ctx.db
+        .query("workbenchMessages")
+        .withIndex("by_runId", (q) => q.eq("runId", args.runId))
+        .collect(),
+      ctx.db
         .query("artifacts")
         .withIndex("by_runId", (q) => q.eq("runId", args.runId))
         .take(ARTIFACT_LIMIT),
     ]);
+    for (const message of messages) {
+      await ctx.db.delete(message._id);
+    }
     for (const turn of turns) {
       await deleteTurnAttachments(ctx, turn);
-      if (turn.transcriptStorageId) {
-        await ctx.storage.delete(turn.transcriptStorageId);
-      }
       await ctx.db.delete(turn._id);
     }
     for (const artifact of artifacts) {

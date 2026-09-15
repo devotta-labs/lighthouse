@@ -1,11 +1,15 @@
 "use client";
 
+import { convexQuery } from "@convex-dev/react-query";
 import {
   CheckCircleIcon,
   PaperclipIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import type { TriageUIMessage } from "@workspace/triage-agent";
 import {
   Marker,
   MarkerContent,
@@ -13,6 +17,7 @@ import {
 } from "@workspace/ui/components/marker";
 import { PixelLoader } from "@workspace/ui/components/pixel-loader";
 import { Response } from "@workspace/ui/components/response";
+import { useConvexAuth } from "convex/react";
 import { useMemo, useState } from "react";
 
 import {
@@ -21,7 +26,6 @@ import {
   WorkedForHeader,
 } from "@/components/transcript/message";
 import { findFinalResponse } from "@/components/transcript/parts";
-import { useSnapshotTranscript } from "@/components/transcript/use-snapshot-transcript";
 import { useTranscript } from "@/components/transcript/use-transcript";
 import { formatDuration } from "@/lib/format-duration";
 
@@ -30,11 +34,11 @@ export function WorkbenchTurnTranscript({
   error,
   finalResponse,
   finishedAt,
+  hasTranscript,
   prompt,
   startedAt,
   status,
   turnId,
-  transcriptUrl,
   workflowRunId,
 }: {
   attachments?: readonly {
@@ -44,11 +48,11 @@ export function WorkbenchTurnTranscript({
   error?: string;
   finalResponse?: string;
   finishedAt?: number;
+  hasTranscript: boolean;
   prompt: string;
   startedAt: number;
   status: "running" | "finished" | "cancelled" | "failed";
   turnId: Id<"workbenchTurns">;
-  transcriptUrl?: string | null;
   workflowRunId?: string;
 }) {
   return (
@@ -75,8 +79,8 @@ export function WorkbenchTurnTranscript({
         <SnapshotTurn
           finalResponse={finalResponse}
           finishedAt={finishedAt}
+          hasTranscript={hasTranscript}
           startedAt={startedAt}
-          transcriptUrl={transcriptUrl ?? null}
           turnId={turnId}
           workflowRunId={workflowRunId}
         />
@@ -114,23 +118,19 @@ export function WorkbenchTurnTranscript({
 function SnapshotTurn({
   finalResponse,
   finishedAt,
+  hasTranscript,
   startedAt,
-  transcriptUrl,
   turnId,
   workflowRunId,
 }: {
   finalResponse: string;
   finishedAt?: number;
+  hasTranscript: boolean;
   startedAt: number;
-  transcriptUrl: string | null;
   turnId: Id<"workbenchTurns">;
   workflowRunId?: string;
 }) {
   const [workOpen, setWorkOpen] = useState(false);
-  const transcript = useSnapshotTranscript(
-    transcriptUrl,
-    workOpen && transcriptUrl !== null
-  );
   const workedForMs = finishedAt === undefined ? null : finishedAt - startedAt;
   const workedLabel =
     workedForMs === null
@@ -147,34 +147,8 @@ function SnapshotTurn({
       {!workOpen && finalResponse.trim().length > 0 && (
         <Response>{finalResponse}</Response>
       )}
-      {workOpen && transcriptUrl !== null && (
-        <>
-          {transcript.status === "loading" && (
-            <Marker>
-              <MarkerContent>Loading transcript…</MarkerContent>
-            </Marker>
-          )}
-          {transcript.status === "error" && (
-            <Marker className="text-red-600">
-              <MarkerIcon>
-                <WarningCircleIcon />
-              </MarkerIcon>
-              <MarkerContent>Could not load the transcript.</MarkerContent>
-            </Marker>
-          )}
-          {transcript.status === "loaded" &&
-            transcript.messages
-              .filter((message) => message.role !== "user")
-              .map((message, index) => (
-                <TranscriptMessage
-                  key={`${message.id}-${index}`}
-                  message={message}
-                  streaming={false}
-                />
-              ))}
-        </>
-      )}
-      {workOpen && transcriptUrl === null && workflowRunId && (
+      {workOpen && hasTranscript && <SnapshotTranscript turnId={turnId} />}
+      {workOpen && !hasTranscript && workflowRunId && (
         <ExpandedLegacyTurn turnId={turnId} workflowRunId={workflowRunId} />
       )}
       <Marker variant="separator">
@@ -184,6 +158,50 @@ function SnapshotTurn({
         <MarkerContent>Turn finished</MarkerContent>
       </Marker>
     </div>
+  );
+}
+
+function SnapshotTranscript({ turnId }: { turnId: Id<"workbenchTurns"> }) {
+  const { isAuthenticated } = useConvexAuth();
+  const { data, isError, isPending } = useQuery(
+    convexQuery(
+      api.workbenchRuns.transcript,
+      isAuthenticated ? { turnId } : "skip"
+    )
+  );
+  if (isPending) {
+    return (
+      <Marker>
+        <MarkerContent>Loading transcript…</MarkerContent>
+      </Marker>
+    );
+  }
+  if (isError) {
+    return (
+      <Marker className="text-red-600">
+        <MarkerIcon>
+          <WarningCircleIcon />
+        </MarkerIcon>
+        <MarkerContent>Could not load the transcript.</MarkerContent>
+      </Marker>
+    );
+  }
+  if (!data) {
+    return null;
+  }
+  const messages = data as TriageUIMessage[];
+  return (
+    <>
+      {messages
+        .filter((message) => message.role !== "user")
+        .map((message, index) => (
+          <TranscriptMessage
+            key={`${message.id}-${index}`}
+            message={message}
+            streaming={false}
+          />
+        ))}
+    </>
   );
 }
 

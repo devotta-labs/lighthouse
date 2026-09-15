@@ -275,11 +275,11 @@ export function WorkbenchRun({
               error={turn.error}
               finalResponse={turn.finalResponse}
               finishedAt={turn.finishedAt}
+              hasTranscript={turn.hasTranscript}
               key={turn._id}
               prompt={turn.prompt}
               startedAt={turn.startedAt}
               status={turn.status}
-              transcriptUrl={turn.transcriptUrl}
               turnId={turn._id}
               workflowRunId={turn.workflowRunId}
             />

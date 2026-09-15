@@ -5,7 +5,7 @@ export const WORKBENCH_LIMITS = {
   finalResponseCharacters: 64_000,
   promptCharacters: 20_000,
   requestBytes: 128 * 1024,
-  transcriptBytes: 32 * 1024 * 1024,
+  transcriptMessages: 2000,
 } as const;
 
 export const WORKBENCH_SANDBOX_STOP_TIMEOUT_MS = 60 * 1000;

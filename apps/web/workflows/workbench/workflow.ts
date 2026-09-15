@@ -51,10 +51,7 @@ export async function workbenchTurnWorkflow(input: WorkbenchTurnWorkflowInput) {
         state.error ?? `Workbench turn ended with ${state.status}`
       );
     }
-    const transcript = await snapshotWorkbenchTranscript(
-      input,
-      data.turn.index
-    );
+    const transcript = await snapshotWorkbenchTranscript(data.turn.index);
     await completeWorkbenchTurn(input, state, transcript);
     return finalizeHarnessWorkflow(state);
   } catch (error) {

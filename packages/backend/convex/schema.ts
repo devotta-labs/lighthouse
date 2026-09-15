@@ -347,13 +347,21 @@ export default defineSchema({
     runId: v.id("workbenchRuns"),
     startedAt: v.number(),
     status: workbenchTurnStatus,
-    transcriptStorageId: v.optional(v.id("_storage")),
     workflowCapabilityHash: v.optional(v.string()),
     workflowCapabilityToken: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),
   })
     .index("by_runId", ["runId", "index"])
     .index("by_runId_and_status_and_index", ["runId", "status", "index"]),
+
+  workbenchMessages: defineTable({
+    index: v.number(),
+    message: v.any(),
+    runId: v.id("workbenchRuns"),
+    turnId: v.id("workbenchTurns"),
+  })
+    .index("by_turnId", ["turnId", "index"])
+    .index("by_runId", ["runId"]),
 
   workbenchUploads: defineTable({
     consumedAt: v.optional(v.number()),

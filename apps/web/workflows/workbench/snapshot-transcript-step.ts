@@ -1,23 +1,15 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
-import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import type { InferUIMessageChunk } from "ai";
 import { getWorkflowMetadata } from "workflow";
 import { getRun } from "workflow/api";
 import { findFinalResponse } from "@/components/transcript/parts";
-import { convexClient } from "@/lib/convex";
 import { reduceTranscriptChunks } from "@/workflows/workbench/reduce-transcript";
 
-export async function snapshotWorkbenchTranscript(
-  input: {
-    turnId: Id<"workbenchTurns">;
-    workflowToken: string;
-  },
-  turnIndex: number
-): Promise<{
+const MAX_TRANSCRIPT_ARGUMENT_BYTES = 8 * 1024 * 1024;
+
+export async function snapshotWorkbenchTranscript(turnIndex: number): Promise<{
   finalResponse?: string;
-  storageId?: Id<"_storage">;
+  messages?: TriageUIMessage[];
 } | null> {
   "use step";
 
@@ -48,35 +40,11 @@ export async function snapshotWorkbenchTranscript(
     const serialized = JSON.stringify(messages);
     if (
       new TextEncoder().encode(serialized).byteLength >
-      WORKBENCH_LIMITS.transcriptBytes
+      MAX_TRANSCRIPT_ARGUMENT_BYTES
     ) {
-      return finalResponse === undefined ? null : { finalResponse };
+      return { finalResponse };
     }
-    const uploadUrl = await convexClient().mutation(
-      api.workbenchRuns.generateTranscriptUploadUrl,
-      {
-        turnId: input.turnId,
-        workflowToken: input.workflowToken,
-      }
-    );
-    const response = await fetch(uploadUrl, {
-      body: serialized,
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-    });
-    if (!response.ok) {
-      return finalResponse === undefined ? null : { finalResponse };
-    }
-    const body: unknown = await response.json();
-    if (
-      !body ||
-      typeof body !== "object" ||
-      !("storageId" in body) ||
-      typeof body.storageId !== "string"
-    ) {
-      return finalResponse === undefined ? null : { finalResponse };
-    }
-    return { finalResponse, storageId: body.storageId as Id<"_storage"> };
+    return { finalResponse, messages };
   } catch {
     return finalResponse === undefined ? null : { finalResponse };
   }
