@@ -2,8 +2,10 @@ export const WORKBENCH_LIMITS = {
   attachmentBytes: 25 * 1024 * 1024,
   attachmentsPerTurn: 10,
   fileNameCharacters: 255,
+  finalResponseCharacters: 64_000,
   promptCharacters: 20_000,
   requestBytes: 128 * 1024,
+  transcriptMessages: 200,
 } as const;
 
 export const WORKBENCH_SANDBOX_STOP_TIMEOUT_MS = 60 * 1000;

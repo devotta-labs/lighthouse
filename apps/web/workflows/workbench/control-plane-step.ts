@@ -1,5 +1,6 @@
 import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
 import { api } from "@workspace/backend/convex/_generated/api";
+import type { TriageUIMessage } from "@workspace/triage-agent";
 import {
   destroyWorkbenchSandbox,
   readWorkbenchCodexAuth,
@@ -14,7 +15,11 @@ import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
 
 export async function completeWorkbenchTurn(
   input: WorkbenchTurnWorkflowInput,
-  state: HarnessWorkflowState
+  state: HarnessWorkflowState,
+  transcript: {
+    finalResponse?: string;
+    messages?: TriageUIMessage[];
+  } | null
 ): Promise<void> {
   "use step";
   if (!state.resumeFrom) {
@@ -30,6 +35,20 @@ export async function completeWorkbenchTurn(
     nextWorkflowCapabilityHash: nextCapability.hash,
     nextWorkflowCapabilityToken: nextCapability.token,
     resumeFrom: state.resumeFrom,
+    ...(transcript &&
+    (transcript.messages !== undefined ||
+      transcript.finalResponse !== undefined)
+      ? {
+          transcript: {
+            ...(transcript.finalResponse === undefined
+              ? {}
+              : { finalResponse: transcript.finalResponse }),
+            ...(transcript.messages === undefined
+              ? {}
+              : { messages: transcript.messages }),
+          },
+        }
+      : {}),
     turnId: input.turnId,
     workflowToken: input.workflowToken,
   });

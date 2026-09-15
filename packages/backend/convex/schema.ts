@@ -337,6 +337,7 @@ export default defineSchema({
       )
     ),
     error: v.optional(v.string()),
+    finalResponse: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
     index: v.number(),
     prompt: v.string(),
@@ -352,6 +353,15 @@ export default defineSchema({
   })
     .index("by_runId", ["runId", "index"])
     .index("by_runId_and_status_and_index", ["runId", "status", "index"]),
+
+  workbenchMessages: defineTable({
+    index: v.number(),
+    message: v.any(),
+    runId: v.id("workbenchRuns"),
+    turnId: v.id("workbenchTurns"),
+  })
+    .index("by_turnId", ["turnId", "index"])
+    .index("by_runId", ["runId"]),
 
   workbenchUploads: defineTable({
     consumedAt: v.optional(v.number()),

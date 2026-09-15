@@ -1,11 +1,15 @@
 "use client";
 
+import { convexQuery } from "@convex-dev/react-query";
 import {
   CheckCircleIcon,
   PaperclipIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import type { TriageUIMessage } from "@workspace/triage-agent";
 import {
   Marker,
   MarkerContent,
@@ -13,6 +17,7 @@ import {
 } from "@workspace/ui/components/marker";
 import { PixelLoader } from "@workspace/ui/components/pixel-loader";
 import { Response } from "@workspace/ui/components/response";
+import { useConvexAuth } from "convex/react";
 import { useMemo, useState } from "react";
 
 import {
@@ -27,7 +32,9 @@ import { formatDuration } from "@/lib/format-duration";
 export function WorkbenchTurnTranscript({
   attachments = [],
   error,
+  finalResponse,
   finishedAt,
+  hasTranscript,
   prompt,
   startedAt,
   status,
@@ -39,7 +46,9 @@ export function WorkbenchTurnTranscript({
     uploadId?: Id<"workbenchUploads">;
   }[];
   error?: string;
+  finalResponse?: string;
   finishedAt?: number;
+  hasTranscript: boolean;
   prompt: string;
   startedAt: number;
   status: "running" | "finished" | "cancelled" | "failed";
@@ -66,7 +75,16 @@ export function WorkbenchTurnTranscript({
         )}
         <UserPrompt text={prompt} />
       </div>
-      {workflowRunId ? (
+      {status === "finished" && finalResponse !== undefined ? (
+        <SnapshotTurn
+          finalResponse={finalResponse}
+          finishedAt={finishedAt}
+          hasTranscript={hasTranscript}
+          startedAt={startedAt}
+          turnId={turnId}
+          workflowRunId={workflowRunId}
+        />
+      ) : workflowRunId ? (
         <StreamedTurn
           finishedAt={finishedAt}
           startedAt={startedAt}
@@ -94,6 +112,130 @@ export function WorkbenchTurnTranscript({
         </Marker>
       )}
     </div>
+  );
+}
+
+function SnapshotTurn({
+  finalResponse,
+  finishedAt,
+  hasTranscript,
+  startedAt,
+  turnId,
+  workflowRunId,
+}: {
+  finalResponse: string;
+  finishedAt?: number;
+  hasTranscript: boolean;
+  startedAt: number;
+  turnId: Id<"workbenchTurns">;
+  workflowRunId?: string;
+}) {
+  const [workOpen, setWorkOpen] = useState(false);
+  const workedForMs = finishedAt === undefined ? null : finishedAt - startedAt;
+  const workedLabel =
+    workedForMs === null
+      ? "Worked"
+      : `Worked for ${formatDuration(workedForMs)}`;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <WorkedForHeader
+        label={workedLabel}
+        onToggle={() => setWorkOpen((value) => !value)}
+        open={workOpen}
+      />
+      {!workOpen && finalResponse.trim().length > 0 && (
+        <Response>{finalResponse}</Response>
+      )}
+      {workOpen && hasTranscript && <SnapshotTranscript turnId={turnId} />}
+      {workOpen && !hasTranscript && workflowRunId && (
+        <ExpandedLegacyTurn turnId={turnId} workflowRunId={workflowRunId} />
+      )}
+      <Marker variant="separator">
+        <MarkerIcon>
+          <CheckCircleIcon className="text-emerald-600" />
+        </MarkerIcon>
+        <MarkerContent>Turn finished</MarkerContent>
+      </Marker>
+    </div>
+  );
+}
+
+function SnapshotTranscript({ turnId }: { turnId: Id<"workbenchTurns"> }) {
+  const { isAuthenticated } = useConvexAuth();
+  const { data, isError, isPending } = useQuery(
+    convexQuery(
+      api.workbenchRuns.transcript,
+      isAuthenticated ? { turnId } : "skip"
+    )
+  );
+  if (isPending) {
+    return (
+      <Marker>
+        <MarkerContent>Loading transcript…</MarkerContent>
+      </Marker>
+    );
+  }
+  if (isError) {
+    return (
+      <Marker className="text-red-600">
+        <MarkerIcon>
+          <WarningCircleIcon />
+        </MarkerIcon>
+        <MarkerContent>Could not load the transcript.</MarkerContent>
+      </Marker>
+    );
+  }
+  if (!data) {
+    return null;
+  }
+  const messages = data as TriageUIMessage[];
+  return (
+    <>
+      {messages
+        .filter((message) => message.role !== "user")
+        .map((message, index) => (
+          <TranscriptMessage
+            key={`${message.id}-${index}`}
+            message={message}
+            streaming={false}
+          />
+        ))}
+    </>
+  );
+}
+
+function ExpandedLegacyTurn({
+  turnId,
+  workflowRunId,
+}: {
+  turnId: Id<"workbenchTurns">;
+  workflowRunId: string;
+}) {
+  const { messages, error } = useTranscript(
+    workflowRunId,
+    `/api/workbench/turns/${turnId}`
+  );
+  return (
+    <>
+      {messages
+        .filter((message) => message.role !== "user")
+        .map((message, index) => (
+          <TranscriptMessage
+            key={`${message.id}-${index}`}
+            message={message}
+            streaming={false}
+          />
+        ))}
+      {error && (
+        <Marker className="text-red-600">
+          <MarkerIcon>
+            <WarningCircleIcon />
+          </MarkerIcon>
+          <MarkerContent>{error.message}</MarkerContent>
+        </Marker>
+      )}
+    </>
   );
 }
 

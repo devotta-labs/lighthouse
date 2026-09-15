@@ -273,7 +273,9 @@ export function WorkbenchRun({
             <WorkbenchTurnTranscript
               attachments={turn.attachments}
               error={turn.error}
+              finalResponse={turn.finalResponse}
               finishedAt={turn.finishedAt}
+              hasTranscript={turn.hasTranscript}
               key={turn._id}
               prompt={turn.prompt}
               startedAt={turn.startedAt}
