@@ -156,7 +156,7 @@ export function HarnessSettings({
         {detail && (
           <DialogContent>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
+              <DialogTitle className="flex items-center gap-2 pr-8">
                 <HarnessIcon
                   className="size-4 shrink-0"
                   provider={detail.provider}

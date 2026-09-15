@@ -62,6 +62,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
+import type { HarnessAvailability } from "@/components/harness-picker";
 import { WorkbenchComposer } from "@/components/workbench-composer";
 import {
   type WorkbenchRunStatus,
@@ -119,11 +120,11 @@ function RunStatusIndicator({ status }: { status: WorkbenchRunStatus }) {
 }
 
 export function WorkbenchLanding({
-  isCodexConfigured,
+  harnessAvailability,
   preloadedDatabases,
   preloadedRuns,
 }: {
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   preloadedDatabases: Preloaded<typeof api.databases.list>;
   preloadedRuns: Preloaded<typeof api.workbenchRuns.list>;
 }) {
@@ -205,7 +206,7 @@ export function WorkbenchLanding({
             <div className="mx-auto max-w-3xl">
               <WorkbenchComposer
                 databases={databases}
-                isCodexConfigured={isCodexConfigured}
+                harnessAvailability={harnessAvailability}
               />
             </div>
           </div>

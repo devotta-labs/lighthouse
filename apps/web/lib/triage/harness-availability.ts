@@ -3,6 +3,7 @@ import "server-only";
 
 import { api } from "@workspace/backend/convex/_generated/api";
 import {
+  EXECUTION_HARNESS_PROVIDERS,
   ExecutionHarnessConfigurationError,
   type ExecutionHarnessProvider,
   resolveExecutionHarnessConfig,
@@ -68,4 +69,18 @@ export async function getExecutionHarnessAvailability(
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+export async function getAllHarnessAvailability(): Promise<
+  Record<ExecutionHarnessProvider, boolean>
+> {
+  const availability = {} as Record<ExecutionHarnessProvider, boolean>;
+  await Promise.all(
+    EXECUTION_HARNESS_PROVIDERS.map(async (provider) => {
+      availability[provider] = (
+        await getExecutionHarnessAvailability(provider)
+      ).available;
+    })
+  );
+  return availability;
 }

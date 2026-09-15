@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell";
 import { WorkbenchLanding } from "@/components/workbench-landing";
 import { preloadAuthQuery } from "@/lib/auth-server";
-import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
+import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
 
 export default function WorkbenchPage() {
   return (
@@ -23,15 +23,15 @@ export default function WorkbenchPage() {
 }
 
 async function WorkbenchLandingLoader() {
-  const [preloadedRuns, preloadedDatabases, codexAvailability] =
+  const [preloadedRuns, preloadedDatabases, harnessAvailability] =
     await Promise.all([
       preloadAuthQuery(api.workbenchRuns.list, {}),
       preloadAuthQuery(api.databases.list, {}),
-      getExecutionHarnessAvailability("codex"),
+      getAllHarnessAvailability(),
     ]);
   return (
     <WorkbenchLanding
-      isCodexConfigured={codexAvailability.available}
+      harnessAvailability={harnessAvailability}
       preloadedDatabases={preloadedDatabases}
       preloadedRuns={preloadedRuns}
     />

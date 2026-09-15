@@ -65,7 +65,11 @@ import {
   VerdictDot,
 } from "@/components/dashboard-atoms";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
-import { HarnessPicker } from "@/components/harness-picker";
+import {
+  firstAvailableHarness,
+  type HarnessAvailability,
+  HarnessPicker,
+} from "@/components/harness-picker";
 import { IssueDialog } from "@/components/issue-dialog";
 import { RerunDialog, type RerunRequest } from "@/components/rerun-dialog";
 import { RunTimeline } from "@/components/run-timeline";
@@ -198,13 +202,13 @@ function TriageRunDialog({
   open,
   onOpenChange,
   jiraKey,
-  isCodexConfigured,
+  harnessAvailability,
   defaultHarness,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   jiraKey: string;
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   defaultHarness: ExecutionHarnessProvider;
 }) {
   const [selected, setSelected] = useState<ExecutionHarnessProvider | null>(
@@ -243,7 +247,7 @@ function TriageRunDialog({
         </DialogHeader>
         <HarnessPicker
           disabled={isStarting}
-          isCodexConfigured={isCodexConfigured}
+          harnessAvailability={harnessAvailability}
           onChange={setSelected}
           value={harness}
         />
@@ -266,10 +270,10 @@ function TriageRunDialog({
 }
 
 function EmptyRunCard({
-  isCodexConfigured,
+  harnessAvailability,
   jiraKey,
 }: {
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   jiraKey: string;
 }) {
   const [isTriageDialogOpen, setIsTriageDialogOpen] = useState(false);
@@ -290,8 +294,8 @@ function EmptyRunCard({
         </div>
       </DashboardCard>
       <TriageRunDialog
-        defaultHarness={isCodexConfigured ? "codex" : "claude-code"}
-        isCodexConfigured={isCodexConfigured}
+        defaultHarness={firstAvailableHarness(harnessAvailability)}
+        harnessAvailability={harnessAvailability}
         jiraKey={jiraKey}
         onOpenChange={setIsTriageDialogOpen}
         open={isTriageDialogOpen}
@@ -302,10 +306,10 @@ function EmptyRunCard({
 
 function ActionsCard({
   data,
-  isCodexConfigured,
+  harnessAvailability,
 }: {
   data: DashboardData;
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
 }) {
   const latest = data.runs.at(0);
   const isLive = isRunActive(latest);
@@ -347,7 +351,9 @@ function ActionsCard({
     reopenTicket.isPending ||
     deleteTicket.isPending;
   const defaultHarness: ExecutionHarnessProvider =
-    latest?.harness === "codex" && isCodexConfigured ? "codex" : "claude-code";
+    latest?.harness && harnessAvailability[latest.harness]
+      ? latest.harness
+      : firstAvailableHarness(harnessAvailability);
 
   return (
     <DashboardCard title="Actions">
@@ -452,7 +458,7 @@ function ActionsCard({
       )}
       <RerunDialog
         defaultHarness={defaultHarness}
-        isCodexConfigured={isCodexConfigured}
+        harnessAvailability={harnessAvailability}
         jiraKey={data.ticket.jiraKey}
         onClose={() => setRerunRequest(null)}
         request={rerunRequest}
@@ -578,11 +584,11 @@ function FeedbackCard({ run }: { run: DashboardRun | undefined }) {
 
 function TicketDashboardContent({
   data,
-  isCodexConfigured,
+  harnessAvailability,
   jiraMetadata,
 }: {
   data: DashboardData;
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   jiraMetadata: JiraMetadata | undefined;
 }) {
   const latest = data.runs.at(0);
@@ -609,7 +615,7 @@ function TicketDashboardContent({
           <div className="min-w-0 space-y-4">
             {!latest && data.ticket.status !== "closed" && (
               <EmptyRunCard
-                isCodexConfigured={isCodexConfigured}
+                harnessAvailability={harnessAvailability}
                 jiraKey={data.ticket.jiraKey}
               />
             )}
@@ -625,7 +631,10 @@ function TicketDashboardContent({
             )}
           </div>
           <aside className="space-y-4">
-            <ActionsCard data={data} isCodexConfigured={isCodexConfigured} />
+            <ActionsCard
+              data={data}
+              harnessAvailability={harnessAvailability}
+            />
             <ContextCard data={data} jiraMetadata={jiraMetadata} />
             <FeedbackCard run={latestFinished} />
           </aside>
@@ -637,11 +646,11 @@ function TicketDashboardContent({
 
 export function TicketDashboard({
   jiraKey,
-  isCodexConfigured,
+  harnessAvailability,
   preloadedDashboard,
 }: {
   jiraKey: string;
-  isCodexConfigured: boolean;
+  harnessAvailability: HarnessAvailability;
   preloadedDashboard: Preloaded<typeof api.tickets.dashboard>;
 }) {
   const data = usePreloadedAuthQuery(preloadedDashboard);
@@ -675,7 +684,7 @@ export function TicketDashboard({
   return (
     <TicketDashboardContent
       data={data}
-      isCodexConfigured={isCodexConfigured}
+      harnessAvailability={harnessAvailability}
       jiraMetadata={jiraMetadata}
     />
   );

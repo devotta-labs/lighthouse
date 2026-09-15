@@ -33,6 +33,10 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import {
+  firstAvailableHarness,
+  type HarnessAvailability,
+} from "@/components/harness-picker";
 import { workbenchTurnResponseSchema } from "@/lib/workbench/request-schema";
 
 export interface WorkbenchDatabase {
@@ -84,12 +88,12 @@ export function WorkbenchComposer({
   databases,
   runId,
   disabled = false,
-  isCodexConfigured = false,
+  harnessAvailability = { "claude-code": true },
 }: {
   databases?: readonly WorkbenchDatabase[];
   runId?: Id<"workbenchRuns">;
   disabled?: boolean;
-  isCodexConfigured?: boolean;
+  harnessAvailability?: HarnessAvailability;
 }) {
   const router = useRouter();
   const generateUploadUrl = useMutation(
@@ -103,7 +107,7 @@ export function WorkbenchComposer({
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
   const [harness, setHarness] = useState<ExecutionHarnessProvider>(() =>
-    isCodexConfigured ? "codex" : "claude-code"
+    firstAvailableHarness(harnessAvailability)
   );
   const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>();
   const selectedDatabase = databases?.find(
@@ -342,13 +346,17 @@ export function WorkbenchComposer({
                   }
                   value={harness}
                 >
-                  <DropdownMenuRadioItem closeOnClick value="claude-code">
+                  <DropdownMenuRadioItem
+                    closeOnClick
+                    disabled={!harnessAvailability["claude-code"]}
+                    value="claude-code"
+                  >
                     <HarnessIcon className="size-4" provider="claude-code" />
                     {HARNESS_LABELS["claude-code"]}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem
                     closeOnClick
-                    disabled={!isCodexConfigured}
+                    disabled={!harnessAvailability.codex}
                     value="codex"
                   >
                     <HarnessIcon className="size-4" provider="codex" />
