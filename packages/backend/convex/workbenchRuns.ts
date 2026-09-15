@@ -37,8 +37,12 @@ export {
 } from "./workbench/attachments";
 
 const RUN_LIST_LIMIT = 100;
-const MESSAGE_DELETE_BATCH = 1000;
+const MESSAGE_DELETE_BATCH = 200;
+const MESSAGE_DELETE_BATCH_BYTES = 4 * 1024 * 1024;
 const TRANSCRIPT_MESSAGE_BYTES = 900 * 1024;
+
+const byteLength = (value: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
 const validatePrompt = (rawPrompt: string): string => {
   const prompt = rawPrompt.trim();
@@ -551,7 +555,13 @@ export const completeTurn = mutation({
     const now = Date.now();
     const finalResponse = args.transcript?.finalResponse;
     const transcriptMessages = args.transcript?.messages;
-    if (transcriptMessages !== undefined) {
+    const canPersist =
+      transcriptMessages !== undefined &&
+      transcriptMessages.length <= WORKBENCH_LIMITS.transcriptMessages &&
+      transcriptMessages.every(
+        (message) => byteLength(message) <= TRANSCRIPT_MESSAGE_BYTES
+      );
+    if (canPersist) {
       const existingMessages = await ctx.db
         .query("workbenchMessages")
         .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
@@ -559,15 +569,7 @@ export const completeTurn = mutation({
       for (const message of existingMessages) {
         await ctx.db.delete(message._id);
       }
-      for (const [index, message] of transcriptMessages
-        .slice(0, WORKBENCH_LIMITS.transcriptMessages)
-        .entries()) {
-        const messageByteLength = new TextEncoder().encode(
-          JSON.stringify(message)
-        ).byteLength;
-        if (messageByteLength > TRANSCRIPT_MESSAGE_BYTES) {
-          continue;
-        }
+      for (const [index, message] of transcriptMessages.entries()) {
         await ctx.db.insert("workbenchMessages", {
           index,
           message,
@@ -612,7 +614,7 @@ export const transcript = query({
       .query("workbenchMessages")
       .withIndex("by_turnId", (q) => q.eq("turnId", args.turnId))
       .order("asc")
-      .collect();
+      .take(WORKBENCH_LIMITS.transcriptMessages);
     return messages.length === 0
       ? null
       : messages.map((message) => message.message);
@@ -797,14 +799,25 @@ export const finishDeleteCleanup = mutation({
 export const deleteRunMessages = internalMutation({
   args: { runId: v.id("workbenchRuns") },
   handler: async (ctx, args) => {
-    const messages = await ctx.db
+    const messages = ctx.db
       .query("workbenchMessages")
-      .withIndex("by_runId", (q) => q.eq("runId", args.runId))
-      .take(MESSAGE_DELETE_BATCH);
-    for (const message of messages) {
+      .withIndex("by_runId", (q) => q.eq("runId", args.runId));
+    let bytes = 0;
+    let deleted = 0;
+    let hasMore = false;
+    for await (const message of messages) {
       await ctx.db.delete(message._id);
+      deleted += 1;
+      bytes += byteLength(message.message);
+      if (
+        deleted >= MESSAGE_DELETE_BATCH ||
+        bytes >= MESSAGE_DELETE_BATCH_BYTES
+      ) {
+        hasMore = true;
+        break;
+      }
     }
-    if (messages.length === MESSAGE_DELETE_BATCH) {
+    if (hasMore) {
       await ctx.scheduler.runAfter(
         0,
         internal.workbenchRuns.deleteRunMessages,
