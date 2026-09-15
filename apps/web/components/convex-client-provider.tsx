@@ -6,7 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexReactClient } from "convex/react";
 import { useEffect, useRef } from "react";
 
-import { authClient, convexBetterAuthClient } from "@/lib/auth-client";
+import {
+  resilientAuthClient,
+  useResilientSession,
+} from "@/lib/auth-resilience";
 import { getConvexUrl } from "@/lib/convex-url";
 
 function makeClients() {
@@ -37,7 +40,7 @@ function getClients() {
 }
 
 function SessionQueryCache({ queryClient }: { queryClient: QueryClient }) {
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useResilientSession();
   const userId = session?.user.id ?? null;
   const previousUserId = useRef<string | null | undefined>(undefined);
 
@@ -67,7 +70,7 @@ export function ConvexClientProvider({
   const { convex, queryClient } = getClients();
   return (
     <ConvexBetterAuthProvider
-      authClient={convexBetterAuthClient}
+      authClient={resilientAuthClient}
       client={convex}
       initialToken={initialToken}
     >

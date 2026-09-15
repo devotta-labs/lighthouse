@@ -8,8 +8,9 @@ import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect } from "react";
 
-import { convexBetterAuthClient } from "@/lib/auth-client";
 import { isAuthError } from "@/lib/auth-error";
+import { loginUrl } from "@/lib/auth-redirect";
+import { resilientAuthClient } from "@/lib/auth-resilience";
 
 type CurrentUser = NonNullable<
   FunctionReturnType<typeof api.users.currentUser>
@@ -40,7 +41,9 @@ function CurrentUserBoundary({
   const router = useRouter();
   let redirectTo: string | undefined;
   if (!((isLoading || isAuthenticated) && currentUser)) {
-    redirectTo = "/login";
+    redirectTo = loginUrl(
+      `${window.location.pathname}${window.location.search}`
+    );
   } else if (!currentUser.onboardingCompleted) {
     redirectTo = "/onboarding";
   } else if (admin && currentUser.role !== "admin") {
@@ -68,10 +71,14 @@ export function AuthBoundary(props: AuthBoundaryProps) {
   const router = useRouter();
   return (
     <ConvexAuthBoundary
-      authClient={convexBetterAuthClient}
+      authClient={resilientAuthClient}
       getAuthUserFn={api.users.currentUser}
       isAuthError={isAuthError}
-      onUnauth={() => router.replace("/login")}
+      onUnauth={() =>
+        router.replace(
+          loginUrl(`${window.location.pathname}${window.location.search}`)
+        )
+      }
     >
       <CurrentUserBoundary {...props} />
     </ConvexAuthBoundary>
