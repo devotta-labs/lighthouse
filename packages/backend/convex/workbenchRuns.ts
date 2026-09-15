@@ -188,6 +188,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireRole(ctx, "admin");
+    await requireHarnessEnabled(ctx, args.harness);
     const prompt = validatePrompt(args.prompt);
     const database = args.databaseId
       ? await ctx.db.get(args.databaseId)

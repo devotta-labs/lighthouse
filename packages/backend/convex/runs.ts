@@ -10,6 +10,7 @@ import {
   requireAuthenticatedUser,
   requireRunCapability,
 } from "./authHelpers";
+import { requireHarnessEnabled } from "./harnessSettings";
 import { stagesForRun } from "./runStages";
 import {
   executionHarnessProvider,
@@ -142,6 +143,7 @@ export const start = mutation({
     if (!ticket) {
       throw new Error("Ticket not found");
     }
+    await requireHarnessEnabled(ctx, args.harness);
     const existingRuns = await ctx.db
       .query("triageRuns")
       .withIndex("by_ticketId", (q) => q.eq("ticketId", args.ticketId))

@@ -59,8 +59,8 @@ export const list = query({
   handler: async (ctx) => {
     await requireAuthenticatedUser(ctx);
     const [settings, credentials] = await Promise.all([
-      ctx.db.query("harnessSettings").collect(),
-      ctx.db.query("codexCredentials").collect(),
+      ctx.db.query("harnessSettings").take(PROVIDERS.length),
+      ctx.db.query("codexCredentials").take(100),
     ]);
     return PROVIDERS.map((provider) => {
       const setting = settings.find((row) => row.provider === provider);

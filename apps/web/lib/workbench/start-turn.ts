@@ -142,7 +142,7 @@ export const activateQueuedWorkbenchTurn = async (
       continue;
     }
     if (activation.state === "disabled") {
-      return { error: activation.error };
+      return {};
     }
     if (activation.state === "started") {
       return await launchPromotedWorkbenchTurns(
