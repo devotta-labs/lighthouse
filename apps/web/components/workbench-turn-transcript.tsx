@@ -1,6 +1,10 @@
 "use client";
 
-import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import {
+  CheckCircleIcon,
+  PaperclipIcon,
+  WarningCircleIcon,
+} from "@phosphor-icons/react";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import {
   Marker,
@@ -21,6 +25,7 @@ import { useTranscript } from "@/components/transcript/use-transcript";
 import { formatDuration } from "@/lib/format-duration";
 
 export function WorkbenchTurnTranscript({
+  attachments = [],
   error,
   finishedAt,
   prompt,
@@ -29,6 +34,7 @@ export function WorkbenchTurnTranscript({
   turnId,
   workflowRunId,
 }: {
+  attachments?: readonly { fileName: string }[];
   error?: string;
   finishedAt?: number;
   prompt: string;
@@ -39,7 +45,24 @@ export function WorkbenchTurnTranscript({
 }) {
   return (
     <div className="wrap-anywhere flex min-w-0 flex-col gap-6">
-      <UserPrompt text={prompt} />
+      <div className="flex min-w-0 flex-col items-end gap-2">
+        {attachments.length > 0 && (
+          <ul className="flex flex-wrap justify-end gap-1.5">
+            {attachments.map((attachment) => (
+              <li
+                className="inline-flex min-w-0 max-w-full items-center gap-1.5 border px-2 py-1 text-muted-foreground text-xs"
+                key={attachment.fileName}
+              >
+                <PaperclipIcon className="shrink-0" />
+                <span className="min-w-0 max-w-40 truncate">
+                  {attachment.fileName}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <UserPrompt text={prompt} />
+      </div>
       {workflowRunId ? (
         <StreamedTurn
           finishedAt={finishedAt}

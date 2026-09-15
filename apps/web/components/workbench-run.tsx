@@ -268,6 +268,7 @@ export function WorkbenchRun({
         <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-3 py-4 sm:gap-8 sm:px-6 sm:py-8">
           {visibleTurns.map((turn) => (
             <WorkbenchTurnTranscript
+              attachments={turn.attachments}
               error={turn.error}
               finishedAt={turn.finishedAt}
               key={turn._id}
