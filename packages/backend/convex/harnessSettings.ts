@@ -16,9 +16,10 @@ export const harnessDisabledError = async (
     .query("harnessSettings")
     .withIndex("by_provider", (q) => q.eq("provider", provider))
     .unique();
-  return settings?.disabled
-    ? (settings.reason ?? `The ${provider} harness is disabled.`)
-    : null;
+  if (!settings?.disabled) {
+    return null;
+  }
+  return settings.reason?.trim() || `The ${provider} harness is disabled.`;
 };
 
 export const requireHarnessEnabled = async (
@@ -43,7 +44,10 @@ export const get = query({
     if (!settings?.disabled) {
       return null;
     }
-    return { disabled: settings.disabled, reason: settings.reason };
+    return {
+      disabled: settings.disabled,
+      reason: settings.reason?.trim() || undefined,
+    };
   },
 });
 
@@ -88,9 +92,10 @@ export const setDisabled = mutation({
       .query("harnessSettings")
       .withIndex("by_provider", (q) => q.eq("provider", args.provider))
       .unique();
+    const reason = args.reason?.trim() || undefined;
     const patch = {
       disabled: args.disabled,
-      reason: args.disabled ? args.reason : undefined,
+      reason: args.disabled ? reason : undefined,
       updatedAt: Date.now(),
       updatedByName: user.name,
       updatedByUserId: user._id,
