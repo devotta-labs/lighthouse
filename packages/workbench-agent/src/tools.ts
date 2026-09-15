@@ -10,7 +10,15 @@ export interface WorkbenchArtifact {
   fileType: string;
 }
 
+export interface WorkbenchSharedInstance {
+  expiresAt: number;
+  port: number;
+  url: string;
+}
+
 export interface WorkbenchRunSink {
+  shareInstance: (input: { port: number }) => Promise<WorkbenchSharedInstance>;
+  unshareInstance: (input: { port: number }) => Promise<void>;
   uploadArtifact: (artifact: WorkbenchArtifact) => Promise<string>;
 }
 
@@ -73,7 +81,44 @@ const readArtifact = async (
   return data;
 };
 
+const DHIS2_WEB_PORT = 8080;
+
+const sharePortSchema = z.object({
+  port: z
+    .number()
+    .int()
+    .min(1)
+    .max(65_535)
+    .optional()
+    .describe(
+      `Sandbox port to expose. Defaults to ${DHIS2_WEB_PORT} (the DHIS2 web app).`
+    ),
+});
+
 export const createWorkbenchTools = (sink: WorkbenchRunSink) => ({
+  share_instance: tool({
+    description:
+      "Give the member a public URL for a service running in this sandbox. Call this only when the member explicitly asks to open or try the running app themselves — never expose ports proactively. The URL is reachable by anyone who has it until the sandbox stops or the share expires. Verify the service responds locally first.",
+    execute: async ({ port }, { experimental_sandbox }) => {
+      if (!experimental_sandbox) {
+        throw new Error("share_instance requires an active sandbox session");
+      }
+      return await sink.shareInstance({ port: port ?? DHIS2_WEB_PORT });
+    },
+    inputSchema: sharePortSchema,
+  }),
+  unshare_instance: tool({
+    description:
+      "Revoke a port that was previously shared with share_instance. Its public URL stops working immediately.",
+    execute: async ({ port }, { experimental_sandbox }) => {
+      if (!experimental_sandbox) {
+        throw new Error("unshare_instance requires an active sandbox session");
+      }
+      await sink.unshareInstance({ port: port ?? DHIS2_WEB_PORT });
+      return { unshared: true };
+    },
+    inputSchema: sharePortSchema,
+  }),
   upload_artifact: tool({
     description: `Upload a useful result file from ${WORKBENCH_ARTIFACT_DIRECTORY}. Use one artifact per result and give it a short human-readable name.`,
     execute: async ({ displayName, path }, { experimental_sandbox }) => {

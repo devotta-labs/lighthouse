@@ -3,6 +3,7 @@ import {
   createAgentSandboxProvider,
   type ExecutionHarnessAdapter,
 } from "@workspace/agent-runtime";
+import { WORKBENCH_SANDBOX_PORTS } from "@workspace/backend/workbench";
 import {
   createDhis2SandboxConfig,
   type Dhis2Attachment,
@@ -12,7 +13,6 @@ import type { ToolSet } from "ai";
 
 import { WORKBENCH_INSTRUCTIONS } from "./prompt.ts";
 
-const WORKBENCH_SANDBOX_PORTS = [4000, 8080] as const;
 const WORKBENCH_SANDBOX_TIMEOUT_MS = 4 * 60 * 60 * 1000;
 
 export interface WorkbenchAgentOptions<Tools extends ToolSet> {

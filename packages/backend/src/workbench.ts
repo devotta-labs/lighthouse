@@ -10,6 +10,13 @@ export const WORKBENCH_SANDBOX_STOP_TIMEOUT_MS = 60 * 1000;
 export const WORKBENCH_IDLE_STOP_LEASE_MS =
   WORKBENCH_SANDBOX_STOP_TIMEOUT_MS + 60 * 1000;
 
+// Ports exposed on every Workbench sandbox at create time. Port 4000 carries
+// the harness bridge WebSocket — it must never be deregistered via sharing.
+export const WORKBENCH_SANDBOX_PORTS = [4000] as const;
+
+// Ports in WORKBENCH_SANDBOX_PORTS cannot be shared or unshared.
+export const WORKBENCH_SHARE_TTL_MS = 4 * 60 * 60 * 1000;
+
 export const workbenchSessionId = (runId: string): string =>
   `workbench-${runId}`;
 

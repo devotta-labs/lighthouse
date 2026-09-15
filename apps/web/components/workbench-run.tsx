@@ -4,6 +4,7 @@ import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ArrowLeftIcon,
   DotsThreeIcon,
+  GlobeIcon,
   PlayIcon,
   SidebarSimpleIcon,
   StopCircleIcon,
@@ -199,6 +200,28 @@ export function WorkbenchRun({
           <MetaRow label="Started" value={relativeTime(run._creationTime)} />
           <MetaRow label="Turns" value={String(visibleTurns.length)} />
         </dl>
+      </section>
+      <section>
+        <h3 className="mb-2 font-medium text-sm">Public URLs</h3>
+        {run.sharedInstances.length === 0 ? (
+          <p className="text-muted-foreground text-xs">No public URLs</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {run.sharedInstances.map((instance) => (
+              <li className="flex items-center gap-1.5" key={instance.port}>
+                <GlobeIcon className="size-3 shrink-0 text-foreground" />
+                <a
+                  className="truncate text-foreground text-xs underline"
+                  href={instance.url}
+                  rel="noopener"
+                  target="_blank"
+                >
+                  {instance.url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section>
         <h3 className="mb-2 font-medium text-sm">Artifacts</h3>

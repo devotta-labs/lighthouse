@@ -296,6 +296,16 @@ export default defineSchema({
     sandboxState: v.optional(
       v.union(v.literal("running"), v.literal("stopped"))
     ),
+    sharedInstances: v.optional(
+      v.array(
+        v.object({
+          expiresAt: v.number(),
+          port: v.number(),
+          sharedAt: v.number(),
+          url: v.string(),
+        })
+      )
+    ),
     startedByUserId: v.string(),
     startedByName: v.optional(v.string()),
     status: workbenchRunStatus,

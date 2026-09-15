@@ -31,6 +31,7 @@ import type * as workbench_turnState from "../workbench/turnState.js";
 import type * as workbenchLifecycle from "../workbenchLifecycle.js";
 import type * as workbenchLifecycleActions from "../workbenchLifecycleActions.js";
 import type * as workbenchRuns from "../workbenchRuns.js";
+import type * as workbenchSharing from "../workbenchSharing.js";
 
 import type {
   ApiFromModules,
@@ -62,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   workbenchLifecycle: typeof workbenchLifecycle;
   workbenchLifecycleActions: typeof workbenchLifecycleActions;
   workbenchRuns: typeof workbenchRuns;
+  workbenchSharing: typeof workbenchSharing;
 }>;
 
 /**
