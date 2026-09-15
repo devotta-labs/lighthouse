@@ -113,14 +113,14 @@ CDP, so the agent can reproduce a bug in the UI and not only against the API. It
 reaches DHIS2 at `http://localhost:8080` once the stack is up; nothing extra is
 exposed, since `ports` only declares which ports get a public route.
 
-The skill is installed twice, by the same CLI: `npx skills add` at the repo root
-for this repo's own agents, and again per session into the sandbox project by
-`bootstrap/add-skills.sh`. Both pass `--agent universal --agent claude-code`
-(repeat the flag; a comma-separated list is rejected), so the sandbox gets the
-same layout as the repo — the file in `.agents/skills/`, `.claude/skills/`
-symlinked to it. It is a discovery stub: it points the agent at `agent-browser
-skills get core`, which the CLI serves itself, so the guidance always matches
-the installed binary.
+The skill is installed per session into the sandbox project by
+`bootstrap/add-skills.sh`, which runs `npx skills add` with `--agent universal
+--agent claude-code` (repeat the flag; a comma-separated list is rejected),
+producing the file in `.agents/skills/` with `.claude/skills/` symlinked to it.
+It is deliberately not installed at this repo's root, so coding agents working
+on the repo itself get no stub and use their own browser tools. It is a
+discovery stub: it points the agent at `agent-browser skills get core`, which
+the CLI serves itself, so the guidance always matches the installed binary.
 
 Claude Code discovers that project skill. The AI SDK Codex harness does not
 discover project skills, so the Codex execution adapter injects the equivalent
