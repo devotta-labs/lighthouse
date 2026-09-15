@@ -65,7 +65,7 @@ const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
   status: run.status,
 });
 
-const safeTurn = (turn: Doc<"workbenchTurns">) => ({
+const safeTurn = async (ctx: QueryCtx, turn: Doc<"workbenchTurns">) => ({
   _creationTime: turn._creationTime,
   _id: turn._id,
   attachments: (turn.attachments ?? []).map(({ fileName, uploadId }) => ({
@@ -73,12 +73,16 @@ const safeTurn = (turn: Doc<"workbenchTurns">) => ({
     uploadId,
   })),
   error: turn.error,
+  finalResponse: turn.finalResponse,
   finishedAt: turn.finishedAt,
   index: turn.index,
   prompt: turn.prompt,
   runId: turn.runId,
   startedAt: turn.startedAt,
   status: turn.status,
+  transcriptUrl: turn.transcriptStorageId
+    ? await ctx.storage.getUrl(turn.transcriptStorageId)
+    : null,
   workflowRunId: turn.workflowRunId,
 });
 
@@ -146,7 +150,9 @@ export const get = query({
         artifacts.map(async (artifact) => await safeArtifact(ctx, artifact))
       ),
       run: safeRun(run, startedByName),
-      turns: turnsDescending.reverse().map(safeTurn),
+      turns: await Promise.all(
+        turnsDescending.reverse().map((turn) => safeTurn(ctx, turn))
+      ),
     };
   },
 });
@@ -356,6 +362,24 @@ export const removeQueuedTurn = mutation({
   },
 });
 
+export const generateTranscriptUploadUrl = mutation({
+  args: {
+    turnId: v.id("workbenchTurns"),
+    workflowToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const turn = await requireWorkbenchTurnCapability(
+      ctx,
+      args.turnId,
+      args.workflowToken
+    );
+    if (turn.status !== "running") {
+      throw new Error("Cannot upload a transcript for an inactive turn");
+    }
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
 export const attachWorkflow = mutation({
   args: {
     turnId: v.id("workbenchTurns"),
@@ -493,6 +517,12 @@ export const completeTurn = mutation({
     nextWorkflowCapabilityHash: v.string(),
     nextWorkflowCapabilityToken: v.string(),
     resumeFrom: v.any(),
+    transcript: v.optional(
+      v.object({
+        finalResponse: v.optional(v.string()),
+        storageId: v.optional(v.id("_storage")),
+      })
+    ),
     turnId: v.id("workbenchTurns"),
     workflowToken: v.string(),
   },
@@ -530,10 +560,33 @@ export const completeTurn = mutation({
       throw new Error("Turn is not running");
     }
     const now = Date.now();
+    const transcriptMetadata = args.transcript?.storageId
+      ? await ctx.db.system.get("_storage", args.transcript.storageId)
+      : null;
+    const transcriptStorageIsValid =
+      !args.transcript?.storageId ||
+      (transcriptMetadata !== null &&
+        transcriptMetadata.size > 0 &&
+        transcriptMetadata.size <= WORKBENCH_LIMITS.transcriptBytes);
     await ctx.db.patch(turn._id, {
       finishedAt: now,
       resumeFrom: resumeSessionStateSchema.parse(args.resumeFrom),
       status: "finished",
+      ...(transcriptStorageIsValid && args.transcript
+        ? {
+            ...(args.transcript.finalResponse === undefined
+              ? {}
+              : {
+                  finalResponse: args.transcript.finalResponse.slice(
+                    0,
+                    WORKBENCH_LIMITS.finalResponseCharacters
+                  ),
+                }),
+            ...(args.transcript.storageId
+              ? { transcriptStorageId: args.transcript.storageId }
+              : {}),
+          }
+        : {}),
     });
     const nextTurnId = await promoteNextTurn(
       ctx,
@@ -751,6 +804,9 @@ export const remove = mutation({
     ]);
     for (const turn of turns) {
       await deleteTurnAttachments(ctx, turn);
+      if (turn.transcriptStorageId) {
+        await ctx.storage.delete(turn.transcriptStorageId);
+      }
       await ctx.db.delete(turn._id);
     }
     for (const artifact of artifacts) {

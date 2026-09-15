@@ -13,6 +13,7 @@ import {
   createInitialWorkbenchState,
   runWorkbenchSlice,
 } from "@/workflows/workbench/run-slice-step";
+import { snapshotWorkbenchTranscript } from "@/workflows/workbench/snapshot-transcript-step";
 
 export async function workbenchTurnWorkflow(input: WorkbenchTurnWorkflowInput) {
   "use workflow";
@@ -50,7 +51,11 @@ export async function workbenchTurnWorkflow(input: WorkbenchTurnWorkflowInput) {
         state.error ?? `Workbench turn ended with ${state.status}`
       );
     }
-    await completeWorkbenchTurn(input, state);
+    const transcript = await snapshotWorkbenchTranscript(
+      input,
+      data.turn.index
+    );
+    await completeWorkbenchTurn(input, state, transcript);
     return finalizeHarnessWorkflow(state);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

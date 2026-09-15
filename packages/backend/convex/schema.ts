@@ -337,6 +337,7 @@ export default defineSchema({
       )
     ),
     error: v.optional(v.string()),
+    finalResponse: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
     index: v.number(),
     prompt: v.string(),
@@ -346,6 +347,7 @@ export default defineSchema({
     runId: v.id("workbenchRuns"),
     startedAt: v.number(),
     status: workbenchTurnStatus,
+    transcriptStorageId: v.optional(v.id("_storage")),
     workflowCapabilityHash: v.optional(v.string()),
     workflowCapabilityToken: v.optional(v.string()),
     workflowRunId: v.optional(v.string()),

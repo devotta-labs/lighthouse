@@ -1,5 +1,6 @@
 import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
 import { api } from "@workspace/backend/convex/_generated/api";
+import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import {
   destroyWorkbenchSandbox,
   readWorkbenchCodexAuth,
@@ -14,7 +15,11 @@ import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
 
 export async function completeWorkbenchTurn(
   input: WorkbenchTurnWorkflowInput,
-  state: HarnessWorkflowState
+  state: HarnessWorkflowState,
+  transcript: {
+    finalResponse?: string;
+    storageId?: Id<"_storage">;
+  } | null
 ): Promise<void> {
   "use step";
   if (!state.resumeFrom) {
@@ -30,6 +35,19 @@ export async function completeWorkbenchTurn(
     nextWorkflowCapabilityHash: nextCapability.hash,
     nextWorkflowCapabilityToken: nextCapability.token,
     resumeFrom: state.resumeFrom,
+    ...(transcript &&
+    (transcript.storageId || transcript.finalResponse !== undefined)
+      ? {
+          transcript: {
+            ...(transcript.finalResponse === undefined
+              ? {}
+              : { finalResponse: transcript.finalResponse }),
+            ...(transcript.storageId
+              ? { storageId: transcript.storageId }
+              : {}),
+          },
+        }
+      : {}),
     turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
