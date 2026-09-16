@@ -21,6 +21,7 @@ import {
 import { cn } from "@workspace/ui/lib/utils";
 import type { Preloaded } from "convex/react";
 import Link from "next/link";
+import { useMemo } from "react";
 
 import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
 import {
@@ -290,14 +291,22 @@ function BoardColumn({
 
 function Board({ tickets }: { tickets: BoardTicket[] | null }) {
   const isPending = tickets === null;
-  const forColumn = (column: Column) =>
-    tickets
-      ?.filter((ticket) => column.statuses.includes(ticket.status))
-      .sort(
-        column.key === "inProgress"
-          ? byActiveRunThenNewestStatusChange
-          : byNewestStatusChange
-      ) ?? [];
+  const ticketsByColumn = useMemo(
+    () =>
+      new Map(
+        COLUMNS.map((column) => [
+          column.key,
+          (tickets ?? [])
+            .filter((ticket) => column.statuses.includes(ticket.status))
+            .sort(
+              column.key === "inProgress"
+                ? byActiveRunThenNewestStatusChange
+                : byNewestStatusChange
+            ),
+        ])
+      ),
+    [tickets]
+  );
 
   return (
     <div className="flex h-full flex-col gap-3">
@@ -310,7 +319,7 @@ function Board({ tickets }: { tickets: BoardTicket[] | null }) {
             column={column}
             isPending={isPending}
             key={column.key}
-            tickets={forColumn(column)}
+            tickets={ticketsByColumn.get(column.key) ?? []}
           />
         ))}
       </div>
