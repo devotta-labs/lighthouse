@@ -178,6 +178,11 @@ export const failRunsWithoutCapability = internalMutation({
 // mutation commits instead of rolling back the batch.
 const TRANSCRIPT_READ_RESERVE_BYTES = 4 * 1024 * 1024;
 
+// Bound the turn page itself so a fresh invocation always has budget left for
+// message reads; a page that filled the budget would retry the same cursor
+// forever.
+const TURN_PAGE_READ_BUDGET_BYTES = 4 * 1024 * 1024;
+
 export const backfillWorkbenchTurnHasTranscript = internalMutation({
   args: {
     backfilled: v.optional(v.number()),
@@ -185,9 +190,11 @@ export const backfillWorkbenchTurnHasTranscript = internalMutation({
   },
   handler: async (ctx, args) => {
     let backfilled = args.backfilled ?? 0;
-    const page = await ctx.db
-      .query("workbenchTurns")
-      .paginate({ cursor: args.cursor ?? null, numItems: BATCH_SIZE });
+    const page = await ctx.db.query("workbenchTurns").paginate({
+      cursor: args.cursor ?? null,
+      maximumBytesRead: TURN_PAGE_READ_BUDGET_BYTES,
+      numItems: BATCH_SIZE,
+    });
 
     let deferred = false;
     for (const turn of page.page) {
