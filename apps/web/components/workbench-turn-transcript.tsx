@@ -151,6 +151,7 @@ function SnapshotTurn({
       {workOpen && !hasTranscript && workflowRunId && (
         <ExpandedLegacyTurn turnId={turnId} workflowRunId={workflowRunId} />
       )}
+      {workOpen && !(hasTranscript || workflowRunId) && <EmptyTurnOutput />}
       <Marker variant="separator">
         <MarkerIcon>
           <CheckCircleIcon className="text-emerald-600" />
@@ -212,21 +213,23 @@ function ExpandedLegacyTurn({
   turnId: Id<"workbenchTurns">;
   workflowRunId: string;
 }) {
-  const { messages, error } = useTranscript(
+  const { messages, error, isStreaming } = useTranscript(
     workflowRunId,
     `/api/workbench/turns/${turnId}`
   );
+  const agentMessages = messages.filter((message) => message.role !== "user");
   return (
     <>
-      {messages
-        .filter((message) => message.role !== "user")
-        .map((message, index) => (
-          <TranscriptMessage
-            key={`${message.id}-${index}`}
-            message={message}
-            streaming={false}
-          />
-        ))}
+      {agentMessages.map((message, index) => (
+        <TranscriptMessage
+          key={`${message.id}-${index}`}
+          message={message}
+          streaming={false}
+        />
+      ))}
+      {!(isStreaming || error) && agentMessages.length === 0 && (
+        <EmptyTurnOutput />
+      )}
       {error && (
         <Marker className="text-red-600">
           <MarkerIcon>
@@ -236,6 +239,14 @@ function ExpandedLegacyTurn({
         </Marker>
       )}
     </>
+  );
+}
+
+function EmptyTurnOutput() {
+  return (
+    <Marker>
+      <MarkerContent>No output was recorded for this turn.</MarkerContent>
+    </Marker>
   );
 }
 
