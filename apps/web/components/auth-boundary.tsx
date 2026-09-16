@@ -41,8 +41,9 @@ function CurrentUserBoundary({
   const currentUser = usePreloadedAuthQuery(preloadedCurrentUser);
   const { isAuthenticated, isLoading } = useConvexAuth();
   const router = useRouter();
+  const needsLogin = !((isLoading || isAuthenticated) && currentUser);
   let redirectTo: string | undefined;
-  if (!((isLoading || isAuthenticated) && currentUser)) {
+  if (needsLogin) {
     redirectTo = loginUrl(
       `${window.location.pathname}${window.location.search}`
     );
@@ -54,9 +55,13 @@ function CurrentUserBoundary({
 
   useEffect(() => {
     if (redirectTo) {
-      router.replace(redirectTo);
+      if (needsLogin) {
+        window.location.replace(redirectTo);
+      } else {
+        router.replace(redirectTo);
+      }
     }
-  }, [redirectTo, router]);
+  }, [needsLogin, redirectTo, router]);
 
   if (redirectTo || !currentUser) {
     return null;
@@ -70,7 +75,6 @@ function CurrentUserBoundary({
 }
 
 export function AuthBoundary(props: AuthBoundaryProps) {
-  const router = useRouter();
   const { data: session, error, isPending } = authClient.useSession();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const sessionUnavailable =
@@ -103,7 +107,7 @@ export function AuthBoundary(props: AuthBoundaryProps) {
       getAuthUserFn={api.users.currentUser}
       isAuthError={isAuthError}
       onUnauth={() =>
-        router.replace(
+        window.location.replace(
           loginUrl(`${window.location.pathname}${window.location.search}`)
         )
       }
