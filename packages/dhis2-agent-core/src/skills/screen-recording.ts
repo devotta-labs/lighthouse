@@ -50,19 +50,21 @@ Sandbox-specific facts that reference does not cover:
 - \`record start\` captures the page that is already open — no new context, no
   navigation unless you pass a URL. Open the app's home page before starting
   the take, then navigate to the affected screen on camera.
-- The pointer must be visible on camera: always pass \`--cursor\` to
-  \`record start\` (animated pointer and click ripple) and \`--human\` to
-  \`click\`, \`drag\`, and \`mouse move\` (a reproducible curved approach) so
-  movement reads as deliberate. Both flags need agent-browser >= 0.38; if the
-  CLI rejects them, run \`agent-browser upgrade\` and check
-  \`agent-browser --version\`.
+- Keep the pointer visible on camera: always pass \`--cursor\` to
+  \`record start\` (animated pointer, click ripple) and \`--human\` to
+  \`click\`, \`drag\`, and \`mouse move\` (curved approach). Both flags need
+  agent-browser >= 0.38; if rejected, run \`agent-browser upgrade\`.
 - Record at 1512 × 982, the default logical resolution of a 14-inch MacBook
   Pro, with device scale factor left at 1. Do not change the viewport during the
   take: the page may resize while the video canvas stays fixed and becomes
   distorted.
-- Before each click, fill, select, check, or uncheck, highlight the target and
-  wait 500 ms:
-  \`agent-browser batch --bail "highlight @e5" "wait 500" "click @e5 --human"\`.
+- Before actions the pointer doesn't reveal — \`press\`, \`keyboard type\`, and
+  \`fill\`/\`select\`/\`check\` on an already-focused element — highlight the
+  target and wait 500 ms:
+  \`agent-browser batch --bail "highlight @e5" "wait 500" "press Enter"\`.
+  \`click\`/\`dblclick\`/\`drag\` already show their target through the
+  \`--human\` approach and the click ripple; highlight only small or ambiguous
+  targets.
 
 While recording, keep a timeline file. Log one line right after
 \`record start\`, one after each action a viewer would recognize as a step
