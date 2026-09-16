@@ -7,7 +7,6 @@ import { Toaster } from "@workspace/ui/components/sonner";
 import { cn } from "@workspace/ui/lib/utils";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
 import { ThemeProvider } from "@/components/theme-provider";
-import { getToken } from "@/lib/auth-server";
 
 const description = "A tool for triaging and investigating DHIS2 issues.";
 
@@ -29,13 +28,11 @@ const fontMono = Geist_Mono({
   variable: "--font-mono",
 });
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const initialToken = await getToken();
-
   return (
     <html
       className={cn(
@@ -50,9 +47,7 @@ export default async function RootLayout({
       <body>
         <ThemeProvider>
           <Toaster />
-          <ConvexClientProvider initialToken={initialToken}>
-            {children}
-          </ConvexClientProvider>
+          <ConvexClientProvider>{children}</ConvexClientProvider>
         </ThemeProvider>
         <Analytics />
       </body>
