@@ -32,6 +32,15 @@ export default async function WorkbenchRunPage({
 }
 
 async function WorkbenchRunLoader({ runId }: { runId: string }) {
-  const preloadedRun = await preloadAuthQuery(api.workbenchRuns.get, { runId });
-  return <WorkbenchRun preloadedRun={preloadedRun} runId={runId} />;
+  const [preloadedRun, preloadedArtifacts] = await Promise.all([
+    preloadAuthQuery(api.workbenchRuns.get, { runId }),
+    preloadAuthQuery(api.workbenchRuns.artifactsForRun, { runId }),
+  ]);
+  return (
+    <WorkbenchRun
+      preloadedArtifacts={preloadedArtifacts}
+      preloadedRun={preloadedRun}
+      runId={runId}
+    />
+  );
 }

@@ -172,3 +172,56 @@ export const failRunsWithoutCapability = internalMutation({
     return { done: true, reconciled };
   },
 });
+
+export const backfillWorkbenchTurnHasTranscript = internalMutation({
+  args: {
+    backfilled: v.optional(v.number()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    let backfilled = args.backfilled ?? 0;
+    const page = await ctx.db
+      .query("workbenchTurns")
+      .paginate({ cursor: args.cursor ?? null, numItems: BATCH_SIZE });
+
+    for (const turn of page.page) {
+      if (turn.hasTranscript !== undefined) {
+        continue;
+      }
+      const transcriptMessage = await ctx.db
+        .query("workbenchMessages")
+        .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
+        .first();
+      await ctx.db.patch(turn._id, {
+        hasTranscript: transcriptMessage !== null,
+      });
+      backfilled += 1;
+    }
+
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.migrations.backfillWorkbenchTurnHasTranscript,
+        { backfilled, cursor: page.continueCursor }
+      );
+      return { backfilled, done: false };
+    }
+
+    return { backfilled, done: true };
+  },
+});
+
+export const verifyWorkbenchTurnHasTranscript = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const remaining = await ctx.db
+      .query("workbenchTurns")
+      .filter((query) => query.eq(query.field("hasTranscript"), undefined))
+      .take(1);
+
+    return {
+      complete: remaining.length === 0,
+      sampleRemaining: remaining.map((turn) => turn._id),
+    };
+  },
+});
