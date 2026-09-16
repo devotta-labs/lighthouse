@@ -173,6 +173,11 @@ export const failRunsWithoutCapability = internalMutation({
   },
 });
 
+// Each existence check reads one whole transcript message, which can be close
+// to TRANSCRIPT_MESSAGE_BYTES; bail out with this much read budget left so the
+// mutation commits instead of rolling back the batch.
+const TRANSCRIPT_READ_RESERVE_BYTES = 4 * 1024 * 1024;
+
 export const backfillWorkbenchTurnHasTranscript = internalMutation({
   args: {
     backfilled: v.optional(v.number()),
@@ -184,9 +189,15 @@ export const backfillWorkbenchTurnHasTranscript = internalMutation({
       .query("workbenchTurns")
       .paginate({ cursor: args.cursor ?? null, numItems: BATCH_SIZE });
 
+    let deferred = false;
     for (const turn of page.page) {
       if (turn.hasTranscript !== undefined) {
         continue;
+      }
+      const metrics = await ctx.meta.getTransactionMetrics();
+      if (metrics.bytesRead.remaining < TRANSCRIPT_READ_RESERVE_BYTES) {
+        deferred = true;
+        break;
       }
       const transcriptMessage = await ctx.db
         .query("workbenchMessages")
@@ -198,11 +209,16 @@ export const backfillWorkbenchTurnHasTranscript = internalMutation({
       backfilled += 1;
     }
 
-    if (!page.isDone) {
+    if (deferred || !page.isDone) {
       await ctx.scheduler.runAfter(
         0,
         internal.migrations.backfillWorkbenchTurnHasTranscript,
-        { backfilled, cursor: page.continueCursor }
+        // On deferral the same page is retried; already-patched turns are
+        // skipped so the remaining ones keep making progress.
+        {
+          backfilled,
+          cursor: deferred ? (args.cursor ?? null) : page.continueCursor,
+        }
       );
       return { backfilled, done: false };
     }
