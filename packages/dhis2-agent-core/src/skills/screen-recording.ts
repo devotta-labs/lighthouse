@@ -35,7 +35,7 @@ viewport before starting the take, then do not change it while recording:
 
 \`\`\`bash
 agent-browser set viewport 1512 982
-agent-browser record start <file>.webm --cursor
+agent-browser record start <file>.webm --cursor --input-mode human
 # Record the take without changing the viewport.
 agent-browser record stop
 \`\`\`
@@ -50,21 +50,14 @@ Sandbox-specific facts that reference does not cover:
 - \`record start\` captures the page that is already open — no new context, no
   navigation unless you pass a URL. Open the app's home page before starting
   the take, then navigate to the affected screen on camera.
-- Keep the pointer visible on camera: always pass \`--cursor\` to
-  \`record start\` (animated pointer, click ripple) and \`--human\` to
-  \`click\`, \`drag\`, and \`mouse move\` (curved approach). Both flags need
+- Always record with \`--cursor\` (animated pointer and click ripple) and
+  \`--input-mode human\` (every pointer command then approaches its target on
+  a curved, eased path — the approach is the pacing beat). Both need
   agent-browser >= 0.38; if rejected, run \`agent-browser upgrade\`.
 - Record at 1512 × 982, the default logical resolution of a 14-inch MacBook
   Pro, with device scale factor left at 1. Do not change the viewport during the
   take: the page may resize while the video canvas stays fixed and becomes
   distorted.
-- Before actions the pointer doesn't reveal — \`press\`, \`keyboard type\`, and
-  \`fill\`/\`select\`/\`check\` on an already-focused element — highlight the
-  target and wait 500 ms:
-  \`agent-browser batch --bail "highlight @e5" "wait 500" "press Enter"\`.
-  \`click\`/\`dblclick\`/\`drag\` already show their target through the
-  \`--human\` approach and the click ripple; highlight only small or ambiguous
-  targets.
 
 While recording, keep a timeline file. Log one line right after
 \`record start\`, one after each action a viewer would recognize as a step
