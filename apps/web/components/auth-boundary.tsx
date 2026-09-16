@@ -2,13 +2,15 @@
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { AuthBoundary as ConvexAuthBoundary } from "@convex-dev/better-auth/react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import { api } from "@workspace/backend/convex/_generated/api";
+import { Button } from "@workspace/ui/components/button";
 import { type Preloaded, useConvexAuth } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect } from "react";
 
-import { convexBetterAuthClient } from "@/lib/auth-client";
+import { authClient, convexBetterAuthClient } from "@/lib/auth-client";
 import { isAuthError } from "@/lib/auth-error";
 import { loginUrl } from "@/lib/auth-redirect";
 
@@ -69,6 +71,32 @@ function CurrentUserBoundary({
 
 export function AuthBoundary(props: AuthBoundaryProps) {
   const router = useRouter();
+  const { data: session, error, isPending } = authClient.useSession();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const sessionUnavailable =
+    !(isPending || session) && Boolean(error) && error?.status !== 401;
+  const tokenUnavailable = Boolean(session) && !isLoading && !isAuthenticated;
+
+  if (sessionUnavailable || tokenUnavailable) {
+    return (
+      <main
+        className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center"
+        role="alert"
+      >
+        <WarningCircleIcon className="size-8 text-muted-foreground" />
+        <h1 className="font-semibold text-lg">
+          We couldn’t verify your session
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Please try again in a moment.
+        </p>
+        <Button onClick={() => window.location.reload()} variant="outline">
+          Try again
+        </Button>
+      </main>
+    );
+  }
+
   return (
     <ConvexAuthBoundary
       authClient={convexBetterAuthClient}
