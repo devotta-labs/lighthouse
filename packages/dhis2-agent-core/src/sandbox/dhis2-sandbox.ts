@@ -19,7 +19,7 @@ interface SessionStep {
 
 type ProjectStep = SessionStep & { workDir: string };
 
-const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser+ffmpeg-5";
+const DHIS2_BOOTSTRAP_HASH = "docker+compose+agent-browser-0.38+ffmpeg-6";
 
 const TEMPLATE_DIR_NAME = "dhis2";
 

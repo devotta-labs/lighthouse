@@ -35,7 +35,7 @@ viewport before starting the take, then do not change it while recording:
 
 \`\`\`bash
 agent-browser set viewport 1512 982
-agent-browser record start <file>.webm
+agent-browser record start <file>.webm --cursor
 # Record the take without changing the viewport.
 agent-browser record stop
 \`\`\`
@@ -47,17 +47,22 @@ and the pacing that makes a recording watchable.
 
 Sandbox-specific facts that reference does not cover:
 
-- \`record start\` opens a fresh browser context but fixes the recording size from
-  the viewport that is active when it starts. Take a new snapshot after it
-  before interacting — refs from an earlier snapshot do not resolve in the new
-  context.
+- \`record start\` captures the page that is already open — no new context, no
+  navigation unless you pass a URL. Open the app's home page before starting
+  the take, then navigate to the affected screen on camera.
+- The pointer must be visible on camera: always pass \`--cursor\` to
+  \`record start\` (animated pointer and click ripple) and \`--human\` to
+  \`click\`, \`drag\`, and \`mouse move\` (a reproducible curved approach) so
+  movement reads as deliberate. Both flags need agent-browser >= 0.38; if the
+  CLI rejects them, run \`agent-browser upgrade\` and check
+  \`agent-browser --version\`.
 - Record at 1512 × 982, the default logical resolution of a 14-inch MacBook
   Pro, with device scale factor left at 1. Do not change the viewport during the
   take: the page may resize while the video canvas stays fixed and becomes
   distorted.
 - Before each click, fill, select, check, or uncheck, highlight the target and
   wait 500 ms:
-  \`agent-browser batch --bail "highlight @e5" "wait 500" "click @e5"\`.
+  \`agent-browser batch --bail "highlight @e5" "wait 500" "click @e5 --human"\`.
 
 While recording, keep a timeline file. Log one line right after
 \`record start\`, one after each action a viewer would recognize as a step
