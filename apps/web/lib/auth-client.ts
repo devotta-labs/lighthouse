@@ -2,7 +2,10 @@ import { convexClient } from "@convex-dev/better-auth/client/plugins";
 import type { AuthClient } from "@convex-dev/better-auth/react";
 import { createAuthClient } from "better-auth/react";
 
+import { createAuthFetch } from "./auth-resilience";
+
 export const authClient = createAuthClient({
+  fetchOptions: { customFetchImpl: createAuthFetch() },
   plugins: [convexClient()],
 });
 

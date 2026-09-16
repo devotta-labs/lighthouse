@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { LoginRedirect } from "@/components/login-redirect";
+import { getCurrentUser } from "@/lib/current-user-server";
 import { requireTriagePageAuthentication } from "@/lib/triage/auth";
 
 const ALLOWED_ORIGIN = "https://dhis2.atlassian.net";
@@ -39,6 +41,9 @@ export default async function AttachmentPage({
 }: {
   searchParams: SearchParams;
 }) {
+  if (!(await getCurrentUser())) {
+    return <LoginRedirect />;
+  }
   await requireTriagePageAuthentication();
 
   const { url, name } = await searchParams;

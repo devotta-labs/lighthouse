@@ -3,11 +3,21 @@ import { redirect } from "next/navigation";
 
 import { AuthVisual } from "@/components/auth-visual";
 import { LoginForm } from "@/components/login-form";
+import { safeRedirectPath } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/current-user-server";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirectTo?: string | string[] }>;
+}) {
+  const { redirectTo } = await searchParams;
+  const target =
+    typeof redirectTo === "string"
+      ? (safeRedirectPath(redirectTo) ?? "/triage")
+      : "/triage";
   if (await getCurrentUser()) {
-    redirect("/triage");
+    redirect(target);
   }
 
   return (
@@ -28,7 +38,7 @@ export default async function LoginPage() {
         </div>
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-xs">
-            <LoginForm />
+            <LoginForm redirectTo={target} />
           </div>
         </div>
       </div>

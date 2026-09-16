@@ -59,17 +59,14 @@ function SessionQueryCache({ queryClient }: { queryClient: QueryClient }) {
 
 export function ConvexClientProvider({
   children,
-  initialToken,
 }: {
   children: React.ReactNode;
-  initialToken?: string | null;
 }) {
   const { convex, queryClient } = getClients();
   return (
     <ConvexBetterAuthProvider
       authClient={convexBetterAuthClient}
       client={convex}
-      initialToken={initialToken}
     >
       <QueryClientProvider client={queryClient}>
         <SessionQueryCache queryClient={queryClient} />

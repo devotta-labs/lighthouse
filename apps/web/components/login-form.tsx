@@ -21,8 +21,9 @@ const defaultLoginValues: z.input<typeof loginSchema> = {
 
 export function LoginForm({
   className,
+  redirectTo = "/triage",
   ...props
-}: React.ComponentProps<"form">) {
+}: React.ComponentProps<"form"> & { redirectTo?: string }) {
   const router = useRouter();
   const form = useAppForm({
     defaultValues: defaultLoginValues,
@@ -56,7 +57,7 @@ export function LoginForm({
         throw new Error(message);
       }
 
-      router.replace("/triage");
+      router.replace(redirectTo);
       router.refresh();
     },
     validationLogic: revalidateLogic(),
