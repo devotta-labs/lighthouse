@@ -73,6 +73,7 @@ export const dashboard = query({
         ...run,
         harnessFeedback: isLatestFinishedRun ? harnessFeedback : [],
         stages: stagesForRun(run),
+        ticketSnapshot: undefined,
         workflowCapabilityHash: undefined,
       };
     });

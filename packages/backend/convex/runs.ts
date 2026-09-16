@@ -92,6 +92,7 @@ export const watch = query({
       run: {
         ...run,
         stages: stagesForRun(run),
+        ticketSnapshot: undefined,
         workflowCapabilityHash: undefined,
       },
       runNumber:
