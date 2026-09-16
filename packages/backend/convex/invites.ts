@@ -64,15 +64,16 @@ export const list = query({
   args: {},
   handler: async (ctx) => {
     await requireRole(ctx, "admin");
-    const invites = await ctx.db.query("invites").collect();
-    return invites
-      .filter((invite) => invite.consumedAt === undefined)
-      .map((invite) => ({
-        email: invite.email,
-        expiresAt: invite.expiresAt,
-        inviteId: invite._id,
-        token: invite.token,
-      }));
+    const invites = await ctx.db
+      .query("invites")
+      .withIndex("by_consumedAt", (index) => index.eq("consumedAt", undefined))
+      .collect();
+    return invites.map((invite) => ({
+      email: invite.email,
+      expiresAt: invite.expiresAt,
+      inviteId: invite._id,
+      token: invite.token,
+    }));
   },
 });
 

@@ -85,18 +85,21 @@ export const people = query({
     await requireRole(ctx, "admin");
     const [users, inviteRows] = await Promise.all([
       listAuthUsers(ctx),
-      ctx.db.query("invites").collect(),
+      ctx.db
+        .query("invites")
+        .withIndex("by_consumedAt", (index) =>
+          index.eq("consumedAt", undefined)
+        )
+        .collect(),
     ]);
 
     return {
-      invites: inviteRows
-        .filter((invite) => invite.consumedAt === undefined)
-        .map((invite) => ({
-          email: invite.email,
-          expiresAt: invite.expiresAt,
-          inviteId: invite._id,
-          token: invite.token,
-        })),
+      invites: inviteRows.map((invite) => ({
+        email: invite.email,
+        expiresAt: invite.expiresAt,
+        inviteId: invite._id,
+        token: invite.token,
+      })),
       members: users.map(toMember),
     };
   },

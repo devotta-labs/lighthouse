@@ -231,7 +231,8 @@ export default defineSchema({
     token: v.string(),
   })
     .index("by_token", ["token"])
-    .index("by_email", ["email"]),
+    .index("by_email", ["email"])
+    .index("by_consumedAt", ["consumedAt"]),
 
   tickets: defineTable({
     issueType: v.optional(v.string()),
