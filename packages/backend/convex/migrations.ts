@@ -172,3 +172,79 @@ export const failRunsWithoutCapability = internalMutation({
     return { done: true, reconciled };
   },
 });
+
+// Each existence check reads one whole transcript message, which can be close
+// to TRANSCRIPT_MESSAGE_BYTES; bail out with this much read budget left so the
+// mutation commits instead of rolling back the batch.
+const TRANSCRIPT_READ_RESERVE_BYTES = 4 * 1024 * 1024;
+
+// Bound the turn page itself so a fresh invocation always has budget left for
+// message reads; a page that filled the budget would retry the same cursor
+// forever.
+const TURN_PAGE_READ_BUDGET_BYTES = 4 * 1024 * 1024;
+
+export const backfillWorkbenchTurnHasTranscript = internalMutation({
+  args: {
+    backfilled: v.optional(v.number()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    let backfilled = args.backfilled ?? 0;
+    const page = await ctx.db.query("workbenchTurns").paginate({
+      cursor: args.cursor ?? null,
+      maximumBytesRead: TURN_PAGE_READ_BUDGET_BYTES,
+      numItems: BATCH_SIZE,
+    });
+
+    let deferred = false;
+    for (const turn of page.page) {
+      if (turn.hasTranscript !== undefined) {
+        continue;
+      }
+      const metrics = await ctx.meta.getTransactionMetrics();
+      if (metrics.bytesRead.remaining < TRANSCRIPT_READ_RESERVE_BYTES) {
+        deferred = true;
+        break;
+      }
+      const transcriptMessage = await ctx.db
+        .query("workbenchMessages")
+        .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
+        .first();
+      await ctx.db.patch(turn._id, {
+        hasTranscript: transcriptMessage !== null,
+      });
+      backfilled += 1;
+    }
+
+    if (deferred || !page.isDone) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.migrations.backfillWorkbenchTurnHasTranscript,
+        // On deferral the same page is retried; already-patched turns are
+        // skipped so the remaining ones keep making progress.
+        {
+          backfilled,
+          cursor: deferred ? (args.cursor ?? null) : page.continueCursor,
+        }
+      );
+      return { backfilled, done: false };
+    }
+
+    return { backfilled, done: true };
+  },
+});
+
+export const verifyWorkbenchTurnHasTranscript = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const remaining = await ctx.db
+      .query("workbenchTurns")
+      .filter((query) => query.eq(query.field("hasTranscript"), undefined))
+      .take(1);
+
+    return {
+      complete: remaining.length === 0,
+      sampleRemaining: remaining.map((turn) => turn._id),
+    };
+  },
+});

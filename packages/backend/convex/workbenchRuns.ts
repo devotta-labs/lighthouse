@@ -73,10 +73,15 @@ const safeRun = (run: Doc<"workbenchRuns">, startedByName: string) => ({
 });
 
 const safeTurn = async (ctx: QueryCtx, turn: Doc<"workbenchTurns">) => {
-  const transcriptMessage = await ctx.db
-    .query("workbenchMessages")
-    .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
-    .first();
+  // Denormalized on the turn; the message lookup only remains for turns written
+  // before the field existed and can go away once
+  // migrations.backfillWorkbenchTurnHasTranscript completes everywhere.
+  const hasTranscript =
+    turn.hasTranscript ??
+    (await ctx.db
+      .query("workbenchMessages")
+      .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
+      .first()) !== null;
   return {
     _creationTime: turn._creationTime,
     _id: turn._id,
@@ -87,7 +92,7 @@ const safeTurn = async (ctx: QueryCtx, turn: Doc<"workbenchTurns">) => {
     error: turn.error,
     finalResponse: turn.finalResponse,
     finishedAt: turn.finishedAt,
-    hasTranscript: transcriptMessage !== null,
+    hasTranscript,
     index: turn.index,
     prompt: turn.prompt,
     runId: turn.runId,
@@ -141,30 +146,43 @@ export const get = query({
     if (!run) {
       return null;
     }
-    const [turnsDescending, artifacts, names] = await Promise.all([
+    const [turnsDescending, names] = await Promise.all([
       ctx.db
         .query("workbenchTurns")
         .withIndex("by_runId", (q) => q.eq("runId", runId))
         .order("desc")
         .take(TURN_LIMIT),
-      ctx.db
-        .query("artifacts")
-        .withIndex("by_runId", (q) => q.eq("runId", runId))
-        .order("desc")
-        .take(ARTIFACT_LIMIT),
       memberNamesForRuns(ctx, [run]),
     ]);
     const startedByName =
       run.startedByName ?? names.get(run.startedByUserId) ?? "Unknown member";
     return {
-      artifacts: await Promise.all(
-        artifacts.map(async (artifact) => await safeArtifact(ctx, artifact))
-      ),
       run: safeRun(run, startedByName),
       turns: await Promise.all(
         turnsDescending.reverse().map((turn) => safeTurn(ctx, turn))
       ),
     };
+  },
+});
+
+// Separate subscription from `get` so artifact writes don't re-run the turn
+// fan-out and turn updates don't re-resolve storage URLs.
+export const artifactsForRun = query({
+  args: { runId: v.string() },
+  handler: async (ctx, args) => {
+    await requireRole(ctx, "admin");
+    const runId = ctx.db.normalizeId("workbenchRuns", args.runId);
+    if (!runId) {
+      return [];
+    }
+    const artifacts = await ctx.db
+      .query("artifacts")
+      .withIndex("by_runId", (q) => q.eq("runId", runId))
+      .order("desc")
+      .take(ARTIFACT_LIMIT);
+    return await Promise.all(
+      artifacts.map(async (artifact) => await safeArtifact(ctx, artifact))
+    );
   },
 });
 
@@ -238,6 +256,7 @@ export const create = mutation({
     });
     const turnId = await ctx.db.insert("workbenchTurns", {
       attachments: attachments.length > 0 ? attachments : undefined,
+      hasTranscript: false,
       index: 1,
       prompt,
       runId,
@@ -280,6 +299,7 @@ export const enqueue = mutation({
     const index = await nextTurnIndex(ctx, args.runId);
     const turnId = await ctx.db.insert("workbenchTurns", {
       attachments: attachments.length > 0 ? attachments : undefined,
+      hasTranscript: false,
       index,
       prompt,
       runId: args.runId,
@@ -582,6 +602,9 @@ export const completeTurn = mutation({
       finishedAt: now,
       resumeFrom: resumeSessionStateSchema.parse(args.resumeFrom),
       status: "finished",
+      ...(canPersist
+        ? { hasTranscript: (transcriptMessages?.length ?? 0) > 0 }
+        : {}),
       ...(finalResponse === undefined
         ? {}
         : {

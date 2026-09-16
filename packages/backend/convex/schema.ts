@@ -340,6 +340,7 @@ export default defineSchema({
     error: v.optional(v.string()),
     finalResponse: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
+    hasTranscript: v.optional(v.boolean()),
     index: v.number(),
     prompt: v.string(),
     // SDK-owned persisted JSON. Validate with resumeSessionStateSchema on both

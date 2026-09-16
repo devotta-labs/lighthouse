@@ -54,13 +54,16 @@ const relativeTime = (timestamp: number): string => {
 };
 
 export function WorkbenchRun({
+  preloadedArtifacts,
   preloadedRun,
   runId,
 }: {
+  preloadedArtifacts: Preloaded<typeof api.workbenchRuns.artifactsForRun>;
   preloadedRun: Preloaded<typeof api.workbenchRuns.get>;
   runId: string;
 }) {
   const data = usePreloadedAuthQuery(preloadedRun);
+  const artifacts = usePreloadedAuthQuery(preloadedArtifacts) ?? [];
   const router = useRouter();
   const [acting, setActing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -77,7 +80,7 @@ export function WorkbenchRun({
       </div>
     );
   }
-  const { run, turns, artifacts } = data;
+  const { run, turns } = data;
   const visibleTurns = turns.filter(
     (
       turn
