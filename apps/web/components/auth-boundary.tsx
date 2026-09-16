@@ -8,9 +8,9 @@ import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect } from "react";
 
+import { convexBetterAuthClient } from "@/lib/auth-client";
 import { isAuthError } from "@/lib/auth-error";
 import { loginUrl } from "@/lib/auth-redirect";
-import { resilientAuthClient } from "@/lib/auth-resilience";
 
 type CurrentUser = NonNullable<
   FunctionReturnType<typeof api.users.currentUser>
@@ -71,7 +71,7 @@ export function AuthBoundary(props: AuthBoundaryProps) {
   const router = useRouter();
   return (
     <ConvexAuthBoundary
-      authClient={resilientAuthClient}
+      authClient={convexBetterAuthClient}
       getAuthUserFn={api.users.currentUser}
       isAuthError={isAuthError}
       onUnauth={() =>
