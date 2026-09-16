@@ -6,7 +6,7 @@ import { Message, MessageContent } from "@workspace/ui/components/message";
 import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { ActivityGroup, LAYOUT_TRANSITION } from "./activity";
 import { segmentParts } from "./parts";
@@ -83,13 +83,18 @@ export function UserPrompt({ text }: { text: string }) {
   );
 }
 
-export function TranscriptMessage({
+function TranscriptMessageView({
   message,
   streaming,
 }: {
   message: TriageUIMessage;
   streaming: boolean;
 }) {
+  const segments = useMemo(
+    () =>
+      message.role === "user" ? [] : segmentParts(message.id, message.parts),
+    [message.id, message.parts, message.role]
+  );
   if (message.role === "user") {
     const text = message.parts
       .filter((part) => part.type === "text")
@@ -97,7 +102,6 @@ export function TranscriptMessage({
       .join("\n\n");
     return text.trim().length > 0 ? <UserPrompt text={text} /> : null;
   }
-  const segments = segmentParts(message.id, message.parts);
   if (segments.length === 0) {
     return null;
   }
@@ -130,6 +134,8 @@ export function TranscriptMessage({
     </MotionConfig>
   );
 }
+
+export const TranscriptMessage = memo(TranscriptMessageView);
 
 export function WorkedForHeader({
   label,
