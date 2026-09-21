@@ -10,10 +10,7 @@ import {
   type HarnessWorkflowStreamResult,
 } from "@ai-sdk/workflow-harness";
 
-import {
-  runHarnessTimeSlice,
-  toWorkflowUsageSummary,
-} from "./run-harness-time-slice.ts";
+import { runHarnessTimeSlice } from "./run-harness-time-slice.ts";
 
 const continueFrom: HarnessV1ContinueTurnState = {
   data: { cursor: "slice-1" },
@@ -144,8 +141,7 @@ test("continues an unfinished turn across time slices and destroys it on finish"
   ]);
 });
 
-test("defers to native workflow usage when the upstream runner reports it", async () => {
-  let nativeUsageReports = 0;
+test("reports workflow usage through the upstream runner", async () => {
   let destroyed = 0;
   const agent: HarnessWorkflowAgent = {
     continueStream: async () => assert.fail("turn should not continue"),
@@ -166,9 +162,6 @@ test("defers to native workflow usage when the upstream runner reports it", asyn
   const state = await runHarnessTimeSlice({
     agent,
     destroyOnFinish: true,
-    onNativeUsage: () => {
-      nativeUsageReports += 1;
-    },
     state: createHarnessWorkflowState({
       prompt: "triage this issue",
       sessionId: "triage-2",
@@ -180,7 +173,6 @@ test("defers to native workflow usage when the upstream runner reports it", asyn
     inputTokens: 7,
     outputTokens: 2,
   });
-  assert.equal(nativeUsageReports, 1);
   assert.equal(destroyed, 1);
 });
 
@@ -215,22 +207,4 @@ test("preserves the underlying harness stream error", async () => {
 
   assert.equal(state.status, "failed");
   assert.equal(state.error, "Selected model is at capacity. Please try again.");
-});
-
-test("normalizes finite flat AI SDK usage only", () => {
-  assert.deepEqual(
-    toWorkflowUsageSummary({ inputTokens: 12, outputTokens: 3 }),
-    { inputTokens: 12, outputTokens: 3 }
-  );
-  assert.equal(
-    toWorkflowUsageSummary({
-      inputTokens: { total: 12 },
-      outputTokens: { total: 3 },
-    }),
-    undefined
-  );
-  assert.equal(
-    toWorkflowUsageSummary({ inputTokens: Number.POSITIVE_INFINITY }),
-    undefined
-  );
 });

@@ -56,12 +56,9 @@ export function resolveClaudeCodeHarnessConfig(
   };
 }
 
-export function toClaudeCodeHarnessSettings(
-  config: ClaudeCodeExecutionHarnessConfig
-): ClaudeCodeHarnessSettings {
+export function toClaudeCodeHarnessSettings(): ClaudeCodeHarnessSettings {
   return {
-    auth: { anthropic: {} },
-    model: config.model ?? DEFAULT_CLAUDE_CODE_MODEL,
+    auth: "direct",
   };
 }
 
@@ -69,7 +66,8 @@ export function createClaudeCodeHarnessAdapter(
   config: ClaudeCodeExecutionHarnessConfig
 ): ExecutionHarnessAdapter<ClaudeCodeHarness> {
   return {
-    harness: createClaudeCode(toClaudeCodeHarnessSettings(config)),
+    harness: createClaudeCode(toClaudeCodeHarnessSettings()),
+    model: config.model ?? DEFAULT_CLAUDE_CODE_MODEL,
     provider: config.provider,
     sandboxEnvironment: {
       CLAUDE_CODE_EFFORT_LEVEL: config.reasoningEffort,

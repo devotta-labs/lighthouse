@@ -40,6 +40,7 @@ export const createWorkbenchAgent = <Tools extends ToolSet>(
     harness: options.executionHarness.harness,
     id: "dhis2-workbench",
     instructions: WORKBENCH_INSTRUCTIONS,
+    model: options.executionHarness.model,
     permissionMode: "allow-all",
     sandbox: provider,
     sandboxConfig: createDhis2SandboxConfig({

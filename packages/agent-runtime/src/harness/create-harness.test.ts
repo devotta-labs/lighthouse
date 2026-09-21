@@ -32,10 +32,7 @@ test("resolves provider configuration with caller-owned environment names", () =
     provider: "claude-code",
     reasoningEffort: "high",
   });
-  assert.deepEqual(toClaudeCodeHarnessSettings(config), {
-    auth: { anthropic: {} },
-    model: "claude-test-model",
-  });
+  assert.deepEqual(toClaudeCodeHarnessSettings(), { auth: "direct" });
 });
 
 test("adds only the skills supplied by the consuming agent", () => {

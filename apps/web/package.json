@@ -12,11 +12,11 @@
     "dev:backend": "convex dev --start \"pnpm dev\""
   },
   "dependencies": {
-    "@ai-sdk/harness": "1.0.54",
-    "@ai-sdk/react": "4.0.51",
-    "@ai-sdk/sandbox-vercel": "1.0.54",
-    "@ai-sdk/workflow": "1.0.48",
-    "@ai-sdk/workflow-harness": "1.0.54",
+    "@ai-sdk/harness": "1.0.111",
+    "@ai-sdk/react": "4.0.104",
+    "@ai-sdk/sandbox-vercel": "1.0.111",
+    "@ai-sdk/workflow": "1.0.70",
+    "@ai-sdk/workflow-harness": "1.0.111",
     "@convex-dev/better-auth": "^0.12.5",
     "@convex-dev/react-query": "^0.1.0",
     "@phosphor-icons/react": "^2.1.10",
@@ -27,7 +27,7 @@
     "@workspace/triage-agent": "workspace:*",
     "@workspace/ui": "workspace:*",
     "@workspace/workbench-agent": "workspace:*",
-    "ai": "7.0.48",
+    "ai": "7.0.101",
     "ajv": "^8.20.0",
     "better-auth": "~1.6.30",
     "convex": "^1.45.0",
@@ -39,7 +39,7 @@
     "react-dom": "19.2.4",
     "server-only": "^0.0.1",
     "sonner": "^2.0.7",
-    "workflow": "4.8.5",
+    "workflow": "4.8.8",
     "zod": "^4.4.3"
   },
   "devDependencies": {

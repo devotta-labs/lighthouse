@@ -10,6 +10,7 @@ export interface ExecutionHarnessAdapter<
 > {
   readonly additionalSkills?: readonly HarnessAgentSkill[];
   readonly harness: THarness;
+  readonly model?: string;
   readonly provider: string;
   readonly sandboxEnvironment: Readonly<Record<string, string>>;
 }

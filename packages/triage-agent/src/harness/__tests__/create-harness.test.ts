@@ -29,12 +29,9 @@ test("resolves the Claude Code configuration", () => {
   });
   assert.deepEqual(
     config.provider === "claude-code"
-      ? toClaudeCodeHarnessSettings(config)
+      ? toClaudeCodeHarnessSettings()
       : undefined,
-    {
-      auth: { anthropic: {} },
-      model: "claude-opus-5",
-    }
+    { auth: "direct" }
   );
 });
 
@@ -52,15 +49,7 @@ test("selects Codex and translates model, effort, auth, and skills", () => {
   assert.deepEqual(
     config.provider === "codex" ? toCodexHarnessSettings(config) : undefined,
     {
-      auth: {
-        openai: {
-          apiKey: "",
-          baseUrl: "",
-          organization: "",
-          project: "",
-        },
-      },
-      model: "codex-test-model",
+      auth: {},
       reasoningEffort: "high",
     }
   );
@@ -96,12 +85,18 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
   const stopBeforeBridgeStart = new Error("captured bridge environment");
   const fakeSandbox = {
     defaultWorkingDirectory: "/tmp/codex-auth-resolver-test",
+    async getPortEndpoint() {
+      return { url: "ws://example.test" };
+    },
     id: "codex-auth-resolver-test",
     ports: [4000],
     restricted() {
       return this;
     },
-    async run() {
+    async run({ command }: { command: string }) {
+      if (command === 'printf "%s" "$HOME"') {
+        return { exitCode: 0, stderr: "", stdout: "/home/test" };
+      }
       return { exitCode: 0, stderr: "", stdout: "" };
     },
     async spawn({ env }: { env?: Record<string, string> }) {
@@ -267,6 +262,8 @@ test("the adapter contract preserves request, stream, and cancellation semantics
     abortSignal: turnController.signal,
     emit: (part) => streamed.push(part),
     prompt: "common request",
+    skills: [],
+    tools: [],
   });
   turnController.abort(new Error("cancelled by caller"));
 

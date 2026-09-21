@@ -11,12 +11,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/harness": "^1.0.54",
+    "@ai-sdk/harness": "^1.0.111",
     "@vercel/sandbox": "^2.8.0",
     "@workspace/agent-runtime": "workspace:*",
     "@workspace/backend": "workspace:*",
     "@workspace/dhis2-agent-core": "workspace:*",
-    "ai": "^7.0.48",
+    "ai": "^7.0.101",
     "convex": "^1.45.0",
     "zod": "^4.4.3"
   },

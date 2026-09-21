@@ -119,11 +119,6 @@ export async function runTriageSlice({
       agent,
       destroyOnFinish: true,
       writable: getWritable({ namespace: stage }),
-      onNativeUsage: () => {
-        console.error(
-          `[triage ${input.jiraKey}] Workflow Harness now reports usage itself; remove the usage compatibility shim.`
-        );
-      },
       state,
     });
     if (
