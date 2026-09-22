@@ -1,17 +1,15 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { getWorkflowMetadata } from "workflow";
 
-import { convexClient } from "@/lib/convex";
+import { serviceCaller } from "@/lib/service-caller";
 
 export const attachTriageWorkflow = async (
-  convexRunId: Id<"triageRuns">,
+  convexRunId: string,
   workflowToken: string
 ): Promise<void> => {
   "use step";
 
   const { workflowRunId } = getWorkflowMetadata();
-  await convexClient().mutation(api.runs.attachWorkflow, {
+  await serviceCaller().runs.attachWorkflow({
     runId: convexRunId,
     workflowRunId,
     workflowToken,

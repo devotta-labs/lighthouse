@@ -5,10 +5,12 @@ import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
 
 import { readJsonRequest, workbenchTurnLaunchSchema } from "./request-schema";
 
+const TURN_ID = "4f2c1b7e-8a3d-4e6f-9b1a-2c3d4e5f6a70";
+
 describe("Workbench request validation", () => {
   it("accepts a bounded launch request", () => {
     const result = workbenchTurnLaunchSchema.safeParse({
-      turnId: "turn-1",
+      turnId: TURN_ID,
       workflowToken: "workflow-secret",
     });
 
@@ -18,7 +20,7 @@ describe("Workbench request validation", () => {
   it("rejects malformed, unknown, and unsupported fields", () => {
     assert.equal(
       workbenchTurnLaunchSchema.safeParse({
-        turnId: "turn-1",
+        turnId: TURN_ID,
         version: "2.42",
         workflowToken: "workflow-secret",
       }).success,
@@ -26,7 +28,7 @@ describe("Workbench request validation", () => {
     );
     assert.equal(
       workbenchTurnLaunchSchema.safeParse({
-        turnId: "turn-1",
+        turnId: TURN_ID,
         workflowToken: "",
       }).success,
       false

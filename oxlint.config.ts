@@ -57,11 +57,8 @@ export default defineConfig({
     "**/.roo/**",
     "**/.windsurf/**",
     "tools/oxlint/anti-slop/**",
-    "**/.convex/**",
     "**/.husky/_/**",
     "**/.playwright-mcp/**",
-    "packages/backend/convex/**/_generated/**",
-    "packages/backend/convex/betterAuth/generatedSchema.ts",
     "packages/harbor-evals/.venv/**",
     "packages/harbor-evals/jobs/**",
     "packages/harbor-evals/legacy-runs/**",
@@ -79,7 +76,7 @@ export default defineConfig({
   rules: {
     // The compiler reports its unimplemented try/finally lowering as react/todo.
     "react/todo": "off",
-    // Convex index predicates and Zod fallbacks require explicit undefined arguments.
+    // Zod fallbacks and optional query arguments require explicit undefined arguments.
     "unicorn/no-useless-undefined": ["error", { checkArguments: false }],
   },
   options: {
@@ -122,25 +119,16 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/backend/convex/**/*.ts"],
-      // Convex transactions and bounded cleanup batches observe prior writes and limits.
+      files: [
+        "packages/backend/src/**/*.ts",
+        "packages/backend/scripts/**/*.ts",
+      ],
       rules: {
-        // Convex filenames form deployed function paths; retain their camelCase API names.
-        "unicorn/filename-case": [
-          "error",
-          { cases: { camelCase: true, kebabCase: true } },
-        ],
-        "github/filenames-match-regex": [
-          "error",
-          "^[a-z][a-zA-Z0-9-]*(?:\\.[a-z]+)?$",
-        ],
         "eslint/no-await-in-loop": "off",
-        // Database writes and authorization reads intentionally complete before dependent work.
         "react-doctor/server-sequential-independent-await": "off",
         "react-doctor/async-await-in-loop": "off",
       },
     },
-
     {
       files: ["packages/ui/src/components/**/*.{ts,tsx}"],
       // Primitives define the design system; application consumers must follow it.

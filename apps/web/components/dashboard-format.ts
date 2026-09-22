@@ -1,4 +1,4 @@
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import type { HarnessFeedback } from "@workspace/backend/db/schema";
 
 import { formatDuration } from "@/lib/format-duration";
 
@@ -18,10 +18,10 @@ export const formatDate = (value: string): string =>
   });
 
 export const runDuration = (
-  run: Pick<Doc<"triageRuns">, "finishedAt" | "startedAt">,
+  run: { finishedAt?: number | null; startedAt?: number | null },
   now: number
 ): string | null => {
-  if (run.startedAt === undefined) {
+  if (run.startedAt === undefined || run.startedAt === null) {
     return null;
   }
 
@@ -29,7 +29,7 @@ export const runDuration = (
 };
 
 export const FEEDBACK_CATEGORY_LABELS: Record<
-  Doc<"harnessFeedback">["category"],
+  HarnessFeedback["category"],
   string
 > = {
   environment: "Environment",

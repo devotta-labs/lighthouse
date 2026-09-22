@@ -1,4 +1,3 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import { Suspense } from "react";
 
 import { AppShell } from "@/components/app-shell";
@@ -6,12 +5,17 @@ import {
   PeopleManagement,
   PeopleManagementSkeleton,
 } from "@/components/people-management";
-import { preloadAuthQuery } from "@/lib/auth-server";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const PeopleManagementLoader = async () => {
-  const preloadedPeople = await preloadAuthQuery(api.users.people, {});
+  await prefetch(trpc.users.people.queryOptions());
 
-  return <PeopleManagement preloadedPeople={preloadedPeople} />;
+  return (
+    <HydrateClient>
+      <PeopleManagement />
+    </HydrateClient>
+  );
 };
 
 const AdminUsersPage = () => (

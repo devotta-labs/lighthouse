@@ -6,17 +6,19 @@
   "scripts": {
     "build": "turbo build",
     "check": "ultracite check",
-    "dev": "pnpm --dir apps/web dev:backend",
+    "dev": "pnpm db:up && pnpm db:migrate && pnpm --dir apps/web dev",
     "fix": "ultracite fix",
     "format": "ultracite fix",
     "lint": "ultracite check",
     "prepare": "husky",
     "test": "turbo test",
     "typecheck": "turbo typecheck",
-    "convex": "pnpm --dir apps/web exec convex",
-    "dev:setup": "pnpm convex init",
-    "dev:seed": "pnpm convex dev --once --run seed:development",
-    "build:deploy": "pnpm convex deploy --cmd \"pnpm --dir ../.. build\""
+    "db:up": "pnpm --dir packages/backend db:up",
+    "db:migrate": "pnpm --dir packages/backend db:migrate",
+    "db:seed": "pnpm --dir packages/backend db:seed",
+    "db:studio": "pnpm --dir packages/backend db:studio",
+    "db:generate": "pnpm --dir packages/backend db:generate",
+    "db:reset": "pnpm --dir packages/backend db:reset"
   },
   "dependencies": {
     "ai": "^7.0.101",

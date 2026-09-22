@@ -1,4 +1,3 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import { Suspense } from "react";
 
 import { AppShell } from "@/components/app-shell";
@@ -6,12 +5,17 @@ import {
   DatabaseSettings,
   DatabaseSettingsSkeleton,
 } from "@/components/database-settings";
-import { preloadAuthQuery } from "@/lib/auth-server";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const DatabaseSettingsLoader = async () => {
-  const preloadedDatabases = await preloadAuthQuery(api.databases.list, {});
+  await prefetch(trpc.databases.list.queryOptions());
 
-  return <DatabaseSettings preloadedDatabases={preloadedDatabases} />;
+  return (
+    <HydrateClient>
+      <DatabaseSettings />
+    </HydrateClient>
+  );
 };
 
 const SettingsPage = () => (

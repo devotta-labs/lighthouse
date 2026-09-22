@@ -1,8 +1,7 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { DotsThreeIcon } from "@phosphor-icons/react";
-import { api } from "@workspace/backend/convex/_generated/api";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import {
   AlertDialog,
@@ -36,14 +35,13 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table";
-import type { Preloaded } from "convex/react";
-import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { HarnessIcon } from "@/components/harness-icon";
 import { HARNESS_LABELS } from "@/components/harness-labels";
 import { SettingsNav } from "@/components/settings-nav";
+import { useTRPC } from "@/lib/trpc/client";
 
 interface HarnessEntry {
   disabled: boolean;
@@ -157,13 +155,18 @@ const HarnessDetails = ({
 
 export const HarnessSettings = ({
   models,
-  preloadedHarnesses,
 }: {
   models: Record<ExecutionHarnessProvider, string | undefined>;
-  preloadedHarnesses: Preloaded<typeof api.harnessSettings.list>;
 }) => {
-  const harnesses = usePreloadedAuthQuery(preloadedHarnesses) ?? [];
-  const setDisabled = useMutation(api.harnessSettings.setDisabled);
+  const trpc = useTRPC();
+
+  const { data: harnesses } = useSuspenseQuery(
+    trpc.harnessSettings.list.queryOptions()
+  );
+
+  const setDisabled = useMutation(
+    trpc.harnessSettings.setDisabled.mutationOptions()
+  );
 
   const [detailProvider, setDetailProvider] =
     useState<ExecutionHarnessProvider | null>(null);
@@ -182,7 +185,7 @@ export const HarnessSettings = ({
     setPending(true);
 
     try {
-      await setDisabled({
+      await setDisabled.mutateAsync({
         disabled: !detail.disabled,
         provider: detail.provider,
       });

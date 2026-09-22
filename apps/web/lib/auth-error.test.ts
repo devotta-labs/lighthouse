@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import { ConvexError } from "convex/values";
+import { TRPCClientError } from "@trpc/client";
 
 import { isAuthError } from "./auth-error";
 
-it("recognizes application sign-out errors returned by Convex", () => {
-  assert.equal(isAuthError(new ConvexError("Unauthenticated")), true);
+it("recognizes application sign-out errors returned by the API", () => {
+  assert.equal(isAuthError(new TRPCClientError("Unauthenticated")), true);
   assert.equal(isAuthError(new Error("Not authenticated")), true);
   assert.equal(
     isAuthError(

@@ -1,8 +1,7 @@
 import { AuthBoundary } from "@/components/auth-boundary";
-import {
-  preloadCurrentUser,
-  requireCurrentUser,
-} from "@/lib/current-user-server";
+import { requireCurrentUser } from "@/lib/current-user-server";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 export const AuthenticatedLayout = async ({
   admin = false,
@@ -12,11 +11,11 @@ export const AuthenticatedLayout = async ({
   children: React.ReactNode;
 }) => {
   await requireCurrentUser({ admin });
-  const preloadedCurrentUser = await preloadCurrentUser();
+  await prefetch(trpc.users.currentUser.queryOptions());
 
   return (
-    <AuthBoundary admin={admin} preloadedCurrentUser={preloadedCurrentUser}>
-      {children}
-    </AuthBoundary>
+    <HydrateClient>
+      <AuthBoundary admin={admin}>{children}</AuthBoundary>
+    </HydrateClient>
   );
 };

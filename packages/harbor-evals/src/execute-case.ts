@@ -213,7 +213,9 @@ try {
 
 const minutes = ((Date.now() - startedAt) / 60_000).toFixed(1);
 
-console.log(`\n\nStream ended after ${minutes} min. Waiting on Convex…`);
+console.log(
+  `\n\nStream ended after ${minutes} min. Waiting on the run record…`
+);
 
 const deadline = Date.now() + POLL_TIMEOUT_MS;
 

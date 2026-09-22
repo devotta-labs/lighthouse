@@ -157,7 +157,7 @@ const ArtifactView = ({ artifact }: { artifact: PreviewableArtifact }) => {
       <video
         className="max-h-full max-w-full"
         controls
-        key={artifact._id}
+        key={artifact.id}
         playsInline
         preload="metadata"
         src={artifact.url}
@@ -169,7 +169,7 @@ const ArtifactView = ({ artifact }: { artifact: PreviewableArtifact }) => {
     <img
       alt={artifact.displayName}
       className="max-h-full max-w-full object-contain"
-      key={artifact._id}
+      key={artifact.id}
       src={artifact.url}
     />
   );
@@ -367,7 +367,7 @@ export const ArtifactLightbox = ({
                     <SidebarRow
                       active={artifactIndex === index}
                       artifact={artifact}
-                      key={artifact._id}
+                      key={artifact.id}
                       onSelect={() => onIndexChange(artifactIndex)}
                     />
                   ))}

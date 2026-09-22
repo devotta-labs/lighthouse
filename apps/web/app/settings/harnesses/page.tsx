@@ -1,4 +1,3 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import {
   EXECUTION_HARNESS_PROVIDERS,
@@ -11,13 +10,11 @@ import {
   HarnessSettings,
   HarnessSettingsSkeleton,
 } from "@/components/harness-settings";
-import { preloadAuthQuery } from "@/lib/auth-server";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const HarnessSettingsLoader = async () => {
-  const preloadedHarnesses = await preloadAuthQuery(
-    api.harnessSettings.list,
-    {}
-  );
+  await prefetch(trpc.harnessSettings.list.queryOptions());
 
   const models: Record<ExecutionHarnessProvider, string | undefined> = {
     "claude-code": undefined,
@@ -33,7 +30,9 @@ const HarnessSettingsLoader = async () => {
   }
 
   return (
-    <HarnessSettings models={models} preloadedHarnesses={preloadedHarnesses} />
+    <HydrateClient>
+      <HarnessSettings models={models} />
+    </HydrateClient>
   );
 };
 

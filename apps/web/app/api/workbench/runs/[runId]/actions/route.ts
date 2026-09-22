@@ -1,5 +1,3 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { idSchema } from "@workspace/backend/validation";
 import {
   destroyWorkbenchSandbox,
@@ -9,15 +7,16 @@ import {
 import { getRun } from "workflow/api";
 import { z } from "zod";
 
-import { getToken } from "@/lib/auth-server";
-import { codexCredentialPool, convexClient } from "@/lib/convex";
+import { getSession } from "@/lib/auth-server";
+import { codexCredentialPool } from "@/lib/service-caller";
+import { serverCaller } from "@/lib/trpc/server";
 import { readJsonRequest } from "@/lib/workbench/request-schema";
 import { activateQueuedWorkbenchTurn } from "@/lib/workbench/start-turn";
 
 const actionSchema = z.strictObject({ action: z.enum(["cancel", "end"]) });
 
 const checkpointCodex = async (
-  runId: Id<"workbenchRuns">,
+  runId: string,
   harness: "claude-code" | "codex" | undefined
 ): Promise<void> => {
   if (harness !== "codex") {
@@ -33,7 +32,7 @@ const checkpointCodex = async (
 };
 
 const releaseCodex = async (
-  runId: Id<"workbenchRuns">,
+  runId: string,
   harness: "claude-code" | "codex" | undefined
 ): Promise<void> => {
   if (harness === "codex") {
@@ -41,11 +40,13 @@ const releaseCodex = async (
   }
 };
 
-const cancelWorkflow = async (workflowRunId: string): Promise<void> => {
+const cancelWorkflow = async (workflowRunId: string): Promise<boolean> => {
   try {
     await getRun(workflowRunId).cancel();
+
+    return true;
   } catch {
-    // Cleanup is best effort; the caller handles the primary failure.
+    return false;
   }
 };
 
@@ -56,9 +57,7 @@ export const POST = async (
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) => {
-  const token = await getToken();
-
-  if (!token) {
+  if (!(await getSession())) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
@@ -69,15 +68,20 @@ export const POST = async (
   }
 
   const { runId: rawRunId } = await params;
-  const runId = idSchema("workbenchRuns").parse(rawRunId);
-  const client = convexClient(token);
+  const parsedRunId = idSchema("workbenchRuns").safeParse(rawRunId);
+
+  if (!parsedRunId.success) {
+    return errorResponse("Invalid Workbench run");
+  }
+
+  const runId = parsedRunId.data;
+  const client = await serverCaller();
 
   try {
     if (parsed.data.action === "cancel") {
-      const result = await client.mutation(
-        api.workbenchRuns.cancelCurrentTurn,
-        { runId }
-      );
+      const result = await client.workbenchRuns.cancelCurrentTurn({
+        runId,
+      });
 
       if (result.workflowRunId) {
         await cancelWorkflow(result.workflowRunId);
@@ -100,17 +104,17 @@ export const POST = async (
       return Response.json({ ok: true });
     }
 
-    const result = await client.mutation(api.workbenchRuns.end, { runId });
+    const result = await client.workbenchRuns.end({ runId });
     await Promise.all(result.workflowRunIds.map(cancelWorkflow));
     await checkpointCodex(runId, result.harness);
 
     try {
       await destroyWorkbenchSandbox(runId);
       await releaseCodex(runId, result.harness);
-      await client.mutation(api.workbenchRuns.finishDeleteCleanup, { runId });
+      await client.workbenchRuns.finishDeleteCleanup({ runId });
     } catch (error) {
-      await client.mutation(api.workbenchRuns.finishDeleteCleanup, {
-        error: String(error),
+      await client.workbenchRuns.finishDeleteCleanup({
+        error: error instanceof Error ? error.message : String(error),
         runId,
       });
 
@@ -127,35 +131,39 @@ export const DELETE = async (
   _request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) => {
-  const token = await getToken();
-
-  if (!token) {
+  if (!(await getSession())) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
   const { runId: rawRunId } = await params;
-  const runId = idSchema("workbenchRuns").parse(rawRunId);
-  const client = convexClient(token);
+  const parsedRunId = idSchema("workbenchRuns").safeParse(rawRunId);
+
+  if (!parsedRunId.success) {
+    return errorResponse("Invalid Workbench run");
+  }
+
+  const runId = parsedRunId.data;
+  const client = await serverCaller();
 
   try {
-    const result = await client.mutation(api.workbenchRuns.end, { runId });
+    const result = await client.workbenchRuns.end({ runId });
     await Promise.all(result.workflowRunIds.map(cancelWorkflow));
     await checkpointCodex(runId, result.harness);
 
     try {
       await destroyWorkbenchSandbox(runId);
       await releaseCodex(runId, result.harness);
-      await client.mutation(api.workbenchRuns.finishDeleteCleanup, { runId });
+      await client.workbenchRuns.finishDeleteCleanup({ runId });
     } catch (error) {
-      await client.mutation(api.workbenchRuns.finishDeleteCleanup, {
-        error: String(error),
+      await client.workbenchRuns.finishDeleteCleanup({
+        error: error instanceof Error ? error.message : String(error),
         runId,
       });
 
       return errorResponse(error, 500);
     }
 
-    await client.mutation(api.workbenchRuns.remove, { runId });
+    await client.workbenchRuns.remove({ runId });
 
     return Response.json({ ok: true });
   } catch (error) {

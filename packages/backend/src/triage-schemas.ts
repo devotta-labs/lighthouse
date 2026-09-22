@@ -1,15 +1,16 @@
-import { convexToZod, withSystemFields } from "convex-helpers/server/zod4";
 import { z } from "zod";
 
-import schema, {
-  executionHarnessProvider,
-  ticketSnapshot,
-} from "../convex/schema";
+import {
+  executionHarnessProviderSchema,
+  RUN_STATUSES,
+  runResultSchema,
+  runStagesSchema,
+  ticketSnapshotSchema,
+  verifierVerdictSchema,
+} from "./schemas";
 import { idSchema } from "./validation";
 
-export const executionHarnessProviderSchema = convexToZod(
-  executionHarnessProvider
-);
+export { executionHarnessProviderSchema } from "./schemas";
 
 export const triageRunRequestSchema = z.object({
   harness: executionHarnessProviderSchema,
@@ -43,7 +44,7 @@ export const harborStartRunSchema = z.object({
     jiraUrl: z.string(),
     summary: z.string(),
   }),
-  ticketSnapshot: convexToZod(ticketSnapshot),
+  ticketSnapshot: ticketSnapshotSchema,
   workflowCapabilityHash: z.string().regex(/^[0-9a-f]{64}$/u),
 });
 
@@ -76,19 +77,33 @@ export const workflowRunResultSchema = z.object({
 export const triageRunRecordSchema = z.object({
   artifacts: z.array(
     z.object({
-      ...withSystemFields(
-        "artifacts",
-        convexToZod(schema.tables.artifacts.validator).shape
-      ),
+      createdAt: z.number(),
+      displayName: z.string(),
+      fileName: z.string(),
+      fileType: z.string(),
+      id: idSchema("artifacts"),
+      runId: idSchema("triageRuns"),
+      storageId: idSchema("_storage"),
       url: z.string().nullable(),
     })
   ),
-  run: z.object(
-    withSystemFields(
-      "triageRuns",
-      convexToZod(
-        schema.tables.triageRuns.validator.omit("workflowCapabilityHash")
-      ).shape
-    )
-  ),
+  run: z.object({
+    createdAt: z.number(),
+    error: z.string().optional(),
+    externalSandboxName: z.string().optional(),
+    finishedAt: z.number().optional(),
+    harness: executionHarnessProviderSchema,
+    id: idSchema("triageRuns"),
+    rerunNote: z.string().optional(),
+    result: runResultSchema.optional(),
+    skipVerifier: z.boolean(),
+    stages: runStagesSchema,
+    startedAt: z.number().optional(),
+    startedByUserId: z.string().optional(),
+    status: z.enum(RUN_STATUSES),
+    ticketId: idSchema("tickets"),
+    ticketSnapshot: ticketSnapshotSchema,
+    verifierVerdict: verifierVerdictSchema.optional(),
+    workflowRunId: z.string().optional(),
+  }),
 });

@@ -38,3 +38,5 @@ export const resumeSessionStateSchema = z.object({
     .optional(),
   type: z.literal("resume-session"),
 });
+
+export type ResumeSessionState = z.infer<typeof resumeSessionStateSchema>;

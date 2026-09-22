@@ -119,9 +119,6 @@ jobs:
 
       - name: build
         run: pnpm build
-        env:
-          NEXT_PUBLIC_CONVEX_URL: https://build-only.convex.cloud
-          NEXT_PUBLIC_CONVEX_SITE_URL: https://build-only.convex.site
 
   harbor:
     name: harbor

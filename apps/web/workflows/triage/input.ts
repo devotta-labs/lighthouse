@@ -1,4 +1,3 @@
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type {
   ExecutionHarnessProvider,
   TriageAttachment,
@@ -6,7 +5,7 @@ import type {
 
 export interface TriageWorkflowInput {
   attachments: TriageAttachment[];
-  convexRunId: Id<"triageRuns">;
+  convexRunId: string;
   harness: ExecutionHarnessProvider;
   jiraKey: string;
   prompt: string;

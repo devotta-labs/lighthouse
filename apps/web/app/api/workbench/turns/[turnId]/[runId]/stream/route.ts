@@ -1,4 +1,4 @@
-import { api } from "@workspace/backend/convex/_generated/api";
+import { TRPCError } from "@trpc/server";
 import { idSchema } from "@workspace/backend/validation";
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import type { InferUIMessageChunk } from "ai";
@@ -6,8 +6,8 @@ import { createUIMessageStreamResponse } from "ai";
 import { getRun } from "workflow/api";
 import { z } from "zod";
 
-import { getToken } from "@/lib/auth-server";
-import { convexClient } from "@/lib/convex";
+import { getSession } from "@/lib/auth-server";
+import { serverCaller } from "@/lib/trpc/server";
 
 /* eslint-disable github/no-then, promise/prefer-await-to-then -- Zod catch defines a schema fallback and requires its argument. */
 const startIndexSchema = z.coerce.number().int().nonnegative().catch(0);
@@ -17,9 +17,7 @@ export const GET = async (
   request: Request,
   { params }: { params: Promise<{ runId: string; turnId: string }> }
 ) => {
-  const token = await getToken();
-
-  if (!token) {
+  if (!(await getSession())) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
@@ -27,11 +25,12 @@ export const GET = async (
   let streamInfo: { index: number; workflowRunId: string } | null;
 
   try {
-    streamInfo = await convexClient(token).query(api.workbenchRuns.streamInfo, {
+    const caller = await serverCaller();
+    streamInfo = await caller.workbenchRuns.streamInfo({
       turnId: idSchema("workbenchTurns").parse(turnId),
     });
   } catch (error) {
-    const forbidden = String(error).includes("Forbidden");
+    const forbidden = error instanceof TRPCError && error.code === "FORBIDDEN";
 
     return Response.json(
       { error: forbidden ? "Forbidden" : "Workbench turn not found" },

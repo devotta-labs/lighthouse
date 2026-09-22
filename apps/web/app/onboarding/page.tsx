@@ -1,16 +1,16 @@
 import { redirect } from "next/navigation";
 
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
-import { onboardingCompleted } from "@/lib/onboarding-server";
+import { getCurrentUser } from "@/lib/current-user-server";
 
 const OnboardingPage = async () => {
-  const completed = await onboardingCompleted();
+  const user = await getCurrentUser();
 
-  if (completed === null) {
+  if (!user) {
     redirect("/login");
   }
 
-  if (completed) {
+  if (user.onboardingCompleted) {
     redirect("/triage");
   }
 

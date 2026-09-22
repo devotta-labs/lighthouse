@@ -1,5 +1,4 @@
 import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
-import { api } from "@workspace/backend/convex/_generated/api";
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import {
   destroyWorkbenchSandbox,
@@ -7,7 +6,7 @@ import {
   stopWorkbenchSandbox,
 } from "@workspace/workbench-agent";
 
-import { codexCredentialPool, convexClient } from "@/lib/convex";
+import { codexCredentialPool, serviceCaller } from "@/lib/service-caller";
 import {
   createWorkflowCapability,
   launchPromotedWorkbenchTurns,
@@ -28,16 +27,16 @@ export const completeWorkbenchTurn = async (
     throw new Error("Workbench turn finished without resumable session state");
   }
 
-  const client = convexClient();
+  const client = serviceCaller();
 
-  const data = await client.query(api.workbenchRuns.workflowData, {
+  const data = await client.workbenchRuns.workflowData({
     turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
 
   const nextCapability = createWorkflowCapability();
 
-  const completion = await client.mutation(api.workbenchRuns.completeTurn, {
+  const completion = await client.workbenchRuns.completeTurn({
     nextWorkflowCapabilityHash: nextCapability.hash,
     nextWorkflowCapabilityToken: nextCapability.token,
     resumeFrom: state.resumeFrom,
@@ -88,9 +87,9 @@ export const failWorkbenchTurn = async (
   error: string
 ): Promise<void> => {
   "use step";
-  const client = convexClient();
+  const client = serviceCaller();
 
-  const status = await client.query(api.workbenchRuns.turnStatus, {
+  const status = await client.workbenchRuns.turnStatus({
     turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
@@ -99,7 +98,7 @@ export const failWorkbenchTurn = async (
     return;
   }
 
-  const data = await client.query(api.workbenchRuns.workflowData, {
+  const data = await client.workbenchRuns.workflowData({
     turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
@@ -124,7 +123,7 @@ export const failWorkbenchTurn = async (
 
   const nextCapability = createWorkflowCapability();
 
-  const failure = await client.mutation(api.workbenchRuns.failTurn, {
+  const failure = await client.workbenchRuns.failTurn({
     error,
     nextWorkflowCapabilityHash: nextCapability.hash,
     nextWorkflowCapabilityToken: nextCapability.token,
@@ -155,7 +154,7 @@ export const workbenchTurnStatus = async (
 ) => {
   "use step";
 
-  return await convexClient().query(api.workbenchRuns.turnStatus, {
+  return await serviceCaller().workbenchRuns.turnStatus({
     turnId: input.turnId,
     workflowToken: input.workflowToken,
   });
@@ -166,7 +165,7 @@ export const workbenchWorkflowData = async (
 ) => {
   "use step";
 
-  return await convexClient().query(api.workbenchRuns.workflowData, {
+  return await serviceCaller().workbenchRuns.workflowData({
     turnId: input.turnId,
     workflowToken: input.workflowToken,
   });

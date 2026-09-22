@@ -1,25 +1,22 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import { Suspense } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { WorkbenchLanding } from "@/components/workbench-landing";
-import { preloadAuthQuery } from "@/lib/auth-server";
 import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const WorkbenchLandingLoader = async () => {
-  const [preloadedRuns, preloadedDatabases, harnessAvailability] =
-    await Promise.all([
-      preloadAuthQuery(api.workbenchRuns.list, {}),
-      preloadAuthQuery(api.databases.list, {}),
-      getAllHarnessAvailability(),
-    ]);
+  const [harnessAvailability] = await Promise.all([
+    getAllHarnessAvailability(),
+    prefetch(trpc.workbenchRuns.list.queryOptions()),
+    prefetch(trpc.databases.list.queryOptions()),
+  ]);
 
   return (
-    <WorkbenchLanding
-      harnessAvailability={harnessAvailability}
-      preloadedDatabases={preloadedDatabases}
-      preloadedRuns={preloadedRuns}
-    />
+    <HydrateClient>
+      <WorkbenchLanding harnessAvailability={harnessAvailability} />
+    </HydrateClient>
   );
 };
 

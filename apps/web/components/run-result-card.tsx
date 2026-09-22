@@ -1,13 +1,9 @@
 "use client";
 
-import { convexQuery } from "@convex-dev/react-query";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
-import { useConvexAuth } from "convex/react";
 import { useState } from "react";
 
 import { ArtifactGallery } from "@/components/artifact-gallery";
@@ -15,6 +11,7 @@ import { CollapsibleReportCard } from "@/components/collapsible-report-card";
 import { VerdictDot } from "@/components/dashboard-atoms";
 import type { RunResult } from "@/lib/triage/status";
 import { CHECK_VERDICT_LABELS, VERDICT_TEXT_STYLES } from "@/lib/triage/status";
+import { useTRPC } from "@/lib/trpc/client";
 
 type Check = RunResult["checks"][number];
 
@@ -80,11 +77,11 @@ const CheckRow = ({ check }: { check: Check }) => {
   );
 };
 
-const ArtifactStrip = ({ runId }: { runId: Id<"triageRuns"> }) => {
-  const { isAuthenticated } = useConvexAuth();
+const ArtifactStrip = ({ runId }: { runId: string }) => {
+  const trpc = useTRPC();
 
   const { data: artifacts } = useQuery(
-    convexQuery(api.runs.artifactsForRun, isAuthenticated ? { runId } : "skip")
+    trpc.runs.artifactsForRun.queryOptions({ runId })
   );
 
   if (!artifacts || artifacts.length === 0) {
@@ -103,7 +100,7 @@ export const RunResultCard = ({
   runId,
   result,
 }: {
-  runId: Id<"triageRuns">;
+  runId: string;
   result: RunResult;
 }) => (
   <CollapsibleReportCard title="Triage result">

@@ -1,5 +1,4 @@
 import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
-import { api } from "@workspace/backend/convex/_generated/api";
 import {
   createExecutionHarness,
   ExecutionHarnessConfigurationError,
@@ -9,11 +8,11 @@ import {
   createWorkbenchAgent,
   createWorkbenchTools,
 } from "@workspace/workbench-agent";
-import type { FunctionReturnType } from "convex/server";
 import { FatalError, getWritable } from "workflow";
 
-import { codexCredentialPool, convexClient } from "@/lib/convex";
-import { workbenchRunSink } from "@/lib/workbench/convex";
+import { codexCredentialPool, serviceCaller } from "@/lib/service-caller";
+import type { RouterOutputs } from "@/lib/trpc/types";
+import { workbenchRunSink } from "@/lib/workbench/run-sink";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
 
@@ -26,10 +25,10 @@ export const runWorkbenchSlice = async ({
 }): Promise<HarnessWorkflowState> => {
   "use step";
 
-  const client = convexClient();
+  const client = serviceCaller();
   const { turnId } = input;
 
-  const data = await client.query(api.workbenchRuns.workflowData, {
+  const data = await client.workbenchRuns.workflowData({
     turnId,
     workflowToken: input.workflowToken,
   });
@@ -96,7 +95,7 @@ export const runWorkbenchSlice = async ({
 // eslint-disable-next-line require-await -- Workflow step functions must be async for durable execution.
 export const createInitialWorkbenchState = async (
   input: WorkbenchTurnWorkflowInput,
-  data: FunctionReturnType<typeof api.workbenchRuns.workflowData>
+  data: RouterOutputs["workbenchRuns"]["workflowData"]
 ): Promise<HarnessWorkflowState> => {
   "use step";
 

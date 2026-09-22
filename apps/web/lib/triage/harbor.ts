@@ -1,13 +1,20 @@
+import {
+  authorizeHarbor,
+  getHarborRun,
+  startHarborRun,
+} from "@workspace/backend/server/harbor";
+import type { HarborResponse } from "@workspace/backend/server/harbor";
 import type { harborStartRunSchema } from "@workspace/backend/triage-schemas";
 import {
   harborStartRunResponseSchema,
   triageRunRecordSchema,
 } from "@workspace/backend/triage-schemas";
-import { responseError } from "@workspace/backend/validation";
 import type { TriageRunRecord } from "@workspace/triage-agent";
 import type { z } from "zod";
 
-import { getConvexSiteUrl } from "@/lib/convex-url";
+const SUCCESS_STATUS_LIMIT = 300;
+
+const NOT_FOUND_STATUS = 404;
 
 export class HarborRequestError extends Error {
   readonly status: number;
@@ -19,37 +26,19 @@ export class HarborRequestError extends Error {
   }
 }
 
-const harborServiceRequest = async (
-  path: string,
-  apiKey: string,
-  init: RequestInit
-): Promise<Response> =>
-  await fetch(`${getConvexSiteUrl().replace(/\/+$/u, "")}${path}`, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      ...init.headers,
-      "x-api-key": apiKey,
-    },
-  });
+const isSuccess = <Body, Status extends number>(
+  response: HarborResponse<Body, Status>
+): response is { body: Body; status: Status } =>
+  response.status < SUCCESS_STATUS_LIMIT;
 
 export const authorizeHarborApiKey = async (
   apiKey: string,
   permission: "start" | "read",
   workflowRunId?: string
-): Promise<boolean> => {
-  const response = await harborServiceRequest(
-    "/service/triage/authorize",
-    apiKey,
-    {
-      body: JSON.stringify({ permission, workflowRunId }),
-      headers: { "content-type": "application/json" },
-      method: "POST",
-    }
+): Promise<boolean> =>
+  isSuccess(
+    await authorizeHarbor({ apiKey, body: { permission, workflowRunId } })
   );
-
-  return response.ok;
-};
 
 export const startHarborTriageRun = async ({
   apiKey,
@@ -58,47 +47,31 @@ export const startHarborTriageRun = async ({
   harness,
   workflowCapabilityHash,
 }: z.infer<typeof harborStartRunSchema> & { apiKey: string }) => {
-  const response = await harborServiceRequest("/service/triage/runs", apiKey, {
-    body: JSON.stringify({
-      harness,
-      ticket,
-      ticketSnapshot,
-      workflowCapabilityHash,
-    }),
-    headers: { "content-type": "application/json" },
-    method: "POST",
+  const response = await startHarborRun({
+    apiKey,
+    body: { harness, ticket, ticketSnapshot, workflowCapabilityHash },
   });
 
-  if (!response.ok) {
-    throw new HarborRequestError(
-      response.status,
-      await responseError(response, response.statusText)
-    );
+  if (!isSuccess(response)) {
+    throw new HarborRequestError(response.status, response.body.error);
   }
 
-  return harborStartRunResponseSchema.parse(await response.json());
+  return harborStartRunResponseSchema.parse(response.body);
 };
 
 export const getHarborTriageRun = async (
   apiKey: string,
   runId: string
 ): Promise<TriageRunRecord | null> => {
-  const response = await harborServiceRequest(
-    `/service/triage/runs/${encodeURIComponent(runId)}`,
-    apiKey,
-    { method: "GET" }
-  );
+  const response = await getHarborRun({ apiKey, runId });
 
-  if (response.status === 404) {
+  if (response.status === NOT_FOUND_STATUS) {
     return null;
   }
 
-  if (!response.ok) {
-    throw new HarborRequestError(
-      response.status,
-      await responseError(response, response.statusText)
-    );
+  if (!isSuccess(response)) {
+    throw new HarborRequestError(response.status, response.body.error);
   }
 
-  return triageRunRecordSchema.parse(await response.json());
+  return triageRunRecordSchema.parse(response.body);
 };

@@ -1,8 +1,6 @@
 "use client";
 
-import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "@workspace/ui/components/field";
 import { cn } from "@workspace/ui/lib/utils";
 import { AnimatePresence, m } from "motion/react";
@@ -11,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 import { AppearanceStep } from "./appearance-step";
 import { FinishStep } from "./finish-step";
@@ -50,9 +49,9 @@ export const OnboardingFlow = () => {
   const [savingName, setSavingName] = useState(false);
   const [error, setError] = useState<string>();
 
-  const complete = useMutation({
-    mutationFn: useConvexMutation(api.onboarding.complete),
-  });
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const complete = useMutation(trpc.onboarding.complete.mutationOptions());
 
   if (sessionPending || !session) {
     return null;
@@ -81,6 +80,8 @@ export const OnboardingFlow = () => {
 
           return;
         }
+
+        await queryClient.invalidateQueries();
       } catch {
         setError(
           "We couldn’t save your name. Check your connection and try again."
@@ -99,7 +100,7 @@ export const OnboardingFlow = () => {
     setError(undefined);
 
     try {
-      await complete.mutateAsync({});
+      await complete.mutateAsync();
     } catch {
       setError("We couldn’t finish setting up your board. Please try again.");
 

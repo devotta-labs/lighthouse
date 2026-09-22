@@ -1,22 +1,13 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-import { preloadedQueryResult } from "convex/nextjs";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import { getToken, preloadAuthQuery } from "@/lib/auth-server";
+import { serverCaller } from "@/lib/trpc/server";
 import "server-only";
 
-// React cache is scoped to a server render, never shared between users.
-export const preloadCurrentUser = cache(() =>
-  preloadAuthQuery(api.users.currentUser, {})
-);
-
 export const getCurrentUser = cache(async () => {
-  if (!(await getToken())) {
-    return null;
-  }
+  const caller = await serverCaller();
 
-  return preloadedQueryResult(await preloadCurrentUser());
+  return await caller.users.currentUser();
 });
 
 export const requireCurrentUser = async ({ admin = false } = {}) => {

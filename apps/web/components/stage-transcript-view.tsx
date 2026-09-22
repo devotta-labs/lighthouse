@@ -1,12 +1,12 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { ArrowLeftIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import type { api } from "@workspace/backend/convex/_generated/api";
-import type { Preloaded } from "convex/react";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { RunTranscript } from "@/components/run-transcript";
+import { runWatchRefetchInterval } from "@/lib/triage/status";
+import { useTRPC } from "@/lib/trpc/client";
 
 const STAGE_LABELS = {
   triage: "Reproduction transcript",
@@ -15,16 +15,22 @@ const STAGE_LABELS = {
 
 export const StageTranscriptView = ({
   jiraKey,
-  preloadedRun,
   runId,
   stage,
 }: {
   jiraKey: string;
-  preloadedRun: Preloaded<typeof api.runs.watch>;
   runId: string;
   stage: "verifier" | "triage";
 }) => {
-  const data = usePreloadedAuthQuery(preloadedRun);
+  const trpc = useTRPC();
+
+  const { data } = useSuspenseQuery(
+    trpc.runs.watch.queryOptions(
+      { runId },
+      { refetchInterval: runWatchRefetchInterval }
+    )
+  );
+
   const run = data?.run;
   const runHref = `/triage/${jiraKey}/runs/${runId}`;
 

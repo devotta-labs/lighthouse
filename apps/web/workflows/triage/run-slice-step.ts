@@ -10,8 +10,8 @@ import {
 } from "@workspace/triage-agent";
 import { FatalError, getWritable } from "workflow";
 
-import { codexCredentialPool } from "@/lib/convex";
-import { triageRunSink, verifierRunSink } from "@/lib/triage/convex";
+import { codexCredentialPool } from "@/lib/service-caller";
+import { triageRunSink, verifierRunSink } from "@/lib/triage/run-sinks";
 import type { TriageStage } from "@/workflows/triage/control-plane-step";
 import type { TriageWorkflowInput } from "@/workflows/triage/input";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";

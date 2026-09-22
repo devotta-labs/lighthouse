@@ -1,17 +1,21 @@
 import { TrayArrowDownIcon } from "@phosphor-icons/react/dist/ssr";
-import { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { TriageBoard, TriageBoardSkeleton } from "@/components/triage-board";
-import { preloadAuthQuery } from "@/lib/auth-server";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const TriageBoardLoader = async () => {
-  const preloadedTickets = await preloadAuthQuery(api.tickets.board, {});
+  await prefetch(trpc.tickets.board.queryOptions());
 
-  return <TriageBoard preloadedTickets={preloadedTickets} />;
+  return (
+    <HydrateClient>
+      <TriageBoard />
+    </HydrateClient>
+  );
 };
 
 const TriagePage = () => (

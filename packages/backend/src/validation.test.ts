@@ -142,11 +142,16 @@ test("validates HTTP run records with the database model and removes private fie
   const record = {
     artifacts: [],
     run: {
-      _creationTime: 1,
-      _id: "run-1",
+      createdAt: 1,
       harness: "codex",
+      id: "0b4c4c9e-8f0a-4f57-9d6e-2f6b9d1f2a01",
+      skipVerifier: false,
+      stages: {
+        triage: { status: "pending" },
+        verifier: { status: "pending" },
+      },
       status: "queued",
-      ticketId: "ticket-1",
+      ticketId: "5a7d0c1e-3b2f-4c8a-9e61-7f0d2b3c4a02",
       ticketSnapshot: {
         affectedVersions: [],
         comments: [],

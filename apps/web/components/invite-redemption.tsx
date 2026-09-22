@@ -2,9 +2,8 @@
 
 import { CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { revalidateLogic, useStore } from "@tanstack/react-form";
-import { api } from "@workspace/backend/convex/_generated/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
-import { useAction, useQuery } from "convex/react";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useState } from "react";
@@ -13,6 +12,7 @@ import { z } from "zod";
 import { useAppForm } from "@/components/app-form";
 import { useTicker } from "@/components/dashboard-atoms";
 import { authClient } from "@/lib/auth-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -100,8 +100,14 @@ const AccountCreated = ({ requiresSignIn }: { requiresSignIn: boolean }) => (
 
 export const InviteRedemption = ({ token }: { token: string }) => {
   const now = useTicker(true);
-  const inviteStatus = useQuery(api.invites.status, { token });
-  const redeem = useAction(api.invites.redeem);
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+
+  const { data: inviteStatus } = useQuery(
+    trpc.invites.status.queryOptions({ token })
+  );
+
+  const redeem = useMutation(trpc.invites.redeem.mutationOptions());
   const [overrideState, setOverrideState] = useState<"consumed">();
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [submittedInvite, setSubmittedInvite] = useState<ValidInvite>();
@@ -129,7 +135,7 @@ export const InviteRedemption = ({ token }: { token: string }) => {
       setSubmittedInvite(inviteStatus);
 
       try {
-        const result = await redeem({
+        const result = await redeem.mutateAsync({
           name: value.name.trim(),
           password: value.password,
           token,
@@ -140,6 +146,8 @@ export const InviteRedemption = ({ token }: { token: string }) => {
           password: value.password,
           rememberMe: true,
         });
+
+        await queryClient.invalidateQueries();
 
         if (signInResult.error) {
           setRequiresSignIn(true);
@@ -224,7 +232,7 @@ export const InviteRedemption = ({ token }: { token: string }) => {
     return <InvalidInvite state={inviteStatus.state} />;
   }
 
-  const activeInvite =
+  const activeInvite: ValidInvite | undefined =
     inviteStatus.state === "valid" ? inviteStatus : submittedInvite;
 
   if (!activeInvite) {

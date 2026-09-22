@@ -1,11 +1,11 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import { notFound } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { RunDashboard } from "@/components/run-dashboard";
-import { preloadAuthQuery } from "@/lib/auth-server";
 import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
 import { runRouteParamsSchema } from "@/lib/triage/run-route-params";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const TriageRunPage = async ({
   params,
@@ -20,9 +20,9 @@ const TriageRunPage = async ({
 
   const { jiraKey, runId } = parsedParams.data;
 
-  const [harnessAvailability, preloadedRun] = await Promise.all([
+  const [harnessAvailability] = await Promise.all([
     getAllHarnessAvailability(),
-    preloadAuthQuery(api.runs.watch, { runId }),
+    prefetch(trpc.runs.watch.queryOptions({ runId })),
   ]);
 
   return (
@@ -35,12 +35,13 @@ const TriageRunPage = async ({
       ]}
       flush
     >
-      <RunDashboard
-        harnessAvailability={harnessAvailability}
-        jiraKey={jiraKey}
-        preloadedRun={preloadedRun}
-        runId={runId}
-      />
+      <HydrateClient>
+        <RunDashboard
+          harnessAvailability={harnessAvailability}
+          jiraKey={jiraKey}
+          runId={runId}
+        />
+      </HydrateClient>
     </AppShell>
   );
 };

@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { convexToZod } from "convex-helpers/server/zod4";
 import { z } from "zod";
 
-import { verifierVerdict } from "../convex/schema";
+import { verifierVerdictSchema } from "./schemas";
 import {
   gradedRelatedItemSchema,
   gradedVerifierVerdictSchema,
@@ -130,7 +129,7 @@ test("C accepts different symptoms or different claimed causes with explicit con
       validateGradedVerifierVerdict(input, "DHIS2-22013"),
       input
     );
-    assert.deepEqual(convexToZod(verifierVerdict).parse(input), input);
+    assert.deepEqual(verifierVerdictSchema.parse(input), input);
   }
 });
 
@@ -395,7 +394,7 @@ test("storage accepts historical verdicts without changing their confidence or p
     summary: "Ready to test.",
   };
 
-  const storageSchema = convexToZod(verifierVerdict);
+  const storageSchema = verifierVerdictSchema;
   assert.deepEqual(storageSchema.parse(legacy), legacy);
   assert.equal(gradedVerifierVerdictSchema.safeParse(legacy).success, false);
   assert.deepEqual(
@@ -404,7 +403,6 @@ test("storage accepts historical verdicts without changing their confidence or p
   );
   assert.deepEqual(storageSchema.parse(verdict([])), verdict([]));
 
-  // Convex rejects extra fields, while convexToZod strips them by default.
   const strictStorageSchema = z.union(
     storageSchema.options.map((option) => option.strict())
   );

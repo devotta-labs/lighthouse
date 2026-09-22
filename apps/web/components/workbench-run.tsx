@@ -1,6 +1,5 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ArrowLeftIcon,
   DotsThreeIcon,
@@ -11,7 +10,7 @@ import {
   TrashIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
-import type { api } from "@workspace/backend/convex/_generated/api";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { responseError } from "@workspace/backend/validation";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -32,8 +31,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@workspace/ui/components/sheet";
-import type { Preloaded } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -45,6 +42,9 @@ import { HARNESS_LABELS } from "@/components/harness-labels";
 import { WorkbenchComposer } from "@/components/workbench-composer";
 import { WorkbenchStatusPill } from "@/components/workbench-status";
 import { WorkbenchTurnTranscript } from "@/components/workbench-turn-transcript";
+import { useTRPC } from "@/lib/trpc/client";
+import { LIVE_REFETCH_INTERVAL_MS } from "@/lib/trpc/query-client";
+import type { RouterOutputs } from "@/lib/trpc/types";
 
 const relativeTime = (timestamp: number): string => {
   const minutes = Math.max(1, Math.round((Date.now() - timestamp) / 60_000));
@@ -88,9 +88,10 @@ const removeQueuedTurn = async (turnId: string): Promise<void> => {
   }
 };
 
-type WorkbenchRunData = NonNullable<
-  FunctionReturnType<typeof api.workbenchRuns.get>
->;
+type WorkbenchRunData = NonNullable<RouterOutputs["workbenchRuns"]["get"]>;
+
+const isTerminalStatus = (status: WorkbenchRunData["run"]["status"]) =>
+  status === "ended" || status === "failed";
 
 const WorkbenchRunDetails = ({
   run,
@@ -102,7 +103,7 @@ const WorkbenchRunDetails = ({
   turnCount,
 }: {
   run: WorkbenchRunData["run"];
-  artifacts: FunctionReturnType<typeof api.workbenchRuns.artifactsForRun>;
+  artifacts: RouterOutputs["workbenchRuns"]["artifactsForRun"];
   terminal: boolean;
   acting: boolean;
   action: (name: "cancel" | "end") => Promise<void>;
@@ -182,7 +183,7 @@ const WorkbenchRunDetails = ({
           />
           <MetaRow label="Harness" value={HARNESS_LABELS[run.harness]} />
           <MetaRow label="Started by" value={run.startedByName} />
-          <MetaRow label="Started" value={relativeTime(run._creationTime)} />
+          <MetaRow label="Started" value={relativeTime(run.createdAt)} />
           <MetaRow label="Turns" value={String(turnCount)} />
         </dl>
       </section>
@@ -223,18 +224,35 @@ const WorkbenchRunDetails = ({
   );
 };
 
-export const WorkbenchRun = ({
-  preloadedArtifacts,
-  preloadedRun,
-  runId,
-}: {
-  preloadedArtifacts: Preloaded<typeof api.workbenchRuns.artifactsForRun>;
-  preloadedRun: Preloaded<typeof api.workbenchRuns.get>;
-  runId: string;
-}) => {
+export const WorkbenchRun = ({ runId }: { runId: string }) => {
   const now = useTicker(true);
-  const data = usePreloadedAuthQuery(preloadedRun);
-  const artifacts = usePreloadedAuthQuery(preloadedArtifacts) ?? [];
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+
+  const { data } = useSuspenseQuery(
+    trpc.workbenchRuns.get.queryOptions(
+      { runId },
+      {
+        refetchInterval: (query) => {
+          const status = query.state.data?.run.status;
+
+          return status === undefined || isTerminalStatus(status)
+            ? false
+            : LIVE_REFETCH_INTERVAL_MS;
+        },
+      }
+    )
+  );
+
+  const artifactsLive = data !== null && !isTerminalStatus(data.run.status);
+
+  const { data: artifacts } = useSuspenseQuery(
+    trpc.workbenchRuns.artifactsForRun.queryOptions(
+      { runId },
+      { refetchInterval: artifactsLive ? LIVE_REFETCH_INTERVAL_MS : false }
+    )
+  );
+
   const [acting, setActing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsButton = useRef<HTMLButtonElement>(null);
@@ -263,7 +281,7 @@ export const WorkbenchRun = ({
   );
 
   const queuedTurns = turns.filter((turn) => turn.status === "queued");
-  const terminal = run.status === "ended" || run.status === "failed";
+  const terminal = isTerminalStatus(run.status);
 
   const activeSharedInstances = run.sharedInstances.filter(
     (instance) => instance.expiresAt > now
@@ -282,6 +300,8 @@ export const WorkbenchRun = ({
       if (!response.ok) {
         throw new Error(`Action failed with status ${response.status}`);
       }
+
+      await queryClient.invalidateQueries();
     } catch (error) {
       toast.error(`Could not ${name} run`, { description: String(error) });
     } finally {
@@ -337,11 +357,11 @@ export const WorkbenchRun = ({
               finalResponse={turn.finalResponse}
               finishedAt={turn.finishedAt}
               hasTranscript={turn.hasTranscript}
-              key={turn._id}
+              key={turn.id}
               prompt={turn.prompt}
               startedAt={turn.startedAt}
               status={turn.status}
-              turnId={turn._id}
+              turnId={turn.id}
               workflowRunId={turn.workflowRunId}
             />
           ))}
@@ -374,7 +394,7 @@ export const WorkbenchRun = ({
                   {queuedTurns.map((turn, index) => (
                     <li
                       className="group flex items-center gap-2 text-sm"
-                      key={turn._id}
+                      key={turn.id}
                     >
                       <span className="text-muted-foreground min-w-0 flex-1 truncate">
                         {turn.prompt}
@@ -382,7 +402,7 @@ export const WorkbenchRun = ({
                       {!(
                         ((run.status === "queued" || run.status === "idle") &&
                           index === 0) ||
-                        turn._id.startsWith("optimistic:")
+                        turn.id.startsWith("optimistic:")
                       ) && (
                         <Button
                           aria-label="Remove queued turn"
@@ -390,7 +410,9 @@ export const WorkbenchRun = ({
                           onClick={() => {
                             (async () => {
                               try {
-                                return await removeQueuedTurn(turn._id);
+                                await removeQueuedTurn(turn.id);
+
+                                return await queryClient.invalidateQueries();
                               } catch {
                                 // Cleanup is best effort; the caller handles the primary failure.
                               }
@@ -407,7 +429,7 @@ export const WorkbenchRun = ({
                 </ul>
               </div>
             )}
-            <WorkbenchComposer runId={run._id} />
+            <WorkbenchComposer runId={run.id} />
           </div>
         </div>
       )}
