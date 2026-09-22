@@ -5,6 +5,9 @@ export default defineConfig({
   ...ultracite,
   ignorePatterns: [
     ...ultracite.ignorePatterns,
+    // Keep this validator migration scoped to code and configuration.
+    "**/*.md",
+    "**/*.mdx",
     "**/.agents/**",
     "**/.claude/**",
     "**/.codex/**",

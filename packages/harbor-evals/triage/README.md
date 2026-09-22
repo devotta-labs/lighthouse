@@ -1,10 +1,17 @@
 # DHIS2 triage dataset
 
-This directory is the tracked Harbor local dataset. Each immediate child directory is one self-contained evaluation task.
+This directory is the tracked Harbor local dataset. Each immediate child
+directory is one self-contained evaluation task.
 
-To add a case, copy a comparable task directory, update `instruction.md`, `task.toml`, `tests/expected.json`, and compose the applicable graders in `tests/grader.ts`. Then run `pnpm graders:build` from `packages/harbor-evals`. Commit the TypeScript source; `grader.mjs` is a gitignored build artifact created before Harbor runs.
+To add a case, copy a comparable task directory, update `instruction.md`,
+`task.toml`, `tests/expected.json`, and compose the applicable graders in
+`tests/grader.ts`. Then run `pnpm graders:build` from
+`packages/harbor-evals`. Commit the TypeScript source; `grader.mjs` is a
+gitignored build artifact created before Harbor runs.
 
-Every grader returns a score from 0 to 100. Boolean criteria return either 0 or 100; the suite combines component percentages using their explicit weights. Workflow completion gates the final reward.
+Every grader returns a score from 0 to 100. Boolean criteria return either
+0 or 100; the suite combines component percentages using their explicit
+weights. Workflow completion gates the final reward.
 
 ## Versions under test
 

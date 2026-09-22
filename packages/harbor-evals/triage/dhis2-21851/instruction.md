@@ -2,8 +2,14 @@
 
 <!-- harbor-eval jira-key: DHIS2-21851 -->
 
-Run the production DHIS2 triage workflow for this ticket and submit its structured result for deterministic grading.
+Run the production DHIS2 triage workflow for this ticket and submit its
+structured result for deterministic grading.
 
-Ticket: DHIS2-21851 Summary: Program indicators using != with boolean data elements do not count null values Source: https://dhis2.atlassian.net/browse/DHIS2-21851
+Ticket: DHIS2-21851
+Summary: Program indicators using != with boolean data elements do not count null values
+Source: https://dhis2.atlassian.net/browse/DHIS2-21851
 
-The configured Harbor agent invokes the production workflow-backed coding-agent harness. That workflow fetches the live Jira summary, description, affected versions, and attachments. Jira comments are grader provenance only and are not included in the model prompt.
+The configured Harbor agent invokes the production workflow-backed coding-agent
+harness. That workflow fetches the live Jira summary, description, affected
+versions, and attachments. Jira comments are grader provenance only and are not
+included in the model prompt.
