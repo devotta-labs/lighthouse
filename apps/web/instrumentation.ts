@@ -1,9 +1,18 @@
 export const register = async () => {
-  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.VERCEL) {
+  if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
   }
 
-  const { startLocalCron } = await import("@/lib/local-cron");
+  const [{ setWorld }, { createWorkflowWorld }, { startCronScheduler }] =
+    await Promise.all([
+      import("workflow/runtime"),
+      import("@workspace/backend/workflow-world"),
+      import("@/lib/cron-scheduler"),
+    ]);
 
-  startLocalCron();
+  const world = createWorkflowWorld();
+  setWorld(world);
+  await world.start();
+
+  startCronScheduler();
 };
