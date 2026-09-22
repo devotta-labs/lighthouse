@@ -19,6 +19,3 @@ export const CRON_JOBS = {
 } as const;
 
 export type CronJobName = keyof typeof CRON_JOBS;
-
-export const isCronJobName = (name: string): name is CronJobName =>
-  Object.hasOwn(CRON_JOBS, name);

@@ -22,7 +22,7 @@
     "@trpc/client": "^11.19.0",
     "@trpc/server": "^11.19.0",
     "@trpc/tanstack-react-query": "^11.19.0",
-    "@vercel/analytics": "^2.0.1",
+    "@workflow/world-postgres": "4.3.7",
     "@workspace/backend": "workspace:*",
     "@workspace/triage-agent": "workspace:*",
     "@workspace/ui": "workspace:*",

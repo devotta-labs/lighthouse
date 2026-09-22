@@ -1,4 +1,3 @@
-import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "@workspace/ui/components/sonner";
 import { cn } from "@workspace/ui/lib/utils";
 import type { Metadata } from "next";
@@ -48,7 +47,6 @@ const RootLayout = ({
         <Toaster />
         <TRPCReactProvider>{children}</TRPCReactProvider>
       </ThemeProvider>
-      <Analytics />
     </body>
   </html>
 );

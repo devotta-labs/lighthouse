@@ -3,7 +3,6 @@
   "ui": "tui",
   "globalEnv": [
     "DATABASE_URL",
-    "CRON_SECRET",
     "SITE_URL",
     "BETTER_AUTH_SECRET",
     "CLAUDE_CODE_OAUTH_TOKEN",

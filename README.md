@@ -26,8 +26,8 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm dev
 ```
 
-Fill in `BETTER_AUTH_SECRET` and `CRON_SECRET` in `apps/web/.env.local` (for
-example with `openssl rand -base64 32`). Keep an existing `BETTER_AUTH_SECRET`;
+Fill in `BETTER_AUTH_SECRET` in `apps/web/.env.local` (for example with
+`openssl rand -base64 32`). Keep an existing `BETTER_AUTH_SECRET`;
 changing it invalidates sessions.
 
 `pnpm dev` starts Postgres with Docker Compose (host port 5434), applies pending
@@ -49,7 +49,8 @@ Password: district
 Database commands, all run from the repository root:
 
 - `pnpm db:up`: start Postgres.
-- `pnpm db:migrate`: apply migrations from `packages/backend/drizzle`.
+- `pnpm db:migrate`: apply migrations from `packages/backend/drizzle`, then
+  bootstrap the Workflow Postgres world schemas.
 - `pnpm db:generate`: generate a migration after editing
   `packages/backend/src/db/schema.ts`.
 - `pnpm db:studio`: open Drizzle Studio.
@@ -59,16 +60,21 @@ Database commands, all run from the repository root:
 Put application and agent credentials in `apps/web/.env.local`. The standalone
 Harbor CLI still reads `packages/triage-agent/.env.local`.
 
-Background work runs without extra processes. Delayed jobs are stored in the
-`scheduled_jobs` table. Locally, the Next.js server polls them and runs the hourly
-maintenance jobs itself. On Vercel, `apps/web/vercel.json` schedules
-`/api/cron/*`, which requires `Authorization: Bearer $CRON_SECRET`.
+Background work runs inside the Next.js server process, with no extra services.
+Durable triage and workbench workflows use the Workflow SDK Postgres world
+(`@workflow/world-postgres`), which keeps its state in the `workflow` and
+`graphile_worker` schemas of the same database. `instrumentation.ts` starts its
+queue worker on boot and re-enqueues runs that were active when the previous
+process stopped. Delayed jobs are stored in the `scheduled_jobs` table; the same
+process polls them and runs the hourly maintenance jobs. Inspect workflow runs
+with `WORKFLOW_POSTGRES_URL=$DATABASE_URL pnpm --dir apps/web exec workflow web --backend
+@workflow/world-postgres`.
 
-### Production builds
+### Production
 
-Set `DATABASE_URL`, `SITE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET`, and
-`CODEX_CREDENTIAL_POOL_SECRET` in the hosting environment. The Vercel build runs
-`pnpm db:migrate` before `pnpm build`. Bootstrap the first admin with
+Lighthouse runs as one long-lived Node.js process next to Postgres. See
+[docs/self-hosting.md](docs/self-hosting.md) for the Docker Compose deployment.
+Bootstrap the first admin with
 `pnpm --dir packages/backend admin:bootstrap <email> <name>`. It prints a
 generated password once.
 

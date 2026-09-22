@@ -11,11 +11,11 @@ const runJob = async (name: CronJobName) => {
   try {
     await CRON_JOBS[name]();
   } catch (error) {
-    console.error(`Local cron job ${name} failed`, error);
+    console.error(`Cron job ${name} failed`, error);
   }
 };
 
-export const startLocalCron = () => {
+export const startCronScheduler = () => {
   if (started) {
     return;
   }

@@ -6,6 +6,7 @@ import { withWorkflow } from "workflow/next";
 const { resolve } = nodePath;
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   outputFileTracingIncludes: {
     "/*": [
       "../../pnpm-workspace.yaml",
@@ -20,6 +21,7 @@ const nextConfig: NextConfig = {
     "@ai-sdk/harness-claude-code",
     "@ai-sdk/harness-codex",
     "@ai-sdk/sandbox-vercel",
+    "@workflow/world-postgres",
   ],
   transpilePackages: [
     "@workspace/backend",

@@ -22,7 +22,8 @@
     "./validation": "./src/validation.ts",
     "./verifier-rubric": "./src/verifier-rubric.ts",
     "./verifier-verdict": "./src/verifier-verdict.ts",
-    "./workbench": "./src/workbench.ts"
+    "./workbench": "./src/workbench.ts",
+    "./workflow-world": "./src/workflow-world.ts"
   },
   "scripts": {
     "admin:bootstrap": "tsx --env-file-if-exists=../../apps/web/.env.local scripts/bootstrap-admin.ts",
@@ -41,6 +42,7 @@
     "@better-auth/drizzle-adapter": "1.6.30",
     "@trpc/server": "^11.19.0",
     "@vercel/sandbox": "^2.8.0",
+    "@workflow/world-postgres": "4.3.7",
     "better-auth": "~1.6.30",
     "drizzle-orm": "^0.45.2",
     "postgres": "^3.4.9",
