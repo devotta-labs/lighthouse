@@ -69,7 +69,6 @@ import { WorkbenchComposer } from "@/components/workbench-composer";
 import type { WorkbenchRunStatus } from "@/components/workbench-status";
 import { WorkbenchStatusDot } from "@/components/workbench-status";
 import { useTRPC } from "@/lib/trpc/client";
-import { LIVE_REFETCH_INTERVAL_MS } from "@/lib/trpc/query-client";
 
 const initialsOf = (name: string): string =>
   name
@@ -135,9 +134,7 @@ const useWorkbenchLanding = ({
   );
 
   const { data: runsData } = useSuspenseQuery(
-    trpc.workbenchRuns.list.queryOptions(undefined, {
-      refetchInterval: LIVE_REFETCH_INTERVAL_MS,
-    })
+    trpc.workbenchRuns.list.queryOptions()
   );
 
   const { mutateAsync: renameRun } = useMutation(

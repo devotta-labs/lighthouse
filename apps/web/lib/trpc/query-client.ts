@@ -6,9 +6,13 @@ import {
 
 const STALE_TIME_MS = 30_000;
 
-export const LIVE_REFETCH_INTERVAL_MS = 3000;
-
 export const EXTERNAL_QUERY_META = { autoInvalidate: false } as const;
+
+export const invalidateAppQueries = async (queryClient: QueryClient) => {
+  await queryClient.invalidateQueries({
+    predicate: (query) => query.meta?.autoInvalidate !== false,
+  });
+};
 
 export const makeQueryClient = () => {
   const queryClient: QueryClient = new QueryClient({
@@ -24,9 +28,7 @@ export const makeQueryClient = () => {
     },
     mutationCache: new MutationCache({
       onSettled: async () => {
-        await queryClient.invalidateQueries({
-          predicate: (query) => query.meta?.autoInvalidate !== false,
-        });
+        await invalidateAppQueries(queryClient);
       },
     }),
   });

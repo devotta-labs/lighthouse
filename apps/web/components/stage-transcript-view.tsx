@@ -5,7 +5,6 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { RunTranscript } from "@/components/run-transcript";
-import { runWatchRefetchInterval } from "@/lib/triage/status";
 import { useTRPC } from "@/lib/trpc/client";
 
 const STAGE_LABELS = {
@@ -24,12 +23,7 @@ export const StageTranscriptView = ({
 }) => {
   const trpc = useTRPC();
 
-  const { data } = useSuspenseQuery(
-    trpc.runs.watch.queryOptions(
-      { runId },
-      { refetchInterval: runWatchRefetchInterval }
-    )
-  );
+  const { data } = useSuspenseQuery(trpc.runs.watch.queryOptions({ runId }));
 
   const run = data?.run;
   const runHref = `/triage/${jiraKey}/runs/${runId}`;

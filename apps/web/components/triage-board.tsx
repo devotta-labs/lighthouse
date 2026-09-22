@@ -29,7 +29,6 @@ import type {
 import { splitParticipants } from "@/lib/triage/participants";
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status";
 import { useTRPC } from "@/lib/trpc/client";
-import { LIVE_REFETCH_INTERVAL_MS } from "@/lib/trpc/query-client";
 import type { RouterOutputs } from "@/lib/trpc/types";
 
 type TicketStatus = Ticket["status"];
@@ -328,11 +327,7 @@ const Board = ({ tickets }: { tickets: BoardTicket[] | null }) => {
 export const TriageBoard = () => {
   const trpc = useTRPC();
 
-  const { data: tickets } = useSuspenseQuery(
-    trpc.tickets.board.queryOptions(undefined, {
-      refetchInterval: LIVE_REFETCH_INTERVAL_MS,
-    })
-  );
+  const { data: tickets } = useSuspenseQuery(trpc.tickets.board.queryOptions());
 
   return <Board tickets={tickets} />;
 };

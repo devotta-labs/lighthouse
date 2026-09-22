@@ -1,4 +1,6 @@
 import { TRPCError } from "@trpc/server";
+import { getDb } from "@workspace/backend/db";
+import { isWorkbenchTurnSettled } from "@workspace/backend/server/stream-settlement";
 import { idSchema } from "@workspace/backend/validation";
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import type { InferUIMessageChunk } from "ai";
@@ -7,6 +9,7 @@ import { getRun } from "workflow/api";
 import { z } from "zod";
 
 import { getSession } from "@/lib/auth-server";
+import { holdStreamUntil } from "@/lib/hold-stream-until";
 import { serverCaller } from "@/lib/trpc/server";
 
 /* eslint-disable github/no-then, promise/prefer-await-to-then -- Zod catch defines a schema fallback and requires its argument. */
@@ -21,13 +24,23 @@ export const GET = async (
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const { runId: requestedWorkflowRunId, turnId } = await params;
+  const { runId: requestedWorkflowRunId, turnId: rawTurnId } = await params;
+  const parsedTurnId = idSchema("workbenchTurns").safeParse(rawTurnId);
+
+  if (!parsedTurnId.success) {
+    return Response.json(
+      { error: "Workbench turn not found" },
+      { status: 404 }
+    );
+  }
+
+  const turnId = parsedTurnId.data;
   let streamInfo: { index: number; workflowRunId: string } | null;
 
   try {
     const caller = await serverCaller();
     streamInfo = await caller.workbenchRuns.streamInfo({
-      turnId: idSchema("workbenchTurns").parse(turnId),
+      turnId,
     });
   } catch (error) {
     const forbidden = error instanceof TRPCError && error.code === "FORBIDDEN";
@@ -64,6 +77,8 @@ export const GET = async (
       "x-workflow-run-id": streamInfo.workflowRunId,
       "x-workflow-stream-tail-index": String(tailIndex),
     },
-    stream: readable,
+    stream: holdStreamUntil(readable, () =>
+      isWorkbenchTurnSettled(getDb(), turnId)
+    ),
   });
 };

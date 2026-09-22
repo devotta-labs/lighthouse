@@ -41,12 +41,13 @@ import {
 import {
   RUN_STATUS_LABELS,
   RUN_STATUS_STYLES,
-  runWatchRefetchInterval,
+  stageStreamSignalApi,
   STAGE_DOT_STYLES,
   STAGE_TITLES,
 } from "@/lib/triage/status";
 import { useTRPC } from "@/lib/trpc/client";
 import type { RouterOutputs } from "@/lib/trpc/types";
+import { useWorkflowStreamSignal } from "@/lib/use-workflow-stream-signal";
 
 const Card = ({ children }: { children: React.ReactNode }) => (
   <section className="bg-card rounded-xl border shadow-xs">{children}</section>
@@ -427,17 +428,15 @@ export const RunDashboard = ({
 }) => {
   const trpc = useTRPC();
 
-  const { data } = useSuspenseQuery(
-    trpc.runs.watch.queryOptions(
-      { runId },
-      { refetchInterval: runWatchRefetchInterval }
-    )
-  );
+  const { data } = useSuspenseQuery(trpc.runs.watch.queryOptions({ runId }));
 
   const [rerunRequest, setRerunRequest] = useState<RerunRequest | null>(null);
   const run = data?.run;
   const live = run?.status === "queued" || run?.status === "running";
   const now = useTicker(live);
+
+  useWorkflowStreamSignal(stageStreamSignalApi(run, "verifier"));
+  useWorkflowStreamSignal(stageStreamSignalApi(run, "triage"));
 
   if (!(data && run)) {
     return <RunNotFound dashboardHref={`/triage/${jiraKey}`} />;

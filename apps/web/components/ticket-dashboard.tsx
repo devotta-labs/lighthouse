@@ -82,10 +82,7 @@ import {
   VERDICT_TEXT_STYLES,
 } from "@/lib/triage/status";
 import { useTRPC } from "@/lib/trpc/client";
-import {
-  EXTERNAL_QUERY_META,
-  LIVE_REFETCH_INTERVAL_MS,
-} from "@/lib/trpc/query-client";
+import { EXTERNAL_QUERY_META } from "@/lib/trpc/query-client";
 import type { RouterOutputs } from "@/lib/trpc/types";
 
 type DashboardData = NonNullable<RouterOutputs["tickets"]["dashboard"]>;
@@ -678,10 +675,7 @@ export const TicketDashboard = ({
   const trpc = useTRPC();
 
   const { data } = useSuspenseQuery(
-    trpc.tickets.dashboard.queryOptions(
-      { jiraKey },
-      { refetchInterval: LIVE_REFETCH_INTERVAL_MS }
-    )
+    trpc.tickets.dashboard.queryOptions({ jiraKey })
   );
 
   const { data: jiraMetadata } = useQuery(

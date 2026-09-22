@@ -5,7 +5,6 @@ import type {
   TicketStatus,
 } from "@workspace/backend/schemas";
 
-import { LIVE_REFETCH_INTERVAL_MS } from "@/lib/trpc/query-client";
 import type { RouterOutputs } from "@/lib/trpc/types";
 
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
@@ -38,16 +37,20 @@ export const RUN_STATUS_STYLES: Record<RunStatus, string> = {
 export const isFinishedRunStatus = (status: RunStatus): boolean =>
   status === "succeeded" || status === "failed";
 
-export const runWatchRefetchInterval = (query: {
-  state: { data: RouterOutputs["runs"]["watch"] | undefined };
-}): number | false => {
-  const run = query.state.data?.run;
+type WatchedRun = NonNullable<RouterOutputs["runs"]["watch"]>["run"];
 
-  if (!run || isFinishedRunStatus(run.status)) {
-    return false;
+export const stageStreamSignalApi = (
+  run: WatchedRun | undefined,
+  stage: "triage" | "verifier"
+): string | null => {
+  const stageStatus = run?.stages[stage].status;
+  const stageActive = stageStatus === "pending" || stageStatus === "running";
+
+  if (!(run?.workflowRunId && stageActive) || isFinishedRunStatus(run.status)) {
+    return null;
   }
 
-  return LIVE_REFETCH_INTERVAL_MS;
+  return `/api/triage/stages/${stage}/${run.workflowRunId}/stream`;
 };
 
 export type RunResult = StoredRunResult;

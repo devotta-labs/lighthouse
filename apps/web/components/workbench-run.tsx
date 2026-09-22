@@ -43,8 +43,8 @@ import { WorkbenchComposer } from "@/components/workbench-composer";
 import { WorkbenchStatusPill } from "@/components/workbench-status";
 import { WorkbenchTurnTranscript } from "@/components/workbench-turn-transcript";
 import { useTRPC } from "@/lib/trpc/client";
-import { LIVE_REFETCH_INTERVAL_MS } from "@/lib/trpc/query-client";
 import type { RouterOutputs } from "@/lib/trpc/types";
+import { useWorkflowStreamSignal } from "@/lib/use-workflow-stream-signal";
 
 const relativeTime = (timestamp: number): string => {
   const minutes = Math.max(1, Math.round((Date.now() - timestamp) / 60_000));
@@ -230,27 +230,19 @@ export const WorkbenchRun = ({ runId }: { runId: string }) => {
   const queryClient = useQueryClient();
 
   const { data } = useSuspenseQuery(
-    trpc.workbenchRuns.get.queryOptions(
-      { runId },
-      {
-        refetchInterval: (query) => {
-          const status = query.state.data?.run.status;
-
-          return status === undefined || isTerminalStatus(status)
-            ? false
-            : LIVE_REFETCH_INTERVAL_MS;
-        },
-      }
-    )
+    trpc.workbenchRuns.get.queryOptions({ runId })
   );
 
-  const artifactsLive = data !== null && !isTerminalStatus(data.run.status);
-
   const { data: artifacts } = useSuspenseQuery(
-    trpc.workbenchRuns.artifactsForRun.queryOptions(
-      { runId },
-      { refetchInterval: artifactsLive ? LIVE_REFETCH_INTERVAL_MS : false }
-    )
+    trpc.workbenchRuns.artifactsForRun.queryOptions({ runId })
+  );
+
+  const queuedTurn = data?.turns.find((turn) => turn.status === "queued");
+
+  useWorkflowStreamSignal(
+    queuedTurn?.workflowRunId
+      ? `/api/workbench/turns/${queuedTurn.id}/${queuedTurn.workflowRunId}/stream`
+      : null
   );
 
   const [acting, setActing] = useState(false);

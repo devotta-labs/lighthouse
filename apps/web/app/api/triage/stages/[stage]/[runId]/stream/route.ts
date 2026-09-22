@@ -1,3 +1,5 @@
+import { getDb } from "@workspace/backend/db";
+import { isTriageStageSettled } from "@workspace/backend/server/stream-settlement";
 import type {
   TriageUIMessage,
   VerifierUIMessage,
@@ -7,6 +9,7 @@ import { createUIMessageStreamResponse } from "ai";
 import { getRun } from "workflow/api";
 import { z } from "zod";
 
+import { holdStreamUntil } from "@/lib/hold-stream-until";
 import { authorizeTriageWorkflowRequest } from "@/lib/triage/auth";
 
 /* eslint-disable github/no-then, promise/prefer-await-to-then -- Zod catch defines a schema fallback and requires its argument. */
@@ -58,6 +61,8 @@ export const GET = async (
       "x-workflow-run-id": runId,
       "x-workflow-stream-tail-index": String(tailIndex),
     },
-    stream: readable,
+    stream: holdStreamUntil(readable, () =>
+      isTriageStageSettled(getDb(), runId, stage.data)
+    ),
   });
 };
