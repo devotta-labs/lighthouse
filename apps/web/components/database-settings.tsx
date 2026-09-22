@@ -36,12 +36,13 @@ import {
 } from "@workspace/ui/components/tooltip";
 import type { Preloaded } from "convex/react";
 import { useMutation } from "convex/react";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { SettingsNav } from "@/components/settings-nav";
 
-const LEADING_SLASH = /^\//;
+const LEADING_SLASH = /^\//u;
 
 const initialsOf = (name: string): string =>
   name
@@ -59,11 +60,97 @@ const dumpPath = (dumpUrl: string): string => {
   }
 };
 
-export function DatabaseSettings({
+const AddDatabaseDialog = ({
+  onAdd,
+}: {
+  onAdd: (database: { dumpUrl: string; name: string }) => Promise<void>;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [dumpUrl, setDumpUrl] = useState("");
+  const [pending, setPending] = useState(false);
+  const canSubmit = name.trim().length > 0 && dumpUrl.trim().length > 0;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!canSubmit) {
+      return;
+    }
+
+    setPending(true);
+
+    try {
+      await onAdd({ dumpUrl: dumpUrl.trim(), name: name.trim() });
+      setName("");
+      setDumpUrl("");
+      setOpen(false);
+    } catch (error) {
+      toast.error("Could not add database", { description: String(error) });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Dialog onOpenChange={setOpen} open={open}>
+      <DialogTrigger
+        render={
+          <button
+            className="text-muted-foreground hover:border-foreground/40 hover:text-foreground flex min-h-32 flex-col items-center justify-center gap-1.5 border border-dashed text-xs transition-colors"
+            type="button"
+          >
+            <PlusIcon className="size-4" />
+            Add database
+          </button>
+        }
+      />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add database</DialogTitle>
+          <DialogDescription>
+            Register a public database for Workbench runs.
+          </DialogDescription>
+        </DialogHeader>
+        <form className="flex flex-col gap-5" onSubmit={submit}>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="database-name">Name</FieldLabel>
+              <Input
+                id="database-name"
+                onChange={(event) => setName(event.currentTarget.value)}
+                placeholder="Sierra Leone demo"
+                value={name}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="database-url">Public dump URL</FieldLabel>
+              <Input
+                appearance="code"
+                id="database-url"
+                onChange={(event) => setDumpUrl(event.currentTarget.value)}
+                placeholder="https://databases.dhis2.org/…"
+                type="url"
+                value={dumpUrl}
+              />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button disabled={!canSubmit || pending} type="submit">
+              {pending ? "Adding…" : "Add database"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export const DatabaseSettings = ({
   preloadedDatabases,
 }: {
   preloadedDatabases: Preloaded<typeof api.databases.list>;
-}) {
+}) => {
   const databases = usePreloadedAuthQuery(preloadedDatabases) ?? [];
   const addDatabase = useMutation(api.databases.add);
   const removeDatabase = useMutation(api.databases.remove);
@@ -71,8 +158,8 @@ export function DatabaseSettings({
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-4">
       <header>
-        <h1 className="font-semibold text-xl">Settings</h1>
-        <p className="mt-1 text-muted-foreground text-sm">
+        <h1 className="text-xl font-semibold">Settings</h1>
+        <p className="text-muted-foreground mt-1 text-sm">
           Shared configuration for the whole team.
         </p>
       </header>
@@ -88,8 +175,8 @@ export function DatabaseSettings({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      <DatabaseIcon className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="truncate font-medium text-sm">
+                      <DatabaseIcon className="text-muted-foreground size-4 shrink-0" />
+                      <span className="truncate text-sm font-medium">
                         {database.name}
                       </span>
                     </div>
@@ -109,23 +196,38 @@ export function DatabaseSettings({
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem
                           onClick={() => {
-                            navigator.clipboard
-                              .writeText(database.dumpUrl)
-                              .then(() => toast.success("Dump URL copied"))
-                              .catch(() => toast.error("Could not copy URL"));
+                            (async () => {
+                              try {
+                                await navigator.clipboard.writeText(
+                                  database.dumpUrl
+                                );
+
+                                return toast.success("Dump URL copied");
+                              } catch {
+                                return toast.error("Could not copy URL");
+                              }
+                            })();
                           }}
                         >
                           Copy dump URL
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          className="text-destructive"
+                          variant="destructive"
                           onClick={() => {
-                            removeDatabase({ databaseId: database._id }).catch(
-                              (error: unknown) =>
-                                toast.error("Could not remove database", {
-                                  description: String(error),
-                                })
-                            );
+                            (async () => {
+                              try {
+                                return await removeDatabase({
+                                  databaseId: database._id,
+                                });
+                              } catch (error) {
+                                return toast.error(
+                                  "Could not remove database",
+                                  {
+                                    description: String(error),
+                                  }
+                                );
+                              }
+                            })();
                           }}
                         >
                           Remove
@@ -133,12 +235,9 @@ export function DatabaseSettings({
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                  <div className="text-muted-foreground flex min-w-0 items-center gap-1.5">
                     <LinkSimpleIcon className="size-3.5 shrink-0" />
-                    <span
-                      className="truncate font-mono text-xs"
-                      title={database.dumpUrl}
-                    >
+                    <span className="truncate font-mono text-xs">
                       {dumpPath(database.dumpUrl)}
                     </span>
                   </div>
@@ -171,100 +270,15 @@ export function DatabaseSettings({
       </div>
     </div>
   );
-}
+};
 
-function AddDatabaseDialog({
-  onAdd,
-}: {
-  onAdd: (database: { dumpUrl: string; name: string }) => Promise<void>;
-}) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [dumpUrl, setDumpUrl] = useState("");
-  const [pending, setPending] = useState(false);
-  const canSubmit = name.trim().length > 0 && dumpUrl.trim().length > 0;
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!canSubmit) {
-      return;
-    }
-    setPending(true);
-    try {
-      await onAdd({ dumpUrl: dumpUrl.trim(), name: name.trim() });
-      setName("");
-      setDumpUrl("");
-      setOpen(false);
-    } catch (error) {
-      toast.error("Could not add database", { description: String(error) });
-    } finally {
-      setPending(false);
-    }
-  };
-
-  return (
-    <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger
-        render={
-          <button
-            className="flex min-h-32 flex-col items-center justify-center gap-1.5 border border-dashed text-muted-foreground text-xs transition-colors hover:border-foreground/40 hover:text-foreground"
-            type="button"
-          >
-            <PlusIcon className="size-4" />
-            Add database
-          </button>
-        }
-      />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add database</DialogTitle>
-          <DialogDescription>
-            Register a public database for Workbench runs.
-          </DialogDescription>
-        </DialogHeader>
-        <form className="flex flex-col gap-5" onSubmit={submit}>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="database-name">Name</FieldLabel>
-              <Input
-                id="database-name"
-                onChange={(event) => setName(event.currentTarget.value)}
-                placeholder="Sierra Leone demo"
-                value={name}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="database-url">Public dump URL</FieldLabel>
-              <Input
-                className="font-mono"
-                id="database-url"
-                onChange={(event) => setDumpUrl(event.currentTarget.value)}
-                placeholder="https://databases.dhis2.org/…"
-                type="url"
-                value={dumpUrl}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button disabled={!canSubmit || pending} type="submit">
-              {pending ? "Adding…" : "Add database"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function DatabaseSettingsSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 py-4">
-      <Skeleton className="h-12 w-64" />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <Skeleton className="h-32" />
-        <Skeleton className="h-32" />
-        <Skeleton className="h-32" />
-      </div>
+export const DatabaseSettingsSkeleton = () => (
+  <div className="mx-auto w-full max-w-5xl space-y-6 py-4">
+    <Skeleton className="h-12 w-64" />
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <Skeleton className="h-32" />
+      <Skeleton className="h-32" />
+      <Skeleton className="h-32" />
     </div>
-  );
-}
+  </div>
+);

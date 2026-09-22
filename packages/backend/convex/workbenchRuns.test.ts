@@ -1,23 +1,26 @@
 /// <reference types="vite/client" />
-
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
+
 import { api, components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import authSchema from "./betterAuth/schema";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
+
 const authModules = import.meta.glob("./betterAuth/**/*.ts");
 
-function setup() {
+const setup = () => {
   const t = convexTest(schema, modules);
   t.registerComponent("betterAuth", authSchema, authModules);
-  return t;
-}
 
-async function createAdmin(t: ReturnType<typeof setup>) {
+  return t;
+};
+
+const createAdmin = async (t: ReturnType<typeof setup>) => {
   const now = Date.now();
+
   const user = await t.mutation(components.betterAuth.adapter.create, {
     input: {
       data: {
@@ -31,6 +34,7 @@ async function createAdmin(t: ReturnType<typeof setup>) {
       model: "user",
     },
   });
+
   const session = await t.mutation(components.betterAuth.adapter.create, {
     input: {
       data: {
@@ -43,24 +47,27 @@ async function createAdmin(t: ReturnType<typeof setup>) {
       model: "session",
     },
   });
+
   const identity = {
     issuer: "https://test.convex.site",
     sessionId: session._id,
     subject: user._id,
     tokenIdentifier: `https://test.convex.site|${user._id}`,
   };
-  return { client: t.withIdentity(identity), user };
-}
 
-async function sha256(value: string): Promise<string> {
+  return { client: t.withIdentity(identity), user };
+};
+
+const sha256 = async (value: string): Promise<string> => {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(value)
   );
+
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0")
   ).join("");
-}
+};
 
 const RESUME_FROM = {
   data: {},
@@ -69,11 +76,11 @@ const RESUME_FROM = {
   type: "resume-session" as const,
 };
 
-async function insertRun(
+const insertRun = async (
   t: ReturnType<typeof setup>,
   overrides: Partial<Doc<"workbenchRuns">> = {}
-): Promise<Id<"workbenchRuns">> {
-  return await t.run(
+): Promise<Id<"workbenchRuns">> =>
+  await t.run(
     async (ctx) =>
       await ctx.db.insert("workbenchRuns", {
         harness: "claude-code",
@@ -84,17 +91,16 @@ async function insertRun(
         ...overrides,
       })
   );
-}
 
-async function insertTurn(
+const insertTurn = async (
   t: ReturnType<typeof setup>,
   turn: Omit<
     Doc<"workbenchTurns">,
     "_id" | "_creationTime" | "index" | "startedAt"
   > &
     Partial<Pick<Doc<"workbenchTurns">, "index" | "startedAt">>
-): Promise<Id<"workbenchTurns">> {
-  return await t.run(
+): Promise<Id<"workbenchTurns">> =>
+  await t.run(
     async (ctx) =>
       await ctx.db.insert("workbenchTurns", {
         index: 1,
@@ -102,18 +108,19 @@ async function insertTurn(
         ...turn,
       })
   );
-}
 
 test("get reads hasTranscript from the denormalized turn field", async () => {
   const t = setup();
   const { client } = await createAdmin(t);
   const runId = await insertRun(t);
+
   const withTranscript = await insertTurn(t, {
     hasTranscript: true,
     prompt: "first",
     runId,
     status: "finished",
   });
+
   const withoutTranscript = await insertTurn(t, {
     hasTranscript: false,
     index: 2,
@@ -133,17 +140,20 @@ test("get falls back to a message lookup for turns without the field", async () 
   const t = setup();
   const { client } = await createAdmin(t);
   const runId = await insertRun(t);
+
   const legacyWithMessages = await insertTurn(t, {
     prompt: "first",
     runId,
     status: "finished",
   });
+
   const legacyWithoutMessages = await insertTurn(t, {
     index: 2,
     prompt: "second",
     runId,
     status: "finished",
   });
+
   await t.run(async (ctx) => {
     await ctx.db.insert("workbenchMessages", {
       index: 0,
@@ -164,6 +174,7 @@ test("completeTurn persists the transcript and marks the turn", async () => {
   const { client } = await createAdmin(t);
   const runId = await insertRun(t);
   const workflowToken = "secret-token";
+
   const turnId = await insertTurn(t, {
     hasTranscript: false,
     prompt: "work",
@@ -183,6 +194,7 @@ test("completeTurn persists the transcript and marks the turn", async () => {
     turnId,
     workflowToken,
   });
+
   expect(result.completed).toBe(true);
 
   const data = await client.query(api.workbenchRuns.get, { runId });
@@ -198,6 +210,7 @@ test("completeTurn with an empty transcript marks hasTranscript false", async ()
   const { client } = await createAdmin(t);
   const runId = await insertRun(t);
   const workflowToken = "secret-token";
+
   const turnId = await insertTurn(t, {
     hasTranscript: true,
     prompt: "work",
@@ -205,6 +218,7 @@ test("completeTurn with an empty transcript marks hasTranscript false", async ()
     status: "running",
     workflowCapabilityHash: await sha256(workflowToken),
   });
+
   await t.run(async (ctx) => {
     await ctx.db.insert("workbenchMessages", {
       index: 0,
@@ -235,6 +249,7 @@ test("completeTurn without a transcript leaves the field untouched", async () =>
   const { client } = await createAdmin(t);
   const runId = await insertRun(t);
   const workflowToken = "secret-token";
+
   const turnId = await insertTurn(t, {
     hasTranscript: true,
     prompt: "work",
@@ -259,10 +274,12 @@ test("artifactsForRun returns artifacts separately from get", async () => {
   const t = setup();
   const { client } = await createAdmin(t);
   const runId = await insertRun(t);
+
   const storageId = await t.run(
     async (ctx) =>
       await ctx.storage.store(new Blob(["data"], { type: "text/plain" }))
   );
+
   await t.run(async (ctx) => {
     await ctx.db.insert("artifacts", {
       displayName: "Report",
@@ -276,6 +293,7 @@ test("artifactsForRun returns artifacts separately from get", async () => {
   const artifacts = await client.query(api.workbenchRuns.artifactsForRun, {
     runId,
   });
+
   expect(artifacts).toHaveLength(1);
   expect(artifacts[0]).toMatchObject({
     displayName: "Report",
@@ -290,17 +308,20 @@ test("artifactsForRun returns artifacts separately from get", async () => {
 test("the hasTranscript backfill marks legacy turns", async () => {
   const t = setup();
   const runId = await insertRun(t);
+
   const withMessages = await insertTurn(t, {
     prompt: "first",
     runId,
     status: "finished",
   });
+
   const withoutMessages = await insertTurn(t, {
     index: 2,
     prompt: "second",
     runId,
     status: "finished",
   });
+
   const alreadyMarked = await insertTurn(t, {
     hasTranscript: false,
     index: 3,
@@ -308,6 +329,7 @@ test("the hasTranscript backfill marks legacy turns", async () => {
     runId,
     status: "finished",
   });
+
   await t.run(async (ctx) => {
     await ctx.db.insert("workbenchMessages", {
       index: 0,
@@ -327,11 +349,13 @@ test("the hasTranscript backfill marks legacy turns", async () => {
     internal.migrations.backfillWorkbenchTurnHasTranscript,
     {}
   );
+
   expect(result).toEqual({ backfilled: 2, done: true });
 
   const turns = await t.run(
     async (ctx) => await ctx.db.query("workbenchTurns").collect()
   );
+
   const byId = new Map(turns.map((turn) => [turn._id, turn]));
   expect(byId.get(withMessages)?.hasTranscript).toBe(true);
   expect(byId.get(withoutMessages)?.hasTranscript).toBe(false);

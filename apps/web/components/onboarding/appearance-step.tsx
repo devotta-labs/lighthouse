@@ -11,37 +11,39 @@ const options = [
   { hint: "Match your device", label: "Auto", value: "system" },
 ] as const;
 
-function PreviewPanel({ tone }: { tone: "light" | "dark" }) {
-  return (
+const PreviewPanel = ({ tone }: { tone: "light" | "dark" }) => (
+  <div
+    className={cn(
+      "flex h-full w-full flex-col gap-1.5 p-3",
+      tone === "light" ? "bg-white" : "bg-media"
+    )}
+  >
     <div
       className={cn(
-        "flex h-full w-full flex-col gap-1.5 p-3",
-        tone === "light" ? "bg-white" : "bg-neutral-900"
+        "h-1.5 w-9 rounded-full",
+        tone === "light" ? "bg-black/20" : "bg-white/30"
       )}
-    >
-      <div
-        className={cn(
-          "h-1.5 w-9 rounded-full",
-          tone === "light" ? "bg-neutral-300" : "bg-neutral-600"
-        )}
-      />
-      <div
-        className={cn(
-          "h-1.5 w-12 rounded-full",
-          tone === "light" ? "bg-neutral-200" : "bg-neutral-700"
-        )}
-      />
-      <div
-        className={cn(
-          "h-1.5 w-7 rounded-full",
-          tone === "light" ? "bg-neutral-200" : "bg-neutral-700"
-        )}
-      />
-    </div>
-  );
-}
+    />
+    <div
+      className={cn(
+        "h-1.5 w-12 rounded-full",
+        tone === "light" ? "bg-black/10" : "bg-white/20"
+      )}
+    />
+    <div
+      className={cn(
+        "h-1.5 w-7 rounded-full",
+        tone === "light" ? "bg-black/10" : "bg-white/20"
+      )}
+    />
+  </div>
+);
 
-function ThemePreview({ value }: { value: (typeof options)[number]["value"] }) {
+const ThemePreview = ({
+  value,
+}: {
+  value: (typeof options)[number]["value"];
+}) => {
   if (value === "system") {
     return (
       <div className="grid h-full grid-cols-2">
@@ -50,16 +52,17 @@ function ThemePreview({ value }: { value: (typeof options)[number]["value"] }) {
       </div>
     );
   }
-  return <PreviewPanel tone={value} />;
-}
 
-export function AppearanceStep({
+  return <PreviewPanel tone={value} />;
+};
+
+export const AppearanceStep = ({
   onBack,
   onContinue,
 }: {
   onBack: () => void;
   onContinue: () => void;
-}) {
+}) => {
   const { theme, setTheme } = useTheme();
 
   return (
@@ -72,11 +75,12 @@ export function AppearanceStep({
         <div className="grid grid-cols-3 gap-3">
           {options.map((option) => {
             const selected = theme === option.value;
+
             return (
               <button
                 aria-pressed={selected}
                 className={cn(
-                  "flex flex-col gap-2 border p-1.5 text-left outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50",
+                  "focus-visible:border-ring focus-visible:ring-ring/50 flex flex-col gap-2 border p-1.5 text-left transition-colors outline-none focus-visible:ring-1",
                   selected
                     ? "border-foreground"
                     : "border-border hover:border-muted-foreground/40"
@@ -85,11 +89,11 @@ export function AppearanceStep({
                 onClick={() => setTheme(option.value)}
                 type="button"
               >
-                <div className="h-16 overflow-hidden border border-border">
+                <div className="border-border h-16 overflow-hidden border">
                   <ThemePreview value={option.value} />
                 </div>
                 <div className="px-1 pb-1">
-                  <div className="font-medium text-xs">{option.label}</div>
+                  <div className="text-xs font-medium">{option.label}</div>
                   <div className="text-muted-foreground text-xs">
                     {option.hint}
                   </div>
@@ -102,4 +106,4 @@ export function AppearanceStep({
       <StepFooter onBack={onBack} onContinue={onContinue} />
     </div>
   );
-}
+};

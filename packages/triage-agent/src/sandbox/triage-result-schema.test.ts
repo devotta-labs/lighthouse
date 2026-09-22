@@ -15,12 +15,14 @@ type SandboxSession = Parameters<
 >[0]["session"];
 
 test("provisions the exact triage result schema referenced by the prompt", async () => {
-  const writes: Array<{ content: string; path: string }> = [];
+  const writes: { content: string; path: string }[] = [];
+
+  // SAFETY: This isolated SDK fixture is used only through the methods supplied below; no real session is created.
   const session = {
     async writeTextFile({ content, path }: { content: string; path: string }) {
       writes.push({ content, path });
     },
-  } as unknown as SandboxSession;
+  } satisfies Pick<SandboxSession, "writeTextFile">;
 
   await provisionTriageResultSchema({
     session,
@@ -40,6 +42,7 @@ test("provisions the exact triage result schema referenced by the prompt", async
 });
 
 test("generated JSON Schema exposes the host-side result contract", () => {
+  // SAFETY: The JSON is the checked-in generated schema; assertions below verify its required fields.
   const schema = JSON.parse(TRIAGE_RESULT_JSON_SCHEMA) as {
     additionalProperties?: boolean;
     properties?: {
@@ -55,17 +58,21 @@ test("generated JSON Schema exposes the host-side result contract", () => {
   };
 
   assert.equal(schema.additionalProperties, false);
-  assert.deepEqual(schema.required, ["overallVerdict", "summary", "checks"]);
+  assert.deepEqual(schema.required?.toSorted(), [
+    "checks",
+    "overallVerdict",
+    "summary",
+  ]);
   assert.deepEqual(schema.properties?.overallVerdict?.enum, [
     "reproduced",
     "notReproducible",
     "needsHuman",
   ]);
-  assert.deepEqual(schema.properties?.checks?.items?.required, [
-    "dhis2Version",
+  assert.deepEqual(schema.properties?.checks?.items?.required?.toSorted(), [
     "apps",
-    "verdict",
     "details",
+    "dhis2Version",
+    "verdict",
   ]);
   assert.deepEqual(
     schema.properties?.checks?.items?.properties?.verdict?.enum,

@@ -5,26 +5,27 @@ export interface Participant {
 
 export const MAX_PARTICIPANTS_PER_TICKET = 50;
 
-export function recordParticipantUserId(
+export const recordParticipantUserId = (
   existingUserIds: string[] | undefined,
   userId: string | undefined
-): string[] {
+): string[] => {
   const userIds = existingUserIds ?? [];
+
   if (!userId) {
     return userIds;
   }
+
   return [userId, ...userIds.filter((existing) => existing !== userId)].slice(
     0,
     MAX_PARTICIPANTS_PER_TICKET
   );
-}
+};
 
-export function toParticipants(
+export const toParticipants = (
   userIds: string[],
   nameByUserId: Map<string, string>
-): Participant[] {
-  return userIds.map((userId) => ({
+): Participant[] =>
+  userIds.map((userId) => ({
     name: nameByUserId.get(userId) ?? null,
     userId,
   }));
-}

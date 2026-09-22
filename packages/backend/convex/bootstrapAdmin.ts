@@ -9,6 +9,7 @@ const PASSWORD_BYTES = 24;
 const generatePassword = (): string => {
   const bytes = new Uint8Array(PASSWORD_BYTES);
   crypto.getRandomValues(bytes);
+
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
     ""
   );
@@ -24,6 +25,7 @@ export const createAdmin = internalAction({
       asResponse: true,
       body: { email, name: args.name, password },
     });
+
     if (!response.ok) {
       throw new Error(
         `Could not create the admin user: ${response.status} ${await response.text()}`

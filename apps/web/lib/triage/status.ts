@@ -28,7 +28,9 @@ export const RUN_STATUS_STYLES: Record<Doc<"triageRuns">["status"], string> = {
 };
 
 export type RunResult = NonNullable<Doc<"triageRuns">["result"]>;
+
 export type OverallVerdict = RunResult["overallVerdict"];
+
 export type CheckVerdict = RunResult["checks"][number]["verdict"];
 
 export const OVERALL_VERDICT_LABELS: Record<OverallVerdict, string> = {

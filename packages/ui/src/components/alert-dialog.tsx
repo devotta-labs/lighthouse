@@ -5,124 +5,108 @@ import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import type * as React from "react";
 
-function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
-}
+const AlertDialog = ({ ...props }: AlertDialogPrimitive.Root.Props) => (
+  <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+);
 
-function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
-  return (
-    <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
-  );
-}
+const AlertDialogPortal = ({ ...props }: AlertDialogPrimitive.Portal.Props) => (
+  <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
+);
 
-function AlertDialogOverlay({
+const AlertDialogOverlay = ({
   className,
   ...props
-}: AlertDialogPrimitive.Backdrop.Props) {
-  return (
-    <AlertDialogPrimitive.Backdrop
-      className={cn(
-        "data-open:fade-in-0 data-closed:fade-out-0 fixed inset-0 isolate z-60 bg-black/40 duration-100 data-closed:animate-out data-open:animate-in supports-backdrop-filter:backdrop-blur-sm",
-        className
-      )}
-      data-slot="alert-dialog-overlay"
-      {...props}
-    />
-  );
-}
+}: AlertDialogPrimitive.Backdrop.Props) => (
+  <AlertDialogPrimitive.Backdrop
+    className={cn(
+      "data-open:fade-in-0 data-closed:fade-out-0 data-closed:animate-out data-open:animate-in fixed inset-0 isolate z-60 bg-black/40 duration-100 supports-backdrop-filter:backdrop-blur-sm",
+      className
+    )}
+    data-slot="alert-dialog-overlay"
+    {...props}
+  />
+);
 
-function AlertDialogContent({
+const AlertDialogContent = ({
   className,
   children,
   overlayProps,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   overlayProps?: AlertDialogPrimitive.Backdrop.Props;
-}) {
-  return (
-    <AlertDialogPortal>
-      <AlertDialogOverlay {...overlayProps} />
-      <AlertDialogPrimitive.Popup
-        className={cn(
-          "data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-60 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-none bg-popover p-4 text-popover-foreground text-xs/relaxed shadow-xl outline-none ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in sm:max-w-sm",
-          className
-        )}
-        data-slot="alert-dialog-content"
-        {...props}
-      >
-        {children}
-      </AlertDialogPrimitive.Popup>
-    </AlertDialogPortal>
-  );
-}
-
-function AlertDialogHeader({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("flex flex-col gap-1 text-left", className)}
-      data-slot="alert-dialog-header"
-      {...props}
-    />
-  );
-}
-
-function AlertDialogFooter({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
+}) => (
+  <AlertDialogPortal>
+    <AlertDialogOverlay {...overlayProps} />
+    <AlertDialogPrimitive.Popup
       className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        "data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/10 data-closed:animate-out data-open:animate-in fixed top-1/2 left-1/2 z-60 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-none p-4 text-xs/relaxed shadow-xl ring-1 duration-100 outline-none sm:max-w-sm",
         className
       )}
-      data-slot="alert-dialog-footer"
+      data-slot="alert-dialog-content"
       {...props}
-    />
-  );
-}
+    >
+      {children}
+    </AlertDialogPrimitive.Popup>
+  </AlertDialogPortal>
+);
 
-function AlertDialogTitle({
+const AlertDialogHeader = ({
   className,
   ...props
-}: AlertDialogPrimitive.Title.Props) {
-  return (
-    <AlertDialogPrimitive.Title
-      className={cn("font-heading font-medium text-sm", className)}
-      data-slot="alert-dialog-title"
-      {...props}
-    />
-  );
-}
+}: React.ComponentProps<"div">) => (
+  <div
+    className={cn("flex flex-col gap-1 text-left", className)}
+    data-slot="alert-dialog-header"
+    {...props}
+  />
+);
 
-function AlertDialogDescription({
+const AlertDialogFooter = ({
   className,
   ...props
-}: AlertDialogPrimitive.Description.Props) {
-  return (
-    <AlertDialogPrimitive.Description
-      className={cn("text-muted-foreground text-xs/relaxed", className)}
-      data-slot="alert-dialog-description"
-      {...props}
-    />
-  );
-}
+}: React.ComponentProps<"div">) => (
+  <div
+    className={cn(
+      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+      className
+    )}
+    data-slot="alert-dialog-footer"
+    {...props}
+  />
+);
 
-function AlertDialogCancel({
+const AlertDialogTitle = ({
   className,
   ...props
-}: AlertDialogPrimitive.Close.Props) {
-  return (
-    <AlertDialogPrimitive.Close
-      data-slot="alert-dialog-cancel"
-      render={<Button className={className} variant="outline" />}
-      {...props}
-    />
-  );
-}
+}: AlertDialogPrimitive.Title.Props) => (
+  <AlertDialogPrimitive.Title
+    className={cn("font-heading text-sm font-medium", className)}
+    data-slot="alert-dialog-title"
+    {...props}
+  />
+);
+
+const AlertDialogDescription = ({
+  className,
+  ...props
+}: AlertDialogPrimitive.Description.Props) => (
+  <AlertDialogPrimitive.Description
+    className={cn("text-muted-foreground text-xs/relaxed", className)}
+    data-slot="alert-dialog-description"
+    {...props}
+  />
+);
+
+const AlertDialogCancel = ({
+  className,
+  ...props
+}: AlertDialogPrimitive.Close.Props) => (
+  <AlertDialogPrimitive.Close
+    data-slot="alert-dialog-cancel"
+    render={<Button className={className} variant="outline" />}
+    {...props}
+  />
+);
 
 export {
   AlertDialog,

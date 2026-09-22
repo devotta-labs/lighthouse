@@ -1,14 +1,13 @@
 import { z } from "zod";
 
 const lifecycleFields = {
+  data: z.json(),
   harnessId: z.string(),
   specificationVersion: z.literal("harness-v1"),
-  data: z.json(),
 };
 
 export const resumeSessionStateSchema = z.object({
   ...lifecycleFields,
-  type: z.literal("resume-session"),
   continueFrom: z
     .object({
       ...lifecycleFields,
@@ -37,4 +36,5 @@ export const resumeSessionStateSchema = z.object({
         .optional(),
     })
     .optional(),
+  type: z.literal("resume-session"),
 });

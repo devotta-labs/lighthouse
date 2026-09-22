@@ -17,23 +17,22 @@ import { toast } from "sonner";
 
 import { cancelTriage } from "@/app/triage/actions";
 
-export function useCancelTriage(
+export const useCancelTriage = (
   runId: string,
   onSuccess?: () => void,
   redirectTo: string | null = "/triage"
-): {
-  isPending: boolean;
-  requestCancel: () => void;
-} {
+): UseCancelTriageResult => {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
   const requestCancel = () => {
     startTransition(async () => {
       const result = await cancelTriage(runId);
+
       if (result.ok) {
         toast.success("Run canceled");
         onSuccess?.();
+
         if (redirectTo) {
           router.push(redirectTo);
         }
@@ -44,9 +43,9 @@ export function useCancelTriage(
   };
 
   return { isPending, requestCancel };
-}
+};
 
-export function CancelRunDialog({
+export const CancelRunDialog = ({
   open,
   onOpenChange,
   onConfirm,
@@ -56,29 +55,28 @@ export function CancelRunDialog({
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
   isPending: boolean;
-}) {
-  return (
-    <AlertDialog onOpenChange={onOpenChange} open={open}>
-      <AlertDialogContent overlayProps={{ forceRender: true }}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Cancel triage run?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This permanently deletes the triage run and all of its data. This
-            action cannot be undone.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>Keep run</AlertDialogCancel>
-          <Button
-            disabled={isPending}
-            onClick={onConfirm}
-            variant="destructive"
-          >
-            <XCircleIcon />
-            {isPending ? "Cancelling…" : "Cancel run"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
+}) => (
+  <AlertDialog onOpenChange={onOpenChange} open={open}>
+    <AlertDialogContent overlayProps={{ forceRender: true }}>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Cancel triage run?</AlertDialogTitle>
+        <AlertDialogDescription>
+          This permanently deletes the triage run and all of its data. This
+          action cannot be undone.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={isPending}>Keep run</AlertDialogCancel>
+        <Button disabled={isPending} onClick={onConfirm} variant="destructive">
+          <XCircleIcon />
+          {isPending ? "Cancelling…" : "Cancel run"}
+        </Button>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+);
+
+interface UseCancelTriageResult {
+  isPending: boolean;
+  requestCancel: () => void;
 }

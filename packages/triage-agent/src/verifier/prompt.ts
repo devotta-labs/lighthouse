@@ -6,6 +6,7 @@ import {
 const duplicateRubric = Object.entries(DUPLICATE_CATEGORIES)
   .map(([grade, { label, criteria }]) => `- ${grade} — ${label}: ${criteria}`)
   .join("\n");
+
 const relatedRubric = Object.entries(RELATED_CATEGORIES)
   .map(([grade, { label, criteria }]) => `- ${grade} — ${label}: ${criteria}`)
   .join("\n");

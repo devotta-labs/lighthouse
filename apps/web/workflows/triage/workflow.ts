@@ -1,11 +1,12 @@
+import type { HarnessWorkflowState } from "@ai-sdk/workflow-harness";
 import {
   createHarnessWorkflowState,
   finalizeHarnessWorkflow,
-  type HarnessWorkflowState,
 } from "@ai-sdk/workflow-harness";
 import { sleep } from "workflow";
 
 import { attachTriageWorkflow } from "@/workflows/triage/attach-run-step";
+import type { TriageStage } from "@/workflows/triage/control-plane-step";
 import {
   completeTriageStage,
   finalizeGatedRun,
@@ -14,19 +15,20 @@ import {
   requireTriageResult,
   requireVerifierVerdict,
   startTriageStage,
-  type TriageStage,
 } from "@/workflows/triage/control-plane-step";
 import { failTriageRun } from "@/workflows/triage/fail-run-step";
 import type { TriageWorkflowInput } from "@/workflows/triage/input";
 import { reserveExecutionCredential } from "@/workflows/triage/reserve-credential-step";
 import { runTriageSlice } from "@/workflows/triage/run-slice-step";
+/* eslint-disable no-await-in-loop -- Stream reads, polling, and state transitions must complete in order before the next iteration. */
 
-async function runStage(
+const runStage = async (
   input: TriageWorkflowInput,
   stage: TriageStage,
   initialState: HarnessWorkflowState
-): Promise<HarnessWorkflowState> {
+): Promise<HarnessWorkflowState> => {
   let state = initialState;
+
   do {
     state = await runTriageSlice({ input, stage, state });
   } while (state.status === "ready_for_next_step");
@@ -36,10 +38,11 @@ async function runStage(
       state.error ?? `${stage} for ${input.jiraKey} ended with ${state.status}.`
     );
   }
-  return state;
-}
 
-export async function triageWorkflow(input: TriageWorkflowInput) {
+  return state;
+};
+
+export const triageWorkflow = async (input: TriageWorkflowInput) => {
   "use workflow";
 
   let currentStage: TriageStage = input.skipVerifier ? "triage" : "verifier";
@@ -72,25 +75,30 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
           sessionId: input.verifierSessionId,
         })
       );
+
       const gate = await requireVerifierVerdict(
         input.convexRunId,
         input.workflowToken,
         input.jiraKey
       );
+
       await completeTriageStage(
         input.convexRunId,
         input.workflowToken,
         "verifier"
       );
+
       if (gate === "failed") {
         await finalizeGatedRun(input.convexRunId, input.workflowToken);
         await releaseExecutionCredential(input.convexRunId, input.harness);
+
         return finalizeHarnessWorkflow(verifierState);
       }
     }
 
     currentStage = "triage";
     await startTriageStage(input.convexRunId, input.workflowToken, "triage");
+
     const triageState = await runStage(
       input,
       "triage",
@@ -99,6 +107,7 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
         sessionId: input.sessionId,
       })
     );
+
     await requireTriageResult(
       input.convexRunId,
       input.workflowToken,
@@ -106,6 +115,7 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
     );
     await completeTriageStage(input.convexRunId, input.workflowToken, "triage");
     await finalizeTriageRun(input.convexRunId, input.workflowToken);
+
     return finalizeHarnessWorkflow(triageState);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -115,9 +125,13 @@ export async function triageWorkflow(input: TriageWorkflowInput) {
       stage: currentStage,
       workflowToken: input.workflowToken,
     });
-    await releaseExecutionCredential(input.convexRunId, input.harness).catch(
-      () => {}
-    );
+
+    try {
+      await releaseExecutionCredential(input.convexRunId, input.harness);
+    } catch {
+      // Cleanup is best effort; the caller handles the primary failure.
+    }
+
     throw error;
   }
-}
+};

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+
 import {
   jiraComponentsSchema,
   jiraIssueDetailsSchema,
@@ -6,13 +7,15 @@ import {
   jiraProjectStatusesSchema,
   jiraSearchResponseSchema,
 } from "../src/jira";
-
 import { action } from "./_generated/server";
 import { requireAuthenticatedUser } from "./authHelpers";
 
 const JIRA_BASE_URL = "https://dhis2.atlassian.net";
+
 const JIRA_PROJECT = "DHIS2";
+
 const PAGE_SIZE = 50;
+
 const JIRA_HEADERS = {
   Accept: "application/json",
   "Accept-Language": "en",
@@ -20,6 +23,7 @@ const JIRA_HEADERS = {
 };
 
 const clean = (value: string) => value.replaceAll('"', "").trim();
+
 const quoteList = (values: string[]) =>
   values.map((value) => `"${clean(value)}"`).join(", ");
 
@@ -36,28 +40,31 @@ export const filterOptions = action({
         headers: JIRA_HEADERS,
       }),
     ]);
+
     if (!(statusesResponse.ok && componentsResponse.ok)) {
       throw new Error(
         `Jira metadata fetch failed with status ${statusesResponse.status}/${componentsResponse.status}`
       );
     }
+
     const statusesByType = jiraProjectStatusesSchema.parse(
       await statusesResponse.json()
     );
+
     const components = jiraComponentsSchema.parse(
       await componentsResponse.json()
     );
 
     return {
-      components: components.map((component) => component.name).sort(),
-      issueTypes: statusesByType.map((type) => type.name).sort(),
+      components: components.map((component) => component.name).toSorted(),
+      issueTypes: statusesByType.map((type) => type.name).toSorted(),
       statuses: [
         ...new Set(
           statusesByType.flatMap((type) =>
             type.statuses.map((status) => status.name)
           )
         ),
-      ].sort(),
+      ].toSorted(),
     };
   },
 });
@@ -70,15 +77,18 @@ export const issueMetadata = action({
     const url = new URL(
       `${JIRA_BASE_URL}/rest/api/3/issue/${encodeURIComponent(clean(args.jiraKey))}`
     );
+
     url.searchParams.set(
       "fields",
       "status,issuetype,versions,created,reporter"
     );
 
     const response = await fetch(url, { headers: JIRA_HEADERS });
+
     if (!response.ok) {
       throw new Error(`Jira issue fetch failed with status ${response.status}`);
     }
+
     const data = jiraIssueMetadataSchema.parse(await response.json());
 
     return {
@@ -101,6 +111,7 @@ export const issueDetails = action({
     const url = new URL(
       `${JIRA_BASE_URL}/rest/api/3/issue/${encodeURIComponent(clean(args.jiraKey))}`
     );
+
     url.searchParams.set(
       "fields",
       "summary,description,comment,attachment,status,issuetype,versions,created,reporter"
@@ -108,9 +119,11 @@ export const issueDetails = action({
     url.searchParams.set("expand", "renderedFields");
 
     const response = await fetch(url, { headers: JIRA_HEADERS });
+
     if (!response.ok) {
       throw new Error(`Jira issue fetch failed with status ${response.status}`);
     }
+
     const data = jiraIssueDetailsSchema.parse(await response.json());
     const renderedComments = data.renderedFields?.comment?.comments ?? [];
 
@@ -153,7 +166,11 @@ export const searchIssues = action({
     await requireAuthenticatedUser(ctx);
 
     const search = args.searchText?.trim();
-    const keyMatch = search?.match(/^(?:([a-z][a-z0-9]*)-)?(\d+)$/i);
+
+    const keyMatch = search?.match(
+      /^(?:(?<project>[a-z][a-z0-9]*)-)?(?<number>\d+)$/iu
+    );
+
     const filterClauses = [
       ...(args.issueTypes?.length
         ? [`issuetype IN (${quoteList(args.issueTypes)})`]
@@ -165,7 +182,9 @@ export const searchIssues = action({
         ? [`component IN (${quoteList(args.components)})`]
         : []),
     ];
+
     const textClause = search ? `text ~ "${clean(search)}"` : undefined;
+
     const jql = keyMatch
       ? `project = ${JIRA_PROJECT} AND ((${[textClause, ...filterClauses].filter(Boolean).join(" AND ")}) OR issuekey = ${(keyMatch[1] ?? JIRA_PROJECT).toUpperCase()}-${keyMatch[2]})`
       : [
@@ -178,14 +197,17 @@ export const searchIssues = action({
     url.searchParams.set("jql", `${jql} ORDER BY created DESC`);
     url.searchParams.set("maxResults", String(PAGE_SIZE));
     url.searchParams.set("fields", "summary,status,issuetype,versions,created");
+
     if (args.nextPageToken) {
       url.searchParams.set("nextPageToken", args.nextPageToken);
     }
 
     const response = await fetch(url, { headers: JIRA_HEADERS });
+
     if (!response.ok) {
       throw new Error(`Jira search failed with status ${response.status}`);
     }
+
     const data = jiraSearchResponseSchema.parse(await response.json());
 
     return {

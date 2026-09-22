@@ -7,11 +7,13 @@ import type {
   HarnessAgentStreamPart,
 } from "@ai-sdk/harness/agent";
 
+import type {
+  ExecutionHarnessAdapter,
+  ExecutionHarnessProvider,
+} from "../index.ts";
 import {
   createExecutionHarnessAdapter,
-  type ExecutionHarnessAdapter,
   ExecutionHarnessConfigurationError,
-  type ExecutionHarnessProvider,
   resolveExecutionHarnessConfig,
   toClaudeCodeHarnessSettings,
   toCodexHarnessSettings,
@@ -74,15 +76,18 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
     "AI_GATEWAY_API_KEY",
     "CODEX_ACCESS_TOKEN",
   ] as const;
+
   const previousEnvironment = Object.fromEntries(
     environmentNames.map((name) => [name, process.env[name]])
   );
+
   for (const name of environmentNames) {
     process.env[name] = `must-not-reach-codex-${name}`;
   }
 
   let bridgeEnvironment: Record<string, string> | undefined;
   const stopBeforeBridgeStart = new Error("captured bridge environment");
+
   const fakeSandbox = {
     defaultWorkingDirectory: "/tmp/codex-auth-resolver-test",
     async getPortEndpoint() {
@@ -97,6 +102,7 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
       if (command === 'printf "%s" "$HOME"') {
         return { exitCode: 0, stderr: "", stdout: "/home/test" };
       }
+
       return { exitCode: 0, stderr: "", stdout: "" };
     },
     async spawn({ env }: { env?: Record<string, string> }) {
@@ -114,16 +120,18 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
 
     await assert.rejects(
       Promise.resolve(
+        // SAFETY: This isolated SDK fixture is used only through the methods supplied below; no real session is created.
         adapter.harness.doStart({
           sandboxSession: fakeSandbox,
           sessionId: "codex-auth-resolver-test",
           sessionWorkDir: "/tmp/codex-auth-resolver-test/work",
         } as never)
       ),
-      (error: unknown) => error === stopBeforeBridgeStart
+      (cause: unknown) => cause === stopBeforeBridgeStart
     );
 
     assert.ok(bridgeEnvironment);
+
     for (const name of environmentNames) {
       assert.equal(
         bridgeEnvironment[name],
@@ -134,7 +142,9 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
   } finally {
     for (const name of environmentNames) {
       const previous = previousEnvironment[name];
+
       if (previous === null || previous === undefined) {
+        // eslint-disable-next-line typescript/no-dynamic-delete -- Unset env variables must be deleted; assigning undefined writes the string "undefined".
         delete process.env[name];
       } else {
         process.env[name] = previous;
@@ -146,10 +156,11 @@ test("the pinned Codex resolver cannot forward host API or Gateway auth", async 
 test("rejects unknown providers", () => {
   assert.throws(
     () =>
+      // SAFETY: Deliberately invalid input exercises the runtime rejection of an unsupported provider.
       resolveExecutionHarnessConfig("unknown" as ExecutionHarnessProvider, {}),
-    (error: unknown) =>
-      error instanceof ExecutionHarnessConfigurationError &&
-      /Unsupported execution harness/.test(error.message)
+    (cause: unknown) =>
+      cause instanceof ExecutionHarnessConfigurationError &&
+      /Unsupported execution harness/u.test(cause.message)
   );
 });
 
@@ -164,10 +175,10 @@ for (const apiKeyName of [
         resolveExecutionHarnessConfig("codex", {
           [apiKeyName]: "must-not-be-used",
         }),
-      (error: unknown) =>
-        error instanceof ExecutionHarnessConfigurationError &&
-        error.message.includes(`refuses ${apiKeyName}`) &&
-        !error.message.includes("must-not-be-used")
+      (cause: unknown) =>
+        cause instanceof ExecutionHarnessConfigurationError &&
+        cause.message.includes(`refuses ${apiKeyName}`) &&
+        !cause.message.includes("must-not-be-used")
     );
   });
 }
@@ -197,13 +208,17 @@ test("the adapter contract preserves request, stream, and cancellation semantics
       emit({ delta: "translated", id: "answer", type: "text-delta" });
       emit({ id: "answer", type: "text-end" });
 
+      // eslint-disable-next-line promise/avoid-new -- The fixture models the SDK abort event as a completion promise.
       const done = new Promise<void>((resolve, reject) => {
         if (!abortSignal) {
           resolve();
+
           return;
         }
+
         const rejectAbort = () =>
           reject(abortSignal.reason ?? new Error("cancelled"));
+
         if (abortSignal.aborted) {
           rejectAbort();
         } else {
@@ -240,11 +255,13 @@ test("the adapter contract preserves request, stream, and cancellation semantics
     builtinTools: {},
     async doStart({ abortSignal }) {
       receivedStartSignal = abortSignal;
+
       return session;
     },
     harnessId: "contract-test",
     specificationVersion: "harness-v1",
   };
+
   const adapter: ExecutionHarnessAdapter = {
     harness,
     provider: "contract-test",
@@ -252,12 +269,16 @@ test("the adapter contract preserves request, stream, and cancellation semantics
   };
 
   const startController = new AbortController();
+
+  // SAFETY: This isolated SDK fixture is used only through the methods supplied below; no real session is created.
   const started = await adapter.harness.doStart({
     abortSignal: startController.signal,
   } as never);
+
   assert.equal(receivedStartSignal, startController.signal);
 
   const turnController = new AbortController();
+
   const control = await started.doPromptTurn({
     abortSignal: turnController.signal,
     emit: (part) => streamed.push(part),
@@ -265,9 +286,10 @@ test("the adapter contract preserves request, stream, and cancellation semantics
     skills: [],
     tools: [],
   });
+
   turnController.abort(new Error("cancelled by caller"));
 
-  await assert.rejects(Promise.resolve(control.done), /cancelled by caller/);
+  await assert.rejects(Promise.resolve(control.done), /cancelled by caller/u);
   assert.equal(receivedPrompt, "common request");
   assert.deepEqual(streamed, [
     { id: "answer", type: "text-start" },

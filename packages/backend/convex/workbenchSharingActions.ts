@@ -13,15 +13,18 @@ import type { Id } from "./_generated/dataModel";
 import { action, internalAction } from "./_generated/server";
 
 const DHIS2_WEB_PORT = 8080;
+
 const ROUTE_SYNC_ATTEMPTS = 3;
 
 const getVercelAuth = () => {
   const projectId = process.env.VERCEL_PROJECT_ID;
   const teamId = process.env.VERCEL_TEAM_ID;
   const token = process.env.VERCEL_TOKEN;
+
   if (!(projectId && teamId && token)) {
     throw new Error("Vercel Sandbox credentials are not configured");
   }
+
   return { projectId, teamId, token };
 };
 
@@ -32,15 +35,16 @@ const getSandbox = async (runId: Id<"workbenchRuns">): Promise<Sandbox> =>
     resume: false,
   });
 
-const isMissingSandboxError = (error: unknown): boolean =>
-  error instanceof APIError &&
-  (error.response.status === 404 || error.response.status === 410);
+const isMissingSandboxError = (cause: unknown): boolean =>
+  cause instanceof APIError &&
+  (cause.response.status === 404 || cause.response.status === 410);
 
 const validSharePort = (port: number): void => {
   if (!(Number.isInteger(port) && port >= 1 && port <= 65_535)) {
     throw new Error(`Invalid port: ${port}`);
   }
-  if ((WORKBENCH_SANDBOX_PORTS as readonly number[]).includes(port)) {
+
+  if (WORKBENCH_SANDBOX_PORTS.some((reservedPort) => reservedPort === port)) {
     throw new Error(
       `Port ${port} is reserved by the agent bridge and cannot be shared`
     );
@@ -48,8 +52,9 @@ const validSharePort = (port: number): void => {
 };
 
 const hasAllPorts = (sandbox: Sandbox, ports: number[]): boolean => {
-  const exposed = sandbox.routes.map((route) => route.port);
-  return ports.every((port) => exposed.includes(port));
+  const exposed = new Set(sandbox.routes.map((route) => route.port));
+
+  return ports.every((port) => exposed.has(port));
 };
 
 // Route updates are full-list replacements, so concurrent calls can revert each
@@ -60,14 +65,17 @@ const syncExposedPorts = async (
   satisfied: (sandbox: Sandbox) => boolean
 ): Promise<Sandbox> => {
   let sandbox = await getSandbox(runId);
+
   for (let attempt = 0; attempt < ROUTE_SYNC_ATTEMPTS; attempt += 1) {
     if (satisfied(sandbox)) {
       return sandbox;
     }
+
     const exposed = sandbox.routes.map((route) => route.port);
     await sandbox.update({ ports: desired(exposed) });
     sandbox = await getSandbox(runId);
   }
+
   return sandbox;
 };
 
@@ -79,13 +87,16 @@ export const shareInstance = action({
   },
   handler: async (ctx, args) => {
     const port = args.port ?? DHIS2_WEB_PORT;
+
     const { runId } = await ctx.runQuery(
       internal.workbenchSharing.authorizeShare,
       { turnId: args.turnId, workflowToken: args.workflowToken }
     );
+
     validSharePort(port);
 
     let sandbox: Sandbox;
+
     try {
       sandbox = await syncExposedPorts(
         runId,
@@ -98,13 +109,17 @@ export const shareInstance = action({
           cause: error,
         });
       }
+
       throw error;
     }
+
     if (!hasAllPorts(sandbox, [port])) {
       throw new Error(`Port ${port} could not be exposed on the sandbox`);
     }
+
     const url = sandbox.domain(port);
     const expiresAt = Date.now() + WORKBENCH_SHARE_TTL_MS;
+
     try {
       await ctx.runMutation(internal.workbenchSharing.recordSharedInstance, {
         expiresAt,
@@ -124,8 +139,10 @@ export const shareInstance = action({
       } catch {
         // Sandbox is already gone; nothing to roll back.
       }
+
       throw error;
     }
+
     // A concurrent expiry may have deregistered the route between our port
     // update and the record; re-verify so the URL we just stored is live.
     try {
@@ -139,6 +156,7 @@ export const shareInstance = action({
         throw error;
       }
     }
+
     return { expiresAt, port, url };
   },
 });
@@ -151,10 +169,12 @@ export const unshareInstance = action({
   },
   handler: async (ctx, args) => {
     const port = args.port ?? DHIS2_WEB_PORT;
+
     const { runId } = await ctx.runQuery(
       internal.workbenchSharing.authorizeShare,
       { turnId: args.turnId, workflowToken: args.workflowToken }
     );
+
     validSharePort(port);
 
     try {
@@ -173,6 +193,7 @@ export const unshareInstance = action({
       port,
       runId,
     });
+
     return { port };
   },
 });
@@ -188,16 +209,20 @@ export const expireSharedInstance = internalAction({
       internal.workbenchSharing.shareRecordExpiresAt,
       { port: args.port, runId: args.runId }
     );
+
     if (stored !== args.expiresAt) {
       return;
     }
+
     const removed = await ctx.runMutation(
       internal.workbenchSharing.removeExpiredSharedInstance,
       { expiresAt: args.expiresAt, port: args.port, runId: args.runId }
     );
+
     if (!removed) {
       return;
     }
+
     try {
       await syncExposedPorts(
         args.runId,
@@ -208,16 +233,20 @@ export const expireSharedInstance = internalAction({
       if (!isMissingSandboxError(error)) {
         throw error;
       }
+
       return;
     }
+
     // A re-share may have landed while the route was being removed. Restore it.
     const renewed = await ctx.runQuery(
       internal.workbenchSharing.shareRecordExpiresAt,
       { port: args.port, runId: args.runId }
     );
+
     if (renewed === null) {
       return;
     }
+
     try {
       await syncExposedPorts(
         args.runId,

@@ -1,14 +1,15 @@
 import { z } from "zod";
 
 const namedSchema = z.object({ name: z.string().optional() });
+
 const personSchema = z.object({ displayName: z.string().optional() });
 
 export const adfNodeSchema = z.object({
   attrs: z
     .object({
-      level: z.number().int().nonnegative().optional(),
-      language: z.string().optional(),
       href: z.string().optional(),
+      language: z.string().optional(),
+      level: z.number().int().nonnegative().optional(),
       url: z.string().optional(),
     })
     .optional(),
@@ -18,37 +19,38 @@ export const adfNodeSchema = z.object({
   marks: z
     .array(
       z.object({
-        type: z.string(),
         attrs: z.object({ href: z.string().optional() }).optional(),
+        type: z.string(),
       })
     )
     .optional(),
   text: z.string().optional(),
   type: z.string().optional(),
 });
+
 export type AdfNode = z.infer<typeof adfNodeSchema>;
 
 const attachmentSchema = z.object({
+  content: z.string(),
   filename: z.string(),
   mimeType: z.string(),
   size: z.number(),
-  content: z.string(),
 });
 
 const metadataFieldsSchema = z.object({
   created: z.string(),
-  status: namedSchema.nullish(),
   issuetype: namedSchema.nullish(),
   reporter: personSchema.nullish(),
+  status: namedSchema.nullish(),
   versions: z.array(namedSchema).nullish(),
 });
 
 export const jiraIssueMetadataSchema = z.object({
   fields: metadataFieldsSchema,
 });
+
 export const jiraSearchResponseSchema = z.object({
   isLast: z.boolean(),
-  nextPageToken: z.string().optional(),
   issues: z.array(
     z.object({
       key: z.string(),
@@ -57,17 +59,19 @@ export const jiraSearchResponseSchema = z.object({
         .extend({ summary: z.string() }),
     })
   ),
+  nextPageToken: z.string().optional(),
 });
+
 export const jiraProjectStatusesSchema = z.array(
   z.object({
     name: z.string(),
     statuses: z.array(z.object({ name: z.string() })),
   })
 );
+
 export const jiraComponentsSchema = z.array(z.object({ name: z.string() }));
 
 export const jiraIssueDetailsSchema = z.object({
-  key: z.string(),
   fields: metadataFieldsSchema.extend({
     summary: z.string(),
     attachment: z.array(attachmentSchema).nullish(),
@@ -82,6 +86,7 @@ export const jiraIssueDetailsSchema = z.object({
       })
       .nullish(),
   }),
+  key: z.string(),
   renderedFields: z
     .object({
       description: z.string().nullish(),
@@ -93,7 +98,6 @@ export const jiraIssueDetailsSchema = z.object({
 });
 
 export const jiraAgentIssueSchema = z.object({
-  key: z.string(),
   fields: z.object({
     summary: z.string(),
     description: adfNodeSchema.nullish(),
@@ -113,5 +117,7 @@ export const jiraAgentIssueSchema = z.object({
       })
       .nullish(),
   }),
+  key: z.string(),
 });
+
 export type JiraIssue = z.infer<typeof jiraAgentIssueSchema>;

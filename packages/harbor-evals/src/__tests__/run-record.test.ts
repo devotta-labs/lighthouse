@@ -52,6 +52,7 @@ test("preserves legacy comparison data for replay compatibility", () => {
     hardMismatches: 0,
     rows: ["overall: expected reproduced, got reproduced ✓"],
   };
+
   const parsed = workflowRunRecordSchema.parse({
     comparison,
     jiraKey: "DHIS2-21870",

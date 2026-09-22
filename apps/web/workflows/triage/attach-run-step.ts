@@ -1,12 +1,13 @@
 import { api } from "@workspace/backend/convex/_generated/api";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { getWorkflowMetadata } from "workflow";
+
 import { convexClient } from "@/lib/convex";
 
-export async function attachTriageWorkflow(
+export const attachTriageWorkflow = async (
   convexRunId: Id<"triageRuns">,
   workflowToken: string
-): Promise<void> {
+): Promise<void> => {
   "use step";
 
   const { workflowRunId } = getWorkflowMetadata();
@@ -15,4 +16,4 @@ export async function attachTriageWorkflow(
     workflowRunId,
     workflowToken,
   });
-}
+};

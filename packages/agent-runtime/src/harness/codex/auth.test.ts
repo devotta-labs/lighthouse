@@ -8,14 +8,17 @@ import type {
 
 import { provisionCodexAuth, withCodexAuthCheckpoint } from "./auth.ts";
 
-function createSandbox(initialAuth?: string) {
+const createSandbox = (initialAuth?: string) => {
   const files = new Map<string, string>();
   const events: string[] = [];
   const authPath = "/home/test/.codex/auth.json";
+
   if (initialAuth) {
     files.set(authPath, initialAuth);
   }
 
+  // SAFETY: This isolated SDK fixture is used only through the methods supplied below; no real session is created.
+  /* eslint-disable anti-slop/no-chained-type-assertions -- SDK private state cannot be constructed in this isolated fixture; every exercised method is supplied. */
   const session = {
     defaultWorkingDirectory: "/workspace",
     async destroy() {
@@ -36,6 +39,7 @@ function createSandbox(initialAuth?: string) {
       if (command === 'printf "%s" "$HOME"') {
         return { exitCode: 0, stderr: "", stdout: "/home/test" };
       }
+
       return { exitCode: 0, stderr: "", stdout: "" };
     },
     async stop() {
@@ -45,21 +49,20 @@ function createSandbox(initialAuth?: string) {
       files.set(path, content);
     },
   } as unknown as HarnessV1NetworkSandboxSession;
+  /* eslint-enable anti-slop/no-chained-type-assertions */
 
   return { authPath, events, files, session };
-}
+};
 
-function providerFor(
+const providerFor = (
   session: HarnessV1NetworkSandboxSession
-): HarnessV1SandboxProvider {
-  return {
-    async createSession() {
-      return session;
-    },
-    providerId: "test",
-    specificationVersion: "harness-sandbox-v1",
-  };
-}
+): HarnessV1SandboxProvider => ({
+  async createSession() {
+    return session;
+  },
+  providerId: "test",
+  specificationVersion: "harness-sandbox-v1",
+});
 
 test("provisions auth.json once without overwriting a resumed sandbox", async () => {
   const { session, files, authPath } = createSandbox();
@@ -78,6 +81,7 @@ test("provisions auth.json once without overwriting a resumed sandbox", async ()
 
 test("checkpoints auth.json before destroying the sandbox", async () => {
   const { session, events } = createSandbox("refreshed");
+
   const provider = withCodexAuthCheckpoint(
     providerFor(session),
     async (authJson) => {
@@ -93,6 +97,7 @@ test("checkpoints auth.json before destroying the sandbox", async () => {
 
 test("stops rather than destroys when checkpointing fails", async () => {
   const { session, events } = createSandbox("refreshed");
+
   const provider = withCodexAuthCheckpoint(providerFor(session), async () => {
     throw new Error("checkpoint failed");
   });
@@ -100,7 +105,7 @@ test("stops rather than destroys when checkpointing fails", async () => {
   const wrapped = await provider.createSession();
   await assert.rejects(
     Promise.resolve(wrapped.destroy?.()),
-    /checkpoint failed/
+    /checkpoint failed/u
   );
 
   assert.deepEqual(events, ["stop"]);
@@ -108,6 +113,7 @@ test("stops rather than destroys when checkpointing fails", async () => {
 
 test("checkpoints auth without destroying a borrowed sandbox", async () => {
   const { session, events } = createSandbox("refreshed");
+
   const provider = withCodexAuthCheckpoint(
     providerFor(session),
     async (authJson) => {
@@ -124,6 +130,7 @@ test("checkpoints auth without destroying a borrowed sandbox", async () => {
 
 test("leaves a borrowed sandbox running when checkpointing fails", async () => {
   const { session, events } = createSandbox("refreshed");
+
   const provider = withCodexAuthCheckpoint(
     providerFor(session),
     async () => {
@@ -135,7 +142,7 @@ test("leaves a borrowed sandbox running when checkpointing fails", async () => {
   const wrapped = await provider.createSession();
   await assert.rejects(
     Promise.resolve(wrapped.destroy?.()),
-    /checkpoint failed/
+    /checkpoint failed/u
   );
 
   assert.deepEqual(events, []);

@@ -27,51 +27,62 @@ export interface TailWorkflowRunOptions {
 
 export type WorkflowRunResult = z.infer<typeof workflowRunResultSchema>;
 
-export function resolveAppUrl(): string {
-  return (process.env.TRIAGE_APP_URL ?? DEFAULT_APP_URL).replace(/\/+$/, "");
-}
+export const resolveAppUrl = (): string =>
+  (process.env.TRIAGE_APP_URL ?? DEFAULT_APP_URL).replace(/\/+$/u, "");
 
-export function triageRunUrl(
+export const triageRunUrl = (
   appUrl: string,
   jiraKey: string,
   convexRunId: string
-): string {
-  return `${appUrl}/triage/${encodeURIComponent(jiraKey)}/runs/${encodeURIComponent(convexRunId)}`;
-}
+): string =>
+  `${appUrl}/triage/${encodeURIComponent(jiraKey)}/runs/${encodeURIComponent(convexRunId)}`;
 
-export async function requestApp(
+export const requestApp = async (
   ...args: Parameters<typeof fetch>
-): Promise<Response> {
+): Promise<Response> => {
   try {
     const [input, init] = args;
+
     const headers = new Headers(
       input instanceof Request ? input.headers : undefined
     );
-    new Headers(init?.headers).forEach((value, key) => {
+
+    for (const [key, value] of new Headers(init?.headers)) {
       headers.set(key, value);
-    });
+    }
+
     return await fetch(input, { ...init, headers });
-  } catch (cause) {
+  } catch (error) {
     throw new Error(
       `Could not reach the triage app at ${String(args[0])}. Start it with \`pnpm dev\` or point TRIAGE_APP_URL at a running deployment.`,
-      { cause }
+      { cause: error }
     );
   }
-}
+};
 
-function jsonErrorField(body: string): string | undefined {
+const jsonErrorField = (body: string): string | undefined => {
   try {
     const parsed = errorResponseSchema.safeParse(JSON.parse(body));
+
     return parsed.success ? parsed.data.error : undefined;
-  } catch {}
-}
+  } catch {
+    // A non-JSON response has no structured error field.
+  }
+};
 
-async function responseError(response: Response): Promise<string> {
-  const body = await response.text().catch(() => "");
+const responseError = async (response: Response): Promise<string> => {
+  const body = await (async () => {
+    try {
+      return await response.text();
+    } catch {
+      return "";
+    }
+  })();
+
   return jsonErrorField(body) ?? (body || response.statusText);
-}
+};
 
-export async function startWorkflowRun({
+export const startWorkflowRun = async ({
   appUrl,
   jiraKey,
   harness,
@@ -83,13 +94,16 @@ export async function startWorkflowRun({
   harness: ExecutionHarnessProvider;
   sandboxName?: string;
   apiKey?: string;
-}): Promise<StartedWorkflowRun> {
+}): Promise<StartedWorkflowRun> => {
+  const headers = new Headers({ "content-type": "application/json" });
+
+  if (apiKey) {
+    headers.set("x-api-key", apiKey);
+  }
+
   const response = await requestApp(`${appUrl}/api/triage/runs`, {
     body: JSON.stringify({ harness, jiraKey, sandboxName }),
-    headers: {
-      "content-type": "application/json",
-      ...(apiKey ? { "x-api-key": apiKey } : {}),
-    },
+    headers,
     method: "POST",
   });
 
@@ -100,28 +114,32 @@ export async function startWorkflowRun({
   }
 
   const parsed = startedWorkflowRunSchema.safeParse(await response.json());
+
   if (!parsed.success) {
     throw new Error(`The triage app did not return run ids for ${jiraKey}`, {
       cause: parsed.error,
     });
   }
-  return parsed.data;
-}
 
-export async function tailWorkflowRun({
+  return parsed.data;
+};
+
+export const tailWorkflowRun = async ({
   appUrl,
   workflowRunId,
   apiKey,
   startIndex = 0,
   abortSignal,
-}: TailWorkflowRunOptions): Promise<ReadableStream<TriageUIMessageChunk>> {
+}: TailWorkflowRunOptions): Promise<ReadableStream<TriageUIMessageChunk>> => {
   const transport = new WorkflowChatTransport<TriageUIMessage>({
     api: `${appUrl}/api/triage/runs`,
     fetch: (input, init) => {
       const headers = new Headers(init?.headers);
+
       if (apiKey) {
         headers.set("x-api-key", apiKey);
       }
+
       return requestApp(input, { ...init, headers });
     },
   });
@@ -137,9 +155,9 @@ export async function tailWorkflowRun({
   }
 
   return stream;
-}
+};
 
-export async function fetchWorkflowRunResult({
+export const fetchWorkflowRunResult = async ({
   appUrl,
   workflowRunId,
   apiKey,
@@ -147,22 +165,24 @@ export async function fetchWorkflowRunResult({
   appUrl: string;
   workflowRunId: string;
   apiKey?: string;
-}): Promise<WorkflowRunResult> {
+}): Promise<WorkflowRunResult> => {
   const response = await requestApp(
     `${appUrl}/api/triage/runs/${workflowRunId}/result`,
     { headers: apiKey ? { "x-api-key": apiKey } : undefined }
   );
+
   if (!response.ok) {
     throw new Error(
       `Reading workflow result ${workflowRunId} failed (${response.status}): ${await responseError(response)}`
     );
   }
+
   return workflowRunResultSchema.parse(await response.json());
-}
+};
 
 export type TriageRunRecord = z.infer<typeof triageRunRecordSchema>;
 
-export async function fetchTriageRunRecord({
+export const fetchTriageRunRecord = async ({
   appUrl,
   convexRunId,
   apiKey,
@@ -170,15 +190,17 @@ export async function fetchTriageRunRecord({
   appUrl: string;
   convexRunId: string;
   apiKey?: string;
-}): Promise<TriageRunRecord> {
+}): Promise<TriageRunRecord> => {
   const response = await requestApp(
     `${appUrl}/api/triage/runs/${convexRunId}`,
     { headers: apiKey ? { "x-api-key": apiKey } : undefined }
   );
+
   if (!response.ok) {
     throw new Error(
       `Reading triage run ${convexRunId} failed (${response.status}): ${await responseError(response)}`
     );
   }
+
   return triageRunRecordSchema.parse(await response.json());
-}
+};

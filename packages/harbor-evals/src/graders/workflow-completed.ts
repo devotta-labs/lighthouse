@@ -1,12 +1,14 @@
 import { binaryResult } from "./result.ts";
 import type { Grader } from "./types.ts";
 
-export function workflowCompleted(): Grader {
-  return ({ record }) => {
+export const workflowCompleted =
+  (): Grader =>
+  ({ record }) => {
     const completed =
       record.runStatus === "succeeded" &&
       record.result !== null &&
       record.result !== undefined;
+
     return binaryResult({
       gate: true,
       id: "workflow_completed",
@@ -15,4 +17,3 @@ export function workflowCompleted(): Grader {
       weight: 0,
     });
   };
-}

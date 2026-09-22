@@ -1,8 +1,21 @@
 {
   "name": "@workspace/backend",
   "version": "0.0.0",
-  "type": "module",
   "private": true,
+  "type": "module",
+  "exports": {
+    "./convex/_generated/api": "./convex/_generated/api.js",
+    "./convex/_generated/dataModel": "./convex/_generated/dataModel.d.ts",
+    "./constants": "./src/constants.ts",
+    "./workbench": "./src/workbench.ts",
+    "./client": "./src/client.ts",
+    "./validation": "./src/validation.ts",
+    "./triage-schemas": "./src/triage-schemas.ts",
+    "./verifier-rubric": "./src/verifier-rubric.ts",
+    "./verifier-verdict": "./src/verifier-verdict.ts",
+    "./jira": "./src/jira.ts",
+    "./resume-state": "./src/resume-state.ts"
+  },
   "scripts": {
     "codex:credential": "node scripts/put-codex-credential.mjs",
     "dev": "pnpm --dir ../../apps/web exec convex dev",
@@ -28,18 +41,5 @@
     "typescript": "^5.9.3",
     "vite": "^8.2.2",
     "vitest": "^4.1.11"
-  },
-  "exports": {
-    "./convex/_generated/api": "./convex/_generated/api.js",
-    "./convex/_generated/dataModel": "./convex/_generated/dataModel.d.ts",
-    "./constants": "./src/constants.ts",
-    "./workbench": "./src/workbench.ts",
-    "./client": "./src/client.ts",
-    "./validation": "./src/validation.ts",
-    "./triage-schemas": "./src/triage-schemas.ts",
-    "./verifier-rubric": "./src/verifier-rubric.ts",
-    "./verifier-verdict": "./src/verifier-verdict.ts",
-    "./jira": "./src/jira.ts",
-    "./resume-state": "./src/resume-state.ts"
   }
 }

@@ -2,28 +2,33 @@ import { v } from "convex/values";
 
 import { WORKBENCH_IDLE_STOP_LEASE_MS } from "../src/workbench";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation, internalQuery } from "./_generated/server";
 
 const CLEANUP_RETRY_DELAY_MS = 5 * 60 * 1000;
+
 const CLEANUP_BATCH_SIZE = 20;
+
 const LEGACY_SECRET_BATCH_SIZE = 50;
+
 const ABANDONED_UPLOAD_RETENTION_MS = 24 * 60 * 60 * 1000;
+
 const UPLOAD_CLEANUP_BATCH_SIZE = 20;
 
-async function releaseCredential(
+const releaseCredential = async (
   ctx: Pick<MutationCtx, "db">,
   runId: Id<"workbenchRuns">
-): Promise<void> {
+): Promise<void> => {
   const lease = await ctx.db
     .query("codexCredentials")
     .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", runId))
     .first();
+
   if (lease) {
     await ctx.db.patch(lease._id, { leasedByRunId: undefined });
   }
-}
+};
 
 export const claimIdleStop = internalMutation({
   args: {
@@ -33,12 +38,14 @@ export const claimIdleStop = internalMutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
+
     const canRecover = Boolean(
       run?.cleanupKind === "stop" &&
-        run.cleanupStartedAt !== undefined &&
-        args.recoverBefore !== undefined &&
-        run.cleanupStartedAt <= args.recoverBefore
+      run.cleanupStartedAt !== undefined &&
+      args.recoverBefore !== undefined &&
+      run.cleanupStartedAt <= args.recoverBefore
     );
+
     if (
       !(
         run &&
@@ -49,20 +56,26 @@ export const claimIdleStop = internalMutation({
     ) {
       return null;
     }
+
     const sharedUntil = Math.max(
       0,
       ...(run.sharedInstances ?? []).map((instance) => instance.expiresAt)
     );
+
     if (sharedUntil > Date.now()) {
       const deferredId = await ctx.scheduler.runAfter(
         sharedUntil - Date.now(),
         internal.workbenchLifecycleActions.stopIdleSandbox,
         { idleSince: args.idleSince, runId: args.runId }
       );
+
       await ctx.db.patch(args.runId, { idleStopScheduledId: deferredId });
+
       return null;
     }
+
     const cleanupStartedAt = Date.now();
+
     const watchdogId = await ctx.scheduler.runAfter(
       WORKBENCH_IDLE_STOP_LEASE_MS,
       internal.workbenchLifecycleActions.stopIdleSandbox,
@@ -72,12 +85,14 @@ export const claimIdleStop = internalMutation({
         runId: args.runId,
       }
     );
+
     await ctx.db.patch(args.runId, {
       cleanupError: undefined,
       cleanupKind: "stop",
       cleanupStartedAt,
       idleStopScheduledId: watchdogId,
     });
+
     return cleanupStartedAt;
   },
 });
@@ -91,6 +106,7 @@ export const finishIdleStop = internalMutation({
   },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
+
     if (
       !(
         run &&
@@ -101,18 +117,24 @@ export const finishIdleStop = internalMutation({
     ) {
       return;
     }
+
     if (run.idleStopScheduledId) {
-      await ctx.scheduler
-        .cancel(run.idleStopScheduledId)
-        .catch(() => undefined);
+      try {
+        await ctx.scheduler.cancel(run.idleStopScheduledId);
+      } catch {
+        // Cleanup is best effort; the caller handles the primary failure.
+      }
     }
+
     const queued = await ctx.db
       .query("workbenchTurns")
       .withIndex("by_runId_and_status_and_index", (q) =>
         q.eq("runId", args.runId).eq("status", "queued")
       )
       .first();
+
     let retryId: Id<"_scheduled_functions"> | undefined;
+
     if (args.error && !queued) {
       retryId = await ctx.scheduler.runAfter(
         CLEANUP_RETRY_DELAY_MS,
@@ -120,16 +142,23 @@ export const finishIdleStop = internalMutation({
         { idleSince: args.idleSince, runId: args.runId }
       );
     }
+
     if (!(args.error || queued)) {
       await releaseCredential(ctx, args.runId);
     }
-    await ctx.db.patch(args.runId, {
+
+    const patch: Partial<Doc<"workbenchRuns">> = {
       cleanupError: args.error?.slice(0, 4000),
       cleanupKind: undefined,
       cleanupStartedAt: undefined,
       idleStopScheduledId: retryId,
-      ...(queued ? { status: "queued" as const } : {}),
-    });
+    };
+
+    if (queued) {
+      patch.status = "queued";
+    }
+
+    await ctx.db.patch(args.runId, patch);
   },
 });
 
@@ -142,6 +171,7 @@ export const staleIdleRuns = internalQuery({
         q.eq("status", "idle").lt("lastTurnFinishedAt", args.cutoff)
       )
       .take(CLEANUP_BATCH_SIZE * 2);
+
     return candidates
       .filter((candidate) => !candidate.cleanupKind)
       .slice(0, CLEANUP_BATCH_SIZE);
@@ -172,6 +202,7 @@ export const claimExpiredRun = internalMutation({
   args: { cutoff: v.number(), runId: v.id("workbenchRuns") },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
+
     if (
       !(
         run &&
@@ -183,11 +214,15 @@ export const claimExpiredRun = internalMutation({
     ) {
       return false;
     }
+
     if (run.idleStopScheduledId) {
-      await ctx.scheduler
-        .cancel(run.idleStopScheduledId)
-        .catch(() => undefined);
+      try {
+        await ctx.scheduler.cancel(run.idleStopScheduledId);
+      } catch {
+        // Cleanup is best effort; the caller handles the primary failure.
+      }
     }
+
     await ctx.db.patch(args.runId, {
       cleanupError: undefined,
       cleanupKind: "delete",
@@ -199,6 +234,7 @@ export const claimExpiredRun = internalMutation({
       status: "ended",
       workflowCapabilityHash: undefined,
     });
+
     return true;
   },
 });
@@ -207,12 +243,15 @@ export const finishDelete = internalMutation({
   args: { error: v.optional(v.string()), runId: v.id("workbenchRuns") },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
+
     if (run?.cleanupKind !== "delete") {
       return;
     }
+
     if (!args.error) {
       await releaseCredential(ctx, args.runId);
     }
+
     await ctx.db.patch(
       args.runId,
       args.error
@@ -236,6 +275,7 @@ export const clearLegacySecrets = internalMutation({
       cursor: args.cursor,
       numItems: LEGACY_SECRET_BATCH_SIZE,
     });
+
     for (const run of page.page) {
       if (
         run.codexAuthJson !== undefined ||
@@ -251,6 +291,7 @@ export const clearLegacySecrets = internalMutation({
         });
       }
     }
+
     if (!page.isDone) {
       await ctx.scheduler.runAfter(
         0,
@@ -258,6 +299,7 @@ export const clearLegacySecrets = internalMutation({
         { cursor: page.continueCursor }
       );
     }
+
     return null;
   },
 });
@@ -268,25 +310,34 @@ export const cleanupAbandonedUploads = internalMutation({
   args: { status: abandonedUploadStatus },
   handler: async (ctx, args): Promise<null> => {
     const cutoff = Date.now() - ABANDONED_UPLOAD_RETENTION_MS;
+
     const uploads = await ctx.db
       .query("workbenchUploads")
       .withIndex("by_status_and_createdAt", (q) =>
         q.eq("status", args.status).lt("createdAt", cutoff)
       )
       .take(UPLOAD_CLEANUP_BATCH_SIZE);
+
     for (const upload of uploads) {
       if (upload.storageId) {
         await ctx.storage.delete(upload.storageId);
       }
+
       await ctx.db.delete(upload._id);
     }
 
-    const nextStatus =
-      uploads.length === UPLOAD_CLEANUP_BATCH_SIZE
-        ? args.status
-        : args.status === "pending"
-          ? "ready"
-          : null;
+    const nextStatus = (() => {
+      if (uploads.length === UPLOAD_CLEANUP_BATCH_SIZE) {
+        return args.status;
+      }
+
+      if (args.status === "pending") {
+        return "ready";
+      }
+
+      return null;
+    })();
+
     if (nextStatus) {
       await ctx.scheduler.runAfter(
         0,
@@ -294,6 +345,7 @@ export const cleanupAbandonedUploads = internalMutation({
         { status: nextStatus }
       );
     }
+
     return null;
   },
 });

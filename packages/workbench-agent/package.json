@@ -1,8 +1,8 @@
 {
   "name": "@workspace/workbench-agent",
   "version": "0.0.0",
-  "type": "module",
   "private": true,
+  "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },

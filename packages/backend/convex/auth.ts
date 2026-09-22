@@ -1,7 +1,9 @@
 import { apiKey } from "@better-auth/api-key";
-import { createClient, type GenericCtx } from "@convex-dev/better-auth";
+import type { GenericCtx } from "@convex-dev/better-auth";
+import { createClient } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
-import { type BetterAuthOptions, betterAuth } from "better-auth/minimal";
+import type { BetterAuthOptions } from "better-auth/minimal";
+import { betterAuth } from "better-auth/minimal";
 import { admin } from "better-auth/plugins/admin";
 
 import { components } from "./_generated/api";
@@ -11,6 +13,7 @@ import authConfig from "./auth.config";
 import authSchema from "./betterAuth/schema";
 
 export const HARBOR_API_KEY_CONFIG_ID = "harbor";
+
 export const HARBOR_API_KEY_PERMISSIONS = {
   triage: ["start", "read"],
 } as const;
@@ -20,26 +23,27 @@ interface AuthEnvironment {
   siteUrl: string;
 }
 
-function authEnvironment(): AuthEnvironment {
+const authEnvironment = (): AuthEnvironment => {
   const siteUrl = env.SITE_URL;
   const secret = env.BETTER_AUTH_SECRET;
 
   if (!siteUrl) {
     throw new Error("SITE_URL is not configured in Convex");
   }
+
   if (!secret) {
     throw new Error("BETTER_AUTH_SECRET is not configured in Convex");
   }
 
   return { secret, siteUrl };
-}
+};
 
 export const authComponent = createClient<DataModel, typeof authSchema>(
   components.betterAuth,
   { local: { schema: authSchema } }
 );
 
-export function createAuthOptions(
+export const createAuthOptions = (
   ctx: GenericCtx<DataModel>,
   {
     allowSignUp = false,
@@ -51,7 +55,7 @@ export function createAuthOptions(
     allowSignUp?: boolean;
     environment?: AuthEnvironment;
   } = {}
-) {
+) => {
   const { siteUrl, secret } = environment;
 
   return {
@@ -85,24 +89,22 @@ export function createAuthOptions(
     ],
     secret,
   } satisfies BetterAuthOptions;
-}
+};
 
-export function createAuth(ctx: GenericCtx<DataModel>) {
-  return betterAuth(
+export const createAuth = (ctx: GenericCtx<DataModel>) =>
+  betterAuth(
     createAuthOptions(ctx, {
       allowSignUp: false,
       environment: authEnvironment(),
     })
   );
-}
 
-export function createSeedAuth(ctx: GenericCtx<DataModel>) {
-  return betterAuth(
+export const createSeedAuth = (ctx: GenericCtx<DataModel>) =>
+  betterAuth(
     createAuthOptions(ctx, {
       allowSignUp: true,
       environment: authEnvironment(),
     })
   );
-}
 
 export const { getAuthUser } = authComponent.clientApi();

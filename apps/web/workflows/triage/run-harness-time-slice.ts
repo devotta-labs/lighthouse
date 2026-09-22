@@ -1,10 +1,11 @@
-import {
-  type HarnessWorkflowAgent,
-  type HarnessWorkflowState,
-  type HarnessWorkflowStreamResult,
-  type RunHarnessAgentTimeSliceOptions,
-  runHarnessAgentTimeSlice,
+import type {
+  HarnessWorkflowAgent,
+  HarnessWorkflowState,
+  HarnessWorkflowStreamResult,
+  RunHarnessAgentTimeSliceOptions,
 } from "@ai-sdk/workflow-harness";
+import { runHarnessAgentTimeSlice } from "@ai-sdk/workflow-harness";
+import { z } from "zod";
 
 type RunHarnessTimeSliceOptions = Omit<
   RunHarnessAgentTimeSliceOptions,
@@ -13,29 +14,31 @@ type RunHarnessTimeSliceOptions = Omit<
   agent: HarnessWorkflowAgent;
 };
 
-function captureStreamError(
+const captureStreamError = (
   agent: HarnessWorkflowAgent,
   captureError: (error: string) => void
-): HarnessWorkflowAgent {
+): HarnessWorkflowAgent => {
   const observe = (
     result: HarnessWorkflowStreamResult
   ): HarnessWorkflowStreamResult => ({
     finishReason: result.finishReason,
-    totalUsage: result.totalUsage,
     toUIMessageStream: () =>
       result.toUIMessageStream().pipeThrough(
         new TransformStream({
           transform(chunk, controller) {
             if (chunk.type === "error") {
-              const { errorText } = chunk;
-              if (typeof errorText === "string" && errorText.length > 0) {
-                captureError(errorText);
+              const errorText = z.string().safeParse(chunk.errorText);
+
+              if (errorText.success && errorText.data.length > 0) {
+                captureError(errorText.data);
               }
             }
+
             controller.enqueue(chunk);
           },
         })
       ),
+    totalUsage: result.totalUsage,
   });
 
   return {
@@ -44,18 +47,19 @@ function captureStreamError(
     createSession: (options) => agent.createSession(options),
     stream: async (options) => observe(await agent.stream(options)),
   };
-}
+};
 
 /**
  * Surfaces the underlying harness error text. The upstream runner collapses
  * stream errors to a generic message, so the real `errorText` is captured
  * while it flows through and written back onto the failed state.
  */
-export async function runHarnessTimeSlice(
+export const runHarnessTimeSlice = async (
   options: RunHarnessTimeSliceOptions
-): Promise<HarnessWorkflowState> {
+): Promise<HarnessWorkflowState> => {
   const { agent, ...timeSliceOptions } = options;
   let harnessError: string | undefined;
+
   const state = await runHarnessAgentTimeSlice({
     ...timeSliceOptions,
     agent: captureStreamError(agent, (error) => {
@@ -68,4 +72,4 @@ export async function runHarnessTimeSlice(
   }
 
   return state;
-}
+};

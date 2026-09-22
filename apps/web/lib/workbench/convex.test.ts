@@ -21,14 +21,17 @@ it("uploads artifacts through the capability endpoint without accepting a storag
       "Bearer workflow-secret"
     );
     assert.deepEqual(
-      new Uint8Array(init?.body as Uint8Array),
+      // SAFETY: This synthetic ID stays inside the test double and is never sent to Convex.
+      init?.body,
       new Uint8Array([1, 2, 3])
     );
+
     return Response.json({ artifactId: "artifact-1" }, { status: 201 });
   };
 
   try {
     const artifactId = await workbenchRunSink(
+      // SAFETY: This synthetic ID stays inside the test double and is never sent to Convex.
       "turn-1" as Id<"workbenchTurns">,
       "workflow-secret"
     ).uploadArtifact({
@@ -37,9 +40,11 @@ it("uploads artifacts through the capability endpoint without accepting a storag
       fileName: "audit.json",
       fileType: "application/json",
     });
+
     assert.equal(artifactId, "artifact-1");
   } finally {
     globalThis.fetch = originalFetch;
+
     if (originalSiteUrl === undefined) {
       delete process.env.NEXT_PUBLIC_CONVEX_SITE_URL;
     } else {

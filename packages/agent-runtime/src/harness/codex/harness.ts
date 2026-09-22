@@ -1,4 +1,5 @@
-import { type CodexHarnessSettings, createCodex } from "@ai-sdk/harness-codex";
+import type { CodexHarnessSettings } from "@ai-sdk/harness-codex";
+import { createCodex } from "@ai-sdk/harness-codex";
 import { z } from "zod";
 
 import {
@@ -31,10 +32,10 @@ const subscriptionBillingOnly = (name: string) =>
     })
   );
 
-export function resolveCodexHarnessConfig(
+export const resolveCodexHarnessConfig = (
   environment: Environment,
   variables: HarnessEnvironmentVariables
-): CodexExecutionHarnessConfig {
+): CodexExecutionHarnessConfig => {
   const parsed = parseHarnessEnvironment(
     z.object({
       aiGatewayApiKey: subscriptionBillingOnly("AI_GATEWAY_API_KEY"),
@@ -51,36 +52,38 @@ export function resolveCodexHarnessConfig(
       reasoningEffort: environment[variables.reasoningEffort],
     }
   );
-  return {
+
+  const config: CodexExecutionHarnessConfig = {
     provider: "codex",
-    ...(parsed.model ? { model: parsed.model } : {}),
     reasoningEffort: parsed.reasoningEffort,
   };
-}
 
-export function toCodexHarnessSettings(
-  config: CodexExecutionHarnessConfig
-): CodexHarnessSettings {
-  return {
-    // An explicit empty auth environment prevents the upstream adapter from
-    // auto-detecting API keys, custom OpenAI endpoints, or AI Gateway
-    // credentials on the host. Subscription auth is provisioned as
-    // CODEX_HOME/auth.json in the sandbox.
-    auth: {},
-    reasoningEffort: config.reasoningEffort,
-  };
-}
+  if (parsed.model) {
+    return { ...config, model: parsed.model };
+  }
 
-export function createCodexHarnessAdapter(
+  return config;
+};
+
+export const toCodexHarnessSettings = (
   config: CodexExecutionHarnessConfig
-): ExecutionHarnessAdapter<CodexHarness> {
-  return {
-    harness: createCodex(toCodexHarnessSettings(config)),
-    model: config.model ?? DEFAULT_CODEX_MODEL,
-    provider: config.provider,
-    sandboxEnvironment: {},
-  };
-}
+): CodexHarnessSettings => ({
+  // An explicit empty auth environment prevents the upstream adapter from
+  // auto-detecting API keys, custom OpenAI endpoints, or AI Gateway
+  // credentials on the host. Subscription auth is provisioned as
+  // CODEX_HOME/auth.json in the sandbox.
+  auth: {},
+  reasoningEffort: config.reasoningEffort,
+});
+
+export const createCodexHarnessAdapter = (
+  config: CodexExecutionHarnessConfig
+): ExecutionHarnessAdapter<CodexHarness> => ({
+  harness: createCodex(toCodexHarnessSettings(config)),
+  model: config.model ?? DEFAULT_CODEX_MODEL,
+  provider: config.provider,
+  sandboxEnvironment: {},
+});
 
 export const codexExecutionHarness: ExecutionHarnessDefinition<
   CodexExecutionHarnessConfig,

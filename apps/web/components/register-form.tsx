@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { z } from "zod";
+
 import { useAppForm } from "@/components/app-form";
 import { authClient } from "@/lib/auth-client";
 
@@ -14,20 +15,23 @@ const registerSchema = z.object({
   email: z.email("Check the email address and try again."),
   password: z.string().min(8, "Choose a password with at least 8 characters."),
 });
+
 const defaultRegisterValues: z.input<typeof registerSchema> = {
   email: "",
   password: "",
 };
 
-export function RegisterForm({
+export const RegisterForm = ({
   className,
   ...props
-}: React.ComponentProps<"form">) {
+}: React.ComponentProps<"form">) => {
   const router = useRouter();
+
   const form = useAppForm({
     defaultValues: defaultRegisterValues,
     onSubmit: async ({ formApi, value }) => {
       let signUpResult: Awaited<ReturnType<typeof authClient.signUp.email>>;
+
       try {
         signUpResult = await authClient.signUp.email({
           email: value.email,
@@ -38,6 +42,7 @@ export function RegisterForm({
       } catch (caughtError) {
         const message =
           "We couldn’t create your account. Check your connection and try again.";
+
         formApi.setErrorMap({
           onSubmit: { fields: {}, form: message },
         });
@@ -45,12 +50,18 @@ export function RegisterForm({
       }
 
       if (signUpResult.error) {
-        const message =
-          signUpResult.error.status === 422
-            ? "Looks like you already have an account. Sign in instead."
-            : signUpResult.error.status === 429
-              ? "Too many attempts. Wait a moment and try again."
-              : "We couldn’t create your account. Please try again.";
+        const message = (() => {
+          if (signUpResult.error.status === 422) {
+            return "Looks like you already have an account. Sign in instead." as const;
+          }
+
+          if (signUpResult.error.status === 429) {
+            return "Too many attempts. Wait a moment and try again." as const;
+          }
+
+          return "We couldn’t create your account. Please try again." as const;
+        })();
+
         formApi.setErrorMap({
           onSubmit: { fields: {}, form: message },
         });
@@ -66,10 +77,12 @@ export function RegisterForm({
 
         if (signInResult.error) {
           router.replace("/login");
+
           return;
         }
       } catch {
         router.replace("/login");
+
         return;
       }
 
@@ -82,17 +95,18 @@ export function RegisterForm({
     },
   });
 
-  async function handleRegisterSubmit(
+  const handleRegisterSubmit = async (
     event: FormEvent<HTMLFormElement>
-  ): Promise<void> {
+  ): Promise<void> => {
     event.preventDefault();
     event.stopPropagation();
+
     try {
       await form.handleSubmit();
     } catch {
       // The submit handler has already stored the failure in the form error map.
     }
-  }
+  };
 
   return (
     <form
@@ -104,8 +118,8 @@ export function RegisterForm({
       <form.AppForm>
         <FieldGroup>
           <div className="flex flex-col items-center gap-1 text-center">
-            <h1 className="font-bold text-2xl">Create your account</h1>
-            <p className="text-balance text-muted-foreground text-sm">
+            <h1 className="text-2xl font-bold">Create your account</h1>
+            <p className="text-muted-foreground text-sm text-balance">
               A couple of details and you’re in.
             </p>
           </div>
@@ -136,10 +150,10 @@ export function RegisterForm({
               submittingLabel="Setting things up…"
             />
           </Field>
-          <p className="text-center text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-center text-sm">
             Already have an account?{" "}
             <Link
-              className="font-medium text-foreground underline-offset-4 hover:underline"
+              className="text-foreground font-medium underline-offset-4 hover:underline"
               href="/login"
             >
               Sign in
@@ -149,4 +163,4 @@ export function RegisterForm({
       </form.AppForm>
     </form>
   );
-}
+};

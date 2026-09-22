@@ -27,37 +27,35 @@ const moments = [
   },
 ] as const;
 
-export function TourStep({
+export const TourStep = ({
   onBack,
   onContinue,
 }: {
   onBack: () => void;
   onContinue: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-8">
-      <StepHeader
-        description="Three steps from problem to answer."
-        title="Here’s how it works"
-      />
-      <div className="flex flex-col gap-3">
-        {moments.map((moment, index) => (
-          <StepItem delay={0.1 + index * 0.06} key={moment.title}>
-            <div className="flex items-start gap-3 border border-border p-3.5">
-              <div className="flex size-8 shrink-0 items-center justify-center bg-muted text-foreground">
-                <moment.icon className="size-4" />
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <div className="font-medium text-sm">{moment.title}</div>
-                <div className="text-muted-foreground text-sm">
-                  {moment.description}
-                </div>
+}) => (
+  <div className="flex flex-col gap-8">
+    <StepHeader
+      description="Three steps from problem to answer."
+      title="Here’s how it works"
+    />
+    <div className="flex flex-col gap-3">
+      {moments.map((moment, index) => (
+        <StepItem delay={0.1 + index * 0.06} key={moment.title}>
+          <div className="border-border flex items-start gap-3 border p-3.5">
+            <div className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center">
+              <moment.icon className="size-4" />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <div className="text-sm font-medium">{moment.title}</div>
+              <div className="text-muted-foreground text-sm">
+                {moment.description}
               </div>
             </div>
-          </StepItem>
-        ))}
-      </div>
-      <StepFooter onBack={onBack} onContinue={onContinue} />
+          </div>
+        </StepItem>
+      ))}
     </div>
-  );
-}
+    <StepFooter onBack={onBack} onContinue={onContinue} />
+  </div>
+);

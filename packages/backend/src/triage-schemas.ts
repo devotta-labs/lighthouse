@@ -12,15 +12,15 @@ export const executionHarnessProviderSchema = convexToZod(
 );
 
 export const triageRunRequestSchema = z.object({
-  jiraKey: z.string(),
   harness: executionHarnessProviderSchema,
+  jiraKey: z.string(),
   rerunNote: z
     .string()
     .refine((value) => value.trim().length > 0)
     .optional(),
   sandboxName: z
     .string()
-    .regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/)
+    .regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u)
     .optional(),
   skipVerifier: z.boolean().optional(),
 });
@@ -38,18 +38,18 @@ export const harborAuthorizationSchema = z
 export const harborStartRunSchema = z.object({
   harness: executionHarnessProviderSchema,
   ticket: z.object({
-    jiraKey: z.string(),
-    summary: z.string(),
-    jiraUrl: z.string(),
     issueType: z.string().optional(),
+    jiraKey: z.string(),
+    jiraUrl: z.string(),
+    summary: z.string(),
   }),
   ticketSnapshot: convexToZod(ticketSnapshot),
-  workflowCapabilityHash: z.string().regex(/^[0-9a-f]{64}$/),
+  workflowCapabilityHash: z.string().regex(/^[0-9a-f]{64}$/u),
 });
 
 export const harborStartRunResponseSchema = z.object({
-  ticketId: idSchema("tickets"),
   runId: idSchema("triageRuns"),
+  ticketId: idSchema("tickets"),
 });
 
 export const startedWorkflowRunSchema = z.object({
@@ -61,8 +61,8 @@ export const workflowRunResultSchema = z.object({
   completedAt: z.string().optional(),
   createdAt: z.string(),
   result: z.object({
-    sessionId: z.string(),
     finishReason: z.string(),
+    sessionId: z.string(),
     usage: z
       .object({
         inputTokens: z.number().optional(),
@@ -74,14 +74,6 @@ export const workflowRunResultSchema = z.object({
 });
 
 export const triageRunRecordSchema = z.object({
-  run: z.object(
-    withSystemFields(
-      "triageRuns",
-      convexToZod(
-        schema.tables.triageRuns.validator.omit("workflowCapabilityHash")
-      ).shape
-    )
-  ),
   artifacts: z.array(
     z.object({
       ...withSystemFields(
@@ -90,5 +82,13 @@ export const triageRunRecordSchema = z.object({
       ),
       url: z.string().nullable(),
     })
+  ),
+  run: z.object(
+    withSystemFields(
+      "triageRuns",
+      convexToZod(
+        schema.tables.triageRuns.validator.omit("workflowCapabilityHash")
+      ).shape
+    )
   ),
 });

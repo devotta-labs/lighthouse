@@ -3,17 +3,21 @@ import test from "node:test";
 
 import { evaluateGlobalShellProcess } from "../global-shell.ts";
 
+const isText = (value: unknown): value is string => typeof value === "string";
+
 const expectation = {
   legacyVersions: ["2.41"],
   modernVersions: ["2.42"],
 };
 
-function transcript(
-  ...commands: Array<string | { command: string; stdout: string }>
-) {
-  return commands.map((entry, index) => {
-    const { command, stdout } =
-      typeof entry === "string" ? { command: entry, stdout: "" } : entry;
+const transcript = (
+  ...commands: (string | { command: string; stdout: string })[]
+) =>
+  commands.map((entry, index) => {
+    const { command, stdout } = isText(entry)
+      ? { command: entry, stdout: "" }
+      : entry;
+
     return {
       id: String(index),
       parts: [
@@ -27,7 +31,6 @@ function transcript(
       role: "assistant",
     };
   });
-}
 
 test("passes Claude output when the app iframe is discovered and selected", () => {
   const comparison = evaluateGlobalShellProcess(
@@ -104,7 +107,7 @@ test("fails when redirect=false bypasses the shell", () => {
   );
 
   assert.ok(comparison.hardMismatches > 0);
-  assert.match(comparison.rows.join("\n"), /redirect=false used/);
+  assert.match(comparison.rows.join("\n"), /redirect=false used/u);
 });
 
 test("fails when app interaction happens before selecting the iframe", () => {
@@ -119,7 +122,7 @@ test("fails when app interaction happens before selecting the iframe", () => {
   );
 
   assert.ok(comparison.hardMismatches > 0);
-  assert.match(comparison.rows.join("\n"), /before selecting the app iframe/);
+  assert.match(comparison.rows.join("\n"), /before selecting the app iframe/u);
 });
 
 test("allows a read-only find before selecting the iframe", () => {
@@ -152,7 +155,7 @@ test("does not require iframe selection for 2.41", () => {
   );
 
   assert.equal(comparison.hardMismatches, 0);
-  assert.match(comparison.rows.join("\n"), /2\.41: exempt/);
+  assert.match(comparison.rows.join("\n"), /2\.41: exempt/u);
 });
 
 test("allows the service-worker cache reset between open and frame", () => {
@@ -183,7 +186,7 @@ test("still fails when eval pierces the app iframe from the main frame", () => {
   );
 
   assert.ok(comparison.hardMismatches > 0);
-  assert.match(comparison.rows.join("\n"), /ran eval before selecting/);
+  assert.match(comparison.rows.join("\n"), /ran eval before selecting/u);
 });
 
 test("allows logging in on the main document when the app open lands on the login page", () => {
@@ -269,5 +272,5 @@ test("fails when a heredoc eval pierces the iframe before selecting it", () => {
   );
 
   assert.ok(comparison.hardMismatches > 0);
-  assert.match(comparison.rows.join("\n"), /ran eval before selecting/);
+  assert.match(comparison.rows.join("\n"), /ran eval before selecting/u);
 });

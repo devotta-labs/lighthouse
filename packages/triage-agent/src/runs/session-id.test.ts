@@ -11,5 +11,5 @@ test("builds a Vercel-safe verifier session id", () => {
   const sessionId = verifierSessionId("abc");
 
   assert.equal(sessionId, "verifier-abc");
-  assert.match(sessionId, /^[a-zA-Z0-9_-]+$/);
+  assert.match(sessionId, /^[a-zA-Z0-9_-]+$/u);
 });

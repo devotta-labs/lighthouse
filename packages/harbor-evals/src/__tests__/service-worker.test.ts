@@ -5,8 +5,8 @@ import { evaluateServiceWorkerReset } from "../service-worker.ts";
 
 const expectation = { required: true };
 
-function uiMessages(...commands: string[]) {
-  return commands.map((command, index) => ({
+const uiMessages = (...commands: string[]) =>
+  commands.map((command, index) => ({
     id: String(index),
     parts: [
       {
@@ -18,7 +18,6 @@ function uiMessages(...commands: string[]) {
     ],
     role: "assistant",
   }));
-}
 
 test("passes when service workers are unregistered and caches cleared", () => {
   const comparison = evaluateServiceWorkerReset(

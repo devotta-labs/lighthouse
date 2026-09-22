@@ -11,6 +11,7 @@ import {
 import { stagesForRun } from "./runStages";
 
 const BOARD_LIMIT = 500;
+
 export const board = query({
   args: {},
   handler: async (ctx) => {
@@ -20,6 +21,7 @@ export const board = query({
       .query("tickets")
       .order("desc")
       .take(BOARD_LIMIT);
+
     const nameByUserId = await authUserNames(
       ctx,
       tickets.flatMap((ticket) => ticket.participantUserIds ?? [])
@@ -48,6 +50,7 @@ export const dashboard = query({
       .query("tickets")
       .withIndex("by_jiraKey", (q) => q.eq("jiraKey", args.jiraKey))
       .unique();
+
     if (!ticket) {
       return null;
     }
@@ -61,14 +64,17 @@ export const dashboard = query({
     const latestFinishedRun = runs.find(
       (run) => run.status === "succeeded" || run.status === "failed"
     );
+
     const harnessFeedback = latestFinishedRun
       ? await ctx.db
           .query("harnessFeedback")
           .withIndex("by_runId", (q) => q.eq("runId", latestFinishedRun._id))
           .collect()
       : [];
+
     const enrichedRuns = runs.map((run) => {
       const isLatestFinishedRun = run._id === latestFinishedRun?._id;
+
       return {
         ...run,
         harnessFeedback: isLatestFinishedRun ? harnessFeedback : [],
@@ -88,6 +94,7 @@ export const close = mutation({
     await requireAuthenticatedUser(ctx);
 
     const ticket = await ctx.db.get(args.ticketId);
+
     if (!ticket) {
       throw new Error("Ticket not found");
     }
@@ -95,10 +102,12 @@ export const close = mutation({
     const latestRun = ticket.latestRunId
       ? await ctx.db.get(ticket.latestRunId)
       : null;
+
     const hasActiveRun =
       latestRun?.status === "queued" ||
       latestRun?.status === "running" ||
       latestRun?.status === "cancelling";
+
     if (hasActiveRun) {
       throw new Error("Cancel the active run before closing");
     }
@@ -117,23 +126,28 @@ export const reopen = mutation({
     await requireAuthenticatedUser(ctx);
 
     const ticket = await ctx.db.get(args.ticketId);
+
     if (!ticket) {
       throw new Error("Ticket not found");
     }
+
     if (ticket.status !== "closed") {
       return;
     }
 
     let restoredStatus: Doc<"tickets">["status"] = "open";
+
     const runs = ctx.db
       .query("triageRuns")
       .withIndex("by_ticketId", (q) => q.eq("ticketId", ticket._id))
       .order("desc");
+
     for await (const run of runs) {
       if (run.status === "succeeded" && run.result) {
         restoredStatus = run.result.overallVerdict;
         break;
       }
+
       if (run.status === "failed") {
         restoredStatus = "failed";
         break;
@@ -154,6 +168,7 @@ export const remove = mutation({
     await requireRole(ctx, "admin");
 
     const ticket = await ctx.db.get(args.ticketId);
+
     if (!ticket) {
       throw new Error("Ticket not found");
     }
@@ -169,6 +184,7 @@ export const remove = mutation({
         run.status === "running" ||
         run.status === "cancelling"
     );
+
     if (hasActiveRun) {
       throw new Error("Cancel the active run before deleting");
     }
@@ -178,6 +194,7 @@ export const remove = mutation({
         .query("artifacts")
         .withIndex("by_runId", (q) => q.eq("runId", run._id))
         .collect();
+
       for (const artifact of artifacts) {
         await ctx.storage.delete(artifact.storageId);
         await ctx.db.delete(artifact._id);
@@ -187,6 +204,7 @@ export const remove = mutation({
         .query("harnessFeedback")
         .withIndex("by_runId", (q) => q.eq("runId", run._id))
         .collect();
+
       for (const row of feedback) {
         await ctx.db.delete(row._id);
       }
@@ -195,6 +213,7 @@ export const remove = mutation({
         .query("codexCredentials")
         .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", run._id))
         .collect();
+
       for (const lease of leases) {
         await ctx.db.patch(lease._id, { leasedByRunId: undefined });
       }
@@ -222,18 +241,22 @@ export const importFromJira = mutation({
       jiraUrl: args.jiraUrl,
       summary: args.summary,
     };
+
     const existing = await ctx.db
       .query("tickets")
       .withIndex("by_jiraKey", (q) => q.eq("jiraKey", args.jiraKey))
       .unique();
+
     if (existing) {
       await ctx.db.patch(existing._id, {
         issueType: ticket.issueType,
         jiraUrl: ticket.jiraUrl,
         summary: ticket.summary,
       });
+
       return existing._id;
     }
+
     return await ctx.db.insert("tickets", {
       ...ticket,
       participantUserIds: [],

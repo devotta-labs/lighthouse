@@ -33,113 +33,92 @@ import {
   SheetTitle,
 } from "@workspace/ui/components/sheet";
 import type { Preloaded } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ArtifactGallery } from "@/components/artifact-gallery";
-import { HARNESS_LABELS } from "@/components/harness-icon";
+import { useTicker } from "@/components/dashboard-atoms";
+import { HARNESS_LABELS } from "@/components/harness-labels";
 import { WorkbenchComposer } from "@/components/workbench-composer";
 import { WorkbenchStatusPill } from "@/components/workbench-status";
 import { WorkbenchTurnTranscript } from "@/components/workbench-turn-transcript";
 
 const relativeTime = (timestamp: number): string => {
   const minutes = Math.max(1, Math.round((Date.now() - timestamp) / 60_000));
+
   if (minutes < 60) {
     return `${minutes}m ago`;
   }
+
   const hours = Math.round(minutes / 60);
+
   return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
 };
 
-export function WorkbenchRun({
-  preloadedArtifacts,
-  preloadedRun,
-  runId,
-}: {
-  preloadedArtifacts: Preloaded<typeof api.workbenchRuns.artifactsForRun>;
-  preloadedRun: Preloaded<typeof api.workbenchRuns.get>;
-  runId: string;
-}) {
-  const data = usePreloadedAuthQuery(preloadedRun);
-  const artifacts = usePreloadedAuthQuery(preloadedArtifacts) ?? [];
-  const router = useRouter();
-  const [acting, setActing] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const detailsButton = useRef<HTMLButtonElement>(null);
-  if (!data) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Marker className="max-w-sm">
-          <MarkerIcon>
-            <WarningCircleIcon />
-          </MarkerIcon>
-          <MarkerContent>This Workbench run does not exist.</MarkerContent>
-        </Marker>
-      </div>
-    );
+const MetaRow = ({ label, value }: { label: string; value: string }) => (
+  <div className="flex items-center justify-between gap-3">
+    <dt className="text-muted-foreground shrink-0">{label}</dt>
+    <dd className="min-w-0 truncate text-right" title={value}>
+      {value}
+    </dd>
+  </div>
+);
+
+const removeQueuedTurn = async (turnId: string): Promise<void> => {
+  try {
+    const response = await fetch(`/api/workbench/turns/${turnId}`, {
+      method: "DELETE",
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        await responseError(
+          response,
+          `Request failed with status ${response.status}`
+        )
+      );
+    }
+  } catch (error) {
+    toast.error("Could not remove queued turn", {
+      description: String(error),
+    });
   }
-  const { run, turns } = data;
-  const visibleTurns = turns.filter(
-    (
-      turn
-    ): turn is typeof turn & {
-      status: "running" | "finished" | "cancelled" | "failed";
-    } => turn.status !== "queued"
-  );
-  const queuedTurns = turns.filter((turn) => turn.status === "queued");
-  const terminal = run.status === "ended" || run.status === "failed";
-  const activeSharedInstances = run.sharedInstances.filter(
-    (instance) => instance.expiresAt > Date.now()
-  );
+};
 
-  const action = async (name: "cancel" | "end") => {
-    setActing(true);
-    try {
-      const response = await fetch(`/api/workbench/runs/${runId}/actions`, {
-        body: JSON.stringify({ action: name }),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      if (!response.ok) {
-        throw new Error(`Action failed with status ${response.status}`);
-      }
-    } catch (error) {
-      toast.error(`Could not ${name} run`, { description: String(error) });
-    } finally {
-      setActing(false);
-    }
-  };
+type WorkbenchRunData = NonNullable<
+  FunctionReturnType<typeof api.workbenchRuns.get>
+>;
 
-  const removeQueuedTurn = async (turnId: string): Promise<void> => {
-    try {
-      const response = await fetch(`/api/workbench/turns/${turnId}`, {
-        method: "DELETE",
-      });
-      if (!response.ok) {
-        throw new Error(
-          await responseError(
-            response,
-            `Request failed with status ${response.status}`
-          )
-        );
-      }
-    } catch (error) {
-      toast.error("Could not remove queued turn", {
-        description: String(error),
-      });
-    }
-  };
+const WorkbenchRunDetails = ({
+  run,
+  artifacts,
+  terminal,
+  acting,
+  action,
+  activeSharedInstances,
+  turnCount,
+}: {
+  run: WorkbenchRunData["run"];
+  artifacts: FunctionReturnType<typeof api.workbenchRuns.artifactsForRun>;
+  terminal: boolean;
+  acting: boolean;
+  action: (name: "cancel" | "end") => Promise<void>;
+  activeSharedInstances: WorkbenchRunData["run"]["sharedInstances"];
+  turnCount: number;
+}) => {
+  const router = useRouter();
 
-  const runDetails = (
+  return (
     <>
       <section>
         <div className="flex items-start justify-between gap-3">
           <div>
             <WorkbenchStatusPill status={run.status} />
             {run.status !== "running" && (
-              <p className="mt-2 text-muted-foreground text-xs">
+              <p className="text-muted-foreground mt-2 text-xs">
                 {run.status === "queued" && "Waiting for an execution slot."}
                 {run.status === "idle" && "Ready for a follow-up."}
                 {run.status === "ended" && "The sandbox was destroyed."}
@@ -173,7 +152,7 @@ export function WorkbenchRun({
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
-                  className="text-destructive"
+                  variant="destructive"
                   onClick={() => action("end")}
                 >
                   <StopCircleIcon />
@@ -195,7 +174,7 @@ export function WorkbenchRun({
         )}
       </section>
       <section>
-        <h3 className="mb-2 font-medium text-sm">Details</h3>
+        <h3 className="mb-2 text-sm font-medium">Details</h3>
         <dl className="space-y-2 text-xs">
           <MetaRow
             label="Database"
@@ -204,23 +183,23 @@ export function WorkbenchRun({
           <MetaRow label="Harness" value={HARNESS_LABELS[run.harness]} />
           <MetaRow label="Started by" value={run.startedByName} />
           <MetaRow label="Started" value={relativeTime(run._creationTime)} />
-          <MetaRow label="Turns" value={String(visibleTurns.length)} />
+          <MetaRow label="Turns" value={String(turnCount)} />
         </dl>
       </section>
       <section>
-        <h3 className="mb-2 font-medium text-sm">Public URLs</h3>
+        <h3 className="mb-2 text-sm font-medium">Public URLs</h3>
         {activeSharedInstances.length === 0 ? (
           <p className="text-muted-foreground text-xs">No public URLs</p>
         ) : (
           <ul className="space-y-1.5">
             {activeSharedInstances.map((instance) => (
               <li className="flex items-center gap-1.5" key={instance.port}>
-                <GlobeIcon className="size-3 shrink-0 text-foreground" />
-                <span className="shrink-0 text-muted-foreground text-xs">
+                <GlobeIcon className="text-foreground size-3 shrink-0" />
+                <span className="text-muted-foreground shrink-0 text-xs">
                   :{instance.port}
                 </span>
                 <a
-                  className="truncate text-foreground text-xs underline"
+                  className="text-foreground truncate text-xs underline"
                   href={instance.url}
                   rel="noopener"
                   target="_blank"
@@ -233,7 +212,7 @@ export function WorkbenchRun({
         )}
       </section>
       <section>
-        <h3 className="mb-2 font-medium text-sm">Artifacts</h3>
+        <h3 className="mb-2 text-sm font-medium">Artifacts</h3>
         {artifacts.length === 0 ? (
           <p className="text-muted-foreground text-xs">No artifacts yet</p>
         ) : (
@@ -241,6 +220,85 @@ export function WorkbenchRun({
         )}
       </section>
     </>
+  );
+};
+
+export const WorkbenchRun = ({
+  preloadedArtifacts,
+  preloadedRun,
+  runId,
+}: {
+  preloadedArtifacts: Preloaded<typeof api.workbenchRuns.artifactsForRun>;
+  preloadedRun: Preloaded<typeof api.workbenchRuns.get>;
+  runId: string;
+}) => {
+  const now = useTicker(true);
+  const data = usePreloadedAuthQuery(preloadedRun);
+  const artifacts = usePreloadedAuthQuery(preloadedArtifacts) ?? [];
+  const [acting, setActing] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsButton = useRef<HTMLButtonElement>(null);
+
+  if (!data) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Marker className="max-w-sm">
+          <MarkerIcon>
+            <WarningCircleIcon />
+          </MarkerIcon>
+          <MarkerContent>This Workbench run does not exist.</MarkerContent>
+        </Marker>
+      </div>
+    );
+  }
+
+  const { run, turns } = data;
+
+  const visibleTurns = turns.filter(
+    (
+      turn
+    ): turn is typeof turn & {
+      status: "running" | "finished" | "cancelled" | "failed";
+    } => turn.status !== "queued"
+  );
+
+  const queuedTurns = turns.filter((turn) => turn.status === "queued");
+  const terminal = run.status === "ended" || run.status === "failed";
+
+  const activeSharedInstances = run.sharedInstances.filter(
+    (instance) => instance.expiresAt > now
+  );
+
+  const action = async (name: "cancel" | "end") => {
+    setActing(true);
+
+    try {
+      const response = await fetch(`/api/workbench/runs/${runId}/actions`, {
+        body: JSON.stringify({ action: name }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error(`Action failed with status ${response.status}`);
+      }
+    } catch (error) {
+      toast.error(`Could not ${name} run`, { description: String(error) });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const runDetails = (
+    <WorkbenchRunDetails
+      run={run}
+      artifacts={artifacts}
+      terminal={terminal}
+      acting={acting}
+      action={action}
+      activeSharedInstances={activeSharedInstances}
+      turnCount={visibleTurns.length}
+    />
   );
 
   return (
@@ -271,7 +329,7 @@ export function WorkbenchRun({
         </div>
       </div>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain xl:pr-96">
-        <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-3 py-4 sm:gap-8 sm:px-6 sm:py-8">
+        <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6 px-3 py-4 sm:gap-8 sm:px-6 sm:py-8">
           {visibleTurns.map((turn) => (
             <WorkbenchTurnTranscript
               attachments={turn.attachments}
@@ -288,12 +346,12 @@ export function WorkbenchRun({
             />
           ))}
           {run.status === "ended" && (
-            <p className="border-t pt-4 text-center text-muted-foreground text-xs">
+            <p className="text-muted-foreground border-t pt-4 text-center text-xs">
               Run ended — the sandbox was destroyed
             </p>
           )}
           {run.status === "failed" && (
-            <Marker className="text-red-600">
+            <Marker appearance="destructive">
               <MarkerIcon>
                 <WarningCircleIcon />
               </MarkerIcon>
@@ -305,11 +363,11 @@ export function WorkbenchRun({
         </div>
       </div>
       {!terminal && (
-        <div className="shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4 xl:pr-96">
+        <div className="pb-safe-3 shrink-0 px-3 sm:px-4 sm:pb-4 xl:pr-96">
           <div className="mx-auto max-w-3xl">
             {queuedTurns.length > 0 && (
-              <div className="mx-auto w-[95%] border border-b-0 bg-background px-3 py-2">
-                <p className="mb-1.5 font-medium text-muted-foreground text-xs">
+              <div className="bg-background mx-auto w-[95%] border border-b-0 px-3 py-2">
+                <p className="text-muted-foreground mb-1.5 text-xs font-medium">
                   {queuedTurns.length} queued
                 </p>
                 <ul className="max-h-28 space-y-1 overflow-y-auto overscroll-contain">
@@ -318,7 +376,7 @@ export function WorkbenchRun({
                       className="group flex items-center gap-2 text-sm"
                       key={turn._id}
                     >
-                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      <span className="text-muted-foreground min-w-0 flex-1 truncate">
                         {turn.prompt}
                       </span>
                       {!(
@@ -330,7 +388,13 @@ export function WorkbenchRun({
                           aria-label="Remove queued turn"
                           className="size-11 md:size-8"
                           onClick={() => {
-                            removeQueuedTurn(turn._id).catch(() => undefined);
+                            (async () => {
+                              try {
+                                return await removeQueuedTurn(turn._id);
+                              } catch {
+                                // Cleanup is best effort; the caller handles the primary failure.
+                              }
+                            })();
                           }}
                           size="icon"
                           variant="ghost"
@@ -349,7 +413,7 @@ export function WorkbenchRun({
       )}
       <aside
         aria-label="Run details"
-        className="absolute top-4 right-4 hidden max-h-[calc(100%-2rem)] w-80 flex-col gap-5 overflow-y-auto rounded-lg border bg-background p-4 shadow-sm xl:flex"
+        className="bg-background absolute top-4 right-4 hidden max-h-[calc(100%-2rem)] w-80 flex-col gap-5 overflow-y-auto rounded-lg border p-4 shadow-sm xl:flex"
       >
         {runDetails}
       </aside>
@@ -359,28 +423,17 @@ export function WorkbenchRun({
           finalFocus={detailsButton}
           side="bottom"
         >
-          <SheetHeader className="shrink-0 border-b pr-16">
+          <SheetHeader appearance="detail" className="shrink-0">
             <SheetTitle>Run details</SheetTitle>
             <SheetDescription>
               Status, actions, and artifacts for this run.
             </SheetDescription>
           </SheetHeader>
-          <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="pb-safe-4 flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-4">
             {runDetails}
           </div>
         </SheetContent>
       </Sheet>
     </div>
   );
-}
-
-function MetaRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 truncate text-right" title={value}>
-        {value}
-      </dd>
-    </div>
-  );
-}
+};

@@ -5,8 +5,8 @@ import { evaluateSkillInvocations, extractInvokedSkills } from "../skills.ts";
 
 const expectation = { required: ["using-the-capture-app"] };
 
-function uiMessages(...calls: Array<{ tool: string; input: unknown }>) {
-  return calls.map((call, index) => ({
+const uiMessages = (...calls: { tool: string; input: unknown }[]) =>
+  calls.map((call, index) => ({
     id: String(index),
     parts: [
       {
@@ -18,15 +18,13 @@ function uiMessages(...calls: Array<{ tool: string; input: unknown }>) {
     ],
     role: "assistant",
   }));
-}
 
-function legacyMessages(...calls: Array<{ tool: string; input: unknown }>) {
-  return calls.map((call) => ({
+const legacyMessages = (...calls: { tool: string; input: unknown }[]) =>
+  calls.map((call) => ({
     input: call.input,
     tool: call.tool,
     type: "tool-call",
   }));
-}
 
 test("passes when the skill is activated with the Skill tool", () => {
   const comparison = evaluateSkillInvocations(
@@ -38,7 +36,7 @@ test("passes when the skill is activated with the Skill tool", () => {
   );
 
   assert.equal(comparison.hardMismatches, 0);
-  assert.match(comparison.rows.join("\n"), /invoked ✓/);
+  assert.match(comparison.rows.join("\n"), /invoked ✓/u);
 });
 
 test("fails when only another skill is activated", () => {
@@ -48,7 +46,7 @@ test("fails when only another skill is activated", () => {
   );
 
   assert.equal(comparison.hardMismatches, 1);
-  assert.match(comparison.rows.join("\n"), /never invoked ✗/);
+  assert.match(comparison.rows.join("\n"), /never invoked ✗/u);
 });
 
 test("accepts reading the skill file instead of activating it", () => {
@@ -61,6 +59,7 @@ test("accepts reading the skill file instead of activating it", () => {
       tool: "bash",
     })
   );
+
   const fromRead = evaluateSkillInvocations(
     expectation,
     uiMessages({

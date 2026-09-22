@@ -33,6 +33,7 @@ test("shows at most two avatars and hides the rest", () => {
     name: `User ${userId.toUpperCase()}`,
     userId,
   }));
+
   const { visible, hidden } = splitParticipants(participants);
 
   assert.deepEqual(

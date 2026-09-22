@@ -59,14 +59,14 @@ describe("skill registry", () => {
 
   it("includes explicit loading guidance in every platform skill description", () => {
     for (const skill of PLATFORM_SKILLS) {
-      assert.match(skill.description, /(?:^|\. )Load this before /);
+      assert.match(skill.description, /(?:^|\. )Load this before /u);
     }
   });
 
   it("requires the shared platform skill for every triage task", () => {
     assert.match(
       TRIAGE_INSTRUCTIONS,
-      /Before you start any ticket, load the using-the-dhis2-platform skill\./
+      /Before you start any ticket, load the using-the-dhis2-platform skill\./u
     );
   });
 

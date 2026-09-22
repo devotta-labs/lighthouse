@@ -8,13 +8,13 @@ import {
 } from "@workspace/workbench-agent";
 import { getRun } from "workflow/api";
 import { z } from "zod";
+
 import { getToken } from "@/lib/auth-server";
 import { codexCredentialPool, convexClient } from "@/lib/convex";
-
 import { readJsonRequest } from "@/lib/workbench/request-schema";
 import { activateQueuedWorkbenchTurn } from "@/lib/workbench/start-turn";
 
-const actionSchema = z.object({ action: z.enum(["cancel", "end"]) }).strict();
+const actionSchema = z.strictObject({ action: z.enum(["cancel", "end"]) });
 
 const checkpointCodex = async (
   runId: Id<"workbenchRuns">,
@@ -23,8 +23,10 @@ const checkpointCodex = async (
   if (harness !== "codex") {
     return;
   }
+
   const pool = codexCredentialPool();
   const authJson = await readWorkbenchCodexAuth(runId);
+
   if (authJson) {
     await pool.checkpoint(runId, authJson, false);
   }
@@ -40,26 +42,32 @@ const releaseCodex = async (
 };
 
 const cancelWorkflow = async (workflowRunId: string): Promise<void> => {
-  await getRun(workflowRunId)
-    .cancel()
-    .catch(() => undefined);
+  try {
+    await getRun(workflowRunId).cancel();
+  } catch {
+    // Cleanup is best effort; the caller handles the primary failure.
+  }
 };
 
-const errorResponse = (error: unknown, status = 400): Response =>
-  Response.json({ error: String(error) }, { status });
+const errorResponse = (cause: unknown, status = 400): Response =>
+  Response.json({ error: String(cause) }, { status });
 
-export async function POST(
+export const POST = async (
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
-) {
+) => {
   const token = await getToken();
+
   if (!token) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
+
   const parsed = actionSchema.safeParse(await readJsonRequest(request));
+
   if (!parsed.success) {
     return Response.json({ error: "Unknown action" }, { status: 400 });
   }
+
   const { runId: rawRunId } = await params;
   const runId = idSchema("workbenchRuns").parse(rawRunId);
   const client = convexClient(token);
@@ -70,26 +78,32 @@ export async function POST(
         api.workbenchRuns.cancelCurrentTurn,
         { runId }
       );
+
       if (result.workflowRunId) {
         await cancelWorkflow(result.workflowRunId);
       }
+
       await checkpointCodex(runId, result.harness);
       await (result.canResume
         ? stopWorkbenchSandbox(runId)
         : destroyWorkbenchSandbox(runId));
       const activation = await activateQueuedWorkbenchTurn(client, runId);
+
       if (!activation.launchedTurnId) {
         await releaseCodex(runId, result.harness);
       }
+
       if (activation.error) {
         return errorResponse(activation.error, 500);
       }
+
       return Response.json({ ok: true });
     }
 
     const result = await client.mutation(api.workbenchRuns.end, { runId });
     await Promise.all(result.workflowRunIds.map(cancelWorkflow));
     await checkpointCodex(runId, result.harness);
+
     try {
       await destroyWorkbenchSandbox(runId);
       await releaseCodex(runId, result.harness);
@@ -99,29 +113,35 @@ export async function POST(
         error: String(error),
         runId,
       });
+
       return errorResponse(error, 500);
     }
+
     return Response.json({ ok: true });
   } catch (error) {
     return errorResponse(error);
   }
-}
+};
 
-export async function DELETE(
+export const DELETE = async (
   _request: Request,
   { params }: { params: Promise<{ runId: string }> }
-) {
+) => {
   const token = await getToken();
+
   if (!token) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
+
   const { runId: rawRunId } = await params;
   const runId = idSchema("workbenchRuns").parse(rawRunId);
   const client = convexClient(token);
+
   try {
     const result = await client.mutation(api.workbenchRuns.end, { runId });
     await Promise.all(result.workflowRunIds.map(cancelWorkflow));
     await checkpointCodex(runId, result.harness);
+
     try {
       await destroyWorkbenchSandbox(runId);
       await releaseCodex(runId, result.harness);
@@ -131,11 +151,14 @@ export async function DELETE(
         error: String(error),
         runId,
       });
+
       return errorResponse(error, 500);
     }
+
     await client.mutation(api.workbenchRuns.remove, { runId });
+
     return Response.json({ ok: true });
   } catch (error) {
     return errorResponse(error);
   }
-}
+};

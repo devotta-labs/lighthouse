@@ -2,6 +2,7 @@
 
 import { APIError, Sandbox } from "@vercel/sandbox";
 import { v } from "convex/values";
+import { z } from "zod";
 
 import {
   WORKBENCH_IDLE_STOP_LEASE_MS,
@@ -19,9 +20,11 @@ const getVercelAuth = () => {
   const projectId = process.env.VERCEL_PROJECT_ID;
   const teamId = process.env.VERCEL_TEAM_ID;
   const token = process.env.VERCEL_TOKEN;
+
   if (!(projectId && teamId && token)) {
     throw new Error("Vercel Sandbox credentials are not configured");
   }
+
   return { projectId, teamId, token };
 };
 
@@ -36,31 +39,26 @@ const getSandbox = async (
     signal,
   });
 
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const errorMessage = (cause: unknown): string =>
+  cause instanceof Error ? cause.message : String(cause);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+const sandboxErrorSchema = z.object({ error: z.object({ code: z.string() }) });
 
 const sandboxErrorCode = (error: APIError<unknown>): string | undefined => {
-  if (!isRecord(error.json)) {
-    return;
-  }
-  const details = error.json.error;
-  return isRecord(details) && typeof details.code === "string"
-    ? details.code
-    : undefined;
+  const parsed = sandboxErrorSchema.safeParse(error.json);
+
+  return parsed.success ? parsed.data.error.code : undefined;
 };
 
-const isMissingSandboxError = (error: unknown): boolean =>
-  error instanceof APIError &&
-  (error.response.status === 404 || error.response.status === 410);
+const isMissingSandboxError = (cause: unknown): boolean =>
+  cause instanceof APIError &&
+  (cause.response.status === 404 || cause.response.status === 410);
 
-const isStopConvergingError = (error: unknown): boolean =>
-  isMissingSandboxError(error) ||
-  (error instanceof APIError &&
-    error.response.status === 422 &&
-    sandboxErrorCode(error) === "sandbox_stopping");
+const isStopConvergingError = (cause: unknown): boolean =>
+  isMissingSandboxError(cause) ||
+  (cause instanceof APIError &&
+    cause.response.status === 422 &&
+    sandboxErrorCode(cause) === "sandbox_stopping");
 
 const deleteSandbox = async (runId: Id<"workbenchRuns">): Promise<void> => {
   try {
@@ -102,22 +100,26 @@ const stopIdleSandboxForRun = async (
     internal.workbenchLifecycle.claimIdleStop,
     args
   );
+
   if (cleanupStartedAt === null) {
     return;
   }
-  let error: string | undefined;
+
+  let failureMessage: string | undefined;
+
   try {
     const signal = AbortSignal.timeout(WORKBENCH_SANDBOX_STOP_TIMEOUT_MS);
     const sandbox = await getSandbox(args.runId, signal);
     await sandbox.stop({ signal });
-  } catch (cause) {
-    if (!isStopConvergingError(cause)) {
-      error = errorMessage(cause);
+  } catch (error) {
+    if (!isStopConvergingError(error)) {
+      failureMessage = errorMessage(error);
     }
   }
+
   await ctx.runMutation(internal.workbenchLifecycle.finishIdleStop, {
     cleanupStartedAt,
-    ...(error ? { error } : {}),
+    error: failureMessage,
     idleSince: args.idleSince,
     runId: args.runId,
   });
@@ -140,6 +142,7 @@ export const endExpiredRuns = internalAction({
     });
     const expirationCutoff = Date.now() - AUTO_END_DELAY_MS;
     const stopClaimCutoff = Date.now() - WORKBENCH_IDLE_STOP_LEASE_MS;
+
     const [pending, stale, staleStops] = await Promise.all([
       ctx.runQuery(internal.workbenchLifecycle.pendingDeletes, {}),
       ctx.runQuery(internal.workbenchLifecycle.staleIdleRuns, {
@@ -149,6 +152,7 @@ export const endExpiredRuns = internalAction({
         cutoff: stopClaimCutoff,
       }),
     ]);
+
     for (const run of staleStops) {
       if (
         run.cleanupStartedAt === undefined ||
@@ -156,24 +160,30 @@ export const endExpiredRuns = internalAction({
       ) {
         continue;
       }
+
       await stopIdleSandboxForRun(ctx, {
         idleSince: run.lastTurnFinishedAt,
         recoverBefore: run.cleanupStartedAt,
         runId: run._id,
       });
     }
+
     const pendingIds = new Set(pending.map((run) => run._id));
+
     for (const run of pending) {
       await finishDelete(ctx, run._id);
     }
+
     for (const run of stale) {
       if (pendingIds.has(run._id)) {
         continue;
       }
+
       const claimed = await ctx.runMutation(
         internal.workbenchLifecycle.claimExpiredRun,
         { cutoff: expirationCutoff, runId: run._id }
       );
+
       if (claimed) {
         await finishDelete(ctx, run._id);
       }

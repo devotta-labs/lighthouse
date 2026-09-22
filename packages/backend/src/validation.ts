@@ -18,9 +18,16 @@ export const artifactUploadResponseSchema = z.object({
 
 export const errorResponseSchema = z.object({ error: z.string() });
 
-export async function responseError(response: Response, fallback: string) {
+export const responseError = async (response: Response, fallback: string) => {
   const parsed = errorResponseSchema.safeParse(
-    await response.json().catch(() => null)
+    await (async () => {
+      try {
+        return await response.json();
+      } catch {
+        return null;
+      }
+    })()
   );
+
   return parsed.success ? parsed.data.error : fallback;
-}
+};

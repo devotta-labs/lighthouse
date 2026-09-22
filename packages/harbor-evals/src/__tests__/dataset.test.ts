@@ -1,62 +1,74 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 
 import { buildGraders } from "../build-graders.ts";
 import type { TaskExpectation } from "../graders/types.ts";
 
-const packageDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const { join } = nodePath;
+
+const packageDir = join(import.meta.dirname, "../..");
+
 const triageDir = join(packageDir, "triage");
 
 test("validates every tracked Harbor task", async () => {
-  const tasks = (await readdir(triageDir, { withFileTypes: true })).filter(
-    (entry) => entry.isDirectory()
-  );
+  const directoryEntries = await readdir(triageDir, { withFileTypes: true });
+
+  const tasks = directoryEntries.filter((entry) => entry.isDirectory());
+
   assert.ok(tasks.length > 0);
 
   for (const task of tasks) {
     const taskDir = join(triageDir, task.name);
+
     const [instruction, config, expectedSource, graderSource, testScript] =
       await Promise.all([
-        readFile(join(taskDir, "instruction.md"), "utf8"),
-        readFile(join(taskDir, "task.toml"), "utf8"),
-        readFile(join(taskDir, "tests", "expected.json"), "utf8"),
-        readFile(join(taskDir, "tests", "grader.ts"), "utf8"),
-        readFile(join(taskDir, "tests", "test.sh"), "utf8"),
+        readFile(join(taskDir, "instruction.md"), "utf-8"),
+        readFile(join(taskDir, "task.toml"), "utf-8"),
+        readFile(join(taskDir, "tests", "expected.json"), "utf-8"),
+        readFile(join(taskDir, "tests", "grader.ts"), "utf-8"),
+        readFile(join(taskDir, "tests", "test.sh"), "utf-8"),
       ]);
+
+    // SAFETY: The JSON is the checked-in generated schema; assertions below verify its required fields.
     const expected = JSON.parse(expectedSource) as TaskExpectation;
     assert.equal(task.name, expected.jiraKey.toLowerCase());
-    assert.match(instruction, new RegExp(expected.jiraKey));
-    assert.match(config, new RegExp(`jira_key = "${expected.jiraKey}"`));
-    assert.match(config, /^components = /m);
-    assert.match(config, /^why_selected = /m);
-    assert.match(config, /^ground_truth_quote = /m);
-    assert.match(graderSource, /workflowCompleted\(\)/);
-    assert.match(graderSource, /overallVerdict\(\)/);
-    assert.match(graderSource, /versionMatrix\(\)/);
+    assert.match(instruction, new RegExp(expected.jiraKey, "u"));
+    assert.match(config, new RegExp(`jira_key = "${expected.jiraKey}"`, "u"));
+    assert.match(config, /^components = /mu);
+    assert.match(config, /^why_selected = /mu);
+    assert.match(config, /^ground_truth_quote = /mu);
+    assert.match(graderSource, /workflowCompleted\(\)/u);
+    assert.match(graderSource, /overallVerdict\(\)/u);
+    assert.match(graderSource, /versionMatrix\(\)/u);
+
     if (expected.expectedArtifacts.some((artifact) => artifact.required)) {
-      assert.match(graderSource, /requiredArtifacts\(\)/);
+      assert.match(graderSource, /requiredArtifacts\(\)/u);
     } else {
-      assert.doesNotMatch(graderSource, /requiredArtifacts\(\)/);
+      assert.doesNotMatch(graderSource, /requiredArtifacts\(\)/u);
     }
+
     if (expected.expectedProcess?.globalShell) {
-      assert.match(graderSource, /globalShell\(\)/);
+      assert.match(graderSource, /globalShell\(\)/u);
     } else {
-      assert.doesNotMatch(graderSource, /globalShell\(\)/);
+      assert.doesNotMatch(graderSource, /globalShell\(\)/u);
     }
+
     if (expected.expectedProcess?.serviceWorker) {
-      assert.match(graderSource, /serviceWorkerReset\(\)/);
+      assert.match(graderSource, /serviceWorkerReset\(\)/u);
     } else {
-      assert.doesNotMatch(graderSource, /serviceWorkerReset\(\)/);
+      assert.doesNotMatch(graderSource, /serviceWorkerReset\(\)/u);
     }
+
     if (expected.expectedProcess?.skills) {
-      assert.match(graderSource, /requiredSkills\(\)/);
+      assert.match(graderSource, /requiredSkills\(\)/u);
     } else {
-      assert.doesNotMatch(graderSource, /requiredSkills\(\)/);
+      assert.doesNotMatch(graderSource, /requiredSkills\(\)/u);
     }
-    assert.match(testScript, /\/tests\/grader\.mjs/);
+
+    assert.match(testScript, /\/tests\/grader\.mjs/u);
+
     for (const line of ["2.44", "2.43", "2.42", "2.41"]) {
       assert.equal(
         expected.expectedResult.checks.filter((check) =>

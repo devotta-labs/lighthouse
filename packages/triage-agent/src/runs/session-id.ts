@@ -1,7 +1,3 @@
-export function triageSessionId(runId: string): string {
-  return `triage-${runId}`;
-}
+export const triageSessionId = (runId: string): string => `triage-${runId}`;
 
-export function verifierSessionId(runId: string): string {
-  return `verifier-${runId}`;
-}
+export const verifierSessionId = (runId: string): string => `verifier-${runId}`;

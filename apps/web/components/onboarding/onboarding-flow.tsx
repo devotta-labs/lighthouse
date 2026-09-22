@@ -5,10 +5,11 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "@workspace/backend/convex/_generated/api";
 import { FieldError } from "@workspace/ui/components/field";
 import { cn } from "@workspace/ui/lib/utils";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+
 import { authClient } from "@/lib/auth-client";
 
 import { AppearanceStep } from "./appearance-step";
@@ -17,6 +18,7 @@ import { NameStep } from "./name-step";
 import { TourStep } from "./tour-step";
 
 const steps = ["name", "appearance", "tour", "finish"] as const;
+
 type Step = (typeof steps)[number];
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -39,7 +41,7 @@ const stepVariants = {
   }),
 };
 
-export function OnboardingFlow() {
+export const OnboardingFlow = () => {
   const router = useRouter();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const [stepIndex, setStepIndex] = useState(0);
@@ -59,45 +61,54 @@ export function OnboardingFlow() {
   const step: Step = steps[stepIndex] ?? "name";
   const displayName = name ?? "";
 
-  function goTo(nextIndex: number) {
+  const goTo = (nextIndex: number) => {
     setError(undefined);
     setDirection(nextIndex > stepIndex ? 1 : -1);
     setStepIndex(Math.min(Math.max(nextIndex, 0), steps.length - 1));
-  }
+  };
 
-  async function handleNameContinue(value: string) {
+  const handleNameContinue = async (value: string) => {
     setName(value);
+
     if (value !== session?.user.name) {
       setSavingName(true);
+
       try {
         const result = await authClient.updateUser({ name: value });
+
         if (result.error) {
           setError("We couldn’t save your name. Please try again.");
+
           return;
         }
       } catch {
         setError(
           "We couldn’t save your name. Check your connection and try again."
         );
+
         return;
       } finally {
         setSavingName(false);
       }
     }
-    goTo(stepIndex + 1);
-  }
 
-  async function handleFinish() {
+    goTo(stepIndex + 1);
+  };
+
+  const handleFinish = async () => {
     setError(undefined);
+
     try {
       await complete.mutateAsync({});
     } catch {
       setError("We couldn’t finish setting up your board. Please try again.");
+
       return;
     }
+
     router.replace("/triage");
     router.refresh();
-  }
+  };
 
   return (
     <main className="flex min-h-svh flex-col gap-4 p-6 md:p-10">
@@ -118,10 +129,11 @@ export function OnboardingFlow() {
         <div className="w-full max-w-sm">
           <div className="mb-12 flex items-center justify-center gap-1.5">
             {steps.map((label, index) => (
-              <motion.div
-                animate={{ width: index === stepIndex ? 20 : 6 }}
+              <m.div
+                layout
                 className={cn(
                   "h-1.5 rounded-full",
+                  index === stepIndex ? "w-5" : "w-1.5",
                   index <= stepIndex ? "bg-foreground" : "bg-border"
                 )}
                 key={label}
@@ -130,7 +142,7 @@ export function OnboardingFlow() {
             ))}
           </div>
           <AnimatePresence custom={direction} mode="wait">
-            <motion.div
+            <m.div
               animate="animate"
               custom={direction}
               exit="exit"
@@ -165,7 +177,7 @@ export function OnboardingFlow() {
                   onFinish={handleFinish}
                 />
               )}
-            </motion.div>
+            </m.div>
           </AnimatePresence>
           {error && (
             <FieldError className="mt-6 justify-center text-center">
@@ -176,4 +188,4 @@ export function OnboardingFlow() {
       </div>
     </main>
   );
-}
+};

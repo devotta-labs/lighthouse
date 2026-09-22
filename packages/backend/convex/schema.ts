@@ -79,6 +79,8 @@ export const runStage = v.object({
 });
 
 const legacyVerifierVerdict = v.object({
+  gate: v.union(v.literal("passed"), v.literal("failed")),
+  rationale: v.string(),
   relatedItems: v.array(
     v.object({
       confidence: v.union(
@@ -98,8 +100,6 @@ const legacyVerifierVerdict = v.object({
       url: v.string(),
     })
   ),
-  gate: v.union(v.literal("passed"), v.literal("failed")),
-  rationale: v.string(),
   sources: v.array(v.object({ title: v.string(), url: v.string() })),
   summary: v.string(),
 });
@@ -120,7 +120,6 @@ const duplicateReferenceFields = {
 const gradedVerifierVerdict = legacyVerifierVerdict
   .omit("relatedItems")
   .extend({
-    rubricVersion: v.literal(1),
     relatedItems: v.array(
       v.union(
         v.object({ ...duplicateReferenceFields, grade: v.literal("A") }),
@@ -146,6 +145,7 @@ const gradedVerifierVerdict = legacyVerifierVerdict
         })
       )
     ),
+    rubricVersion: v.literal(1),
   });
 
 // Keep historical verdicts and in-flight legacy agents compatible; never regrade them.
@@ -204,14 +204,12 @@ export default defineSchema({
     .index("by_name", ["name"])
     .index("by_leasedByRunId", ["leasedByRunId"]),
 
-  harnessSettings: defineTable({
-    disabled: v.boolean(),
-    provider: executionHarnessProvider,
-    reason: v.optional(v.string()),
-    updatedAt: v.number(),
-    updatedByName: v.optional(v.string()),
-    updatedByUserId: v.optional(v.string()),
-  }).index("by_provider", ["provider"]),
+  databases: defineTable({
+    addedByUserId: v.string(),
+    addedByName: v.optional(v.string()),
+    dumpUrl: v.string(),
+    name: v.string(),
+  }),
 
   harnessFeedback: defineTable({
     category: harnessFeedbackCategory,
@@ -223,6 +221,15 @@ export default defineSchema({
   })
     .index("by_runId", ["runId"])
     .index("by_category", ["category"]),
+
+  harnessSettings: defineTable({
+    disabled: v.boolean(),
+    provider: executionHarnessProvider,
+    reason: v.optional(v.string()),
+    updatedAt: v.number(),
+    updatedByName: v.optional(v.string()),
+    updatedByUserId: v.optional(v.string()),
+  }).index("by_provider", ["provider"]),
 
   invites: defineTable({
     consumedAt: v.optional(v.number()),
@@ -280,12 +287,19 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_harness_and_status", ["harness", "status"]),
 
-  databases: defineTable({
-    addedByUserId: v.string(),
-    addedByName: v.optional(v.string()),
-    dumpUrl: v.string(),
-    name: v.string(),
-  }),
+  userProfiles: defineTable({
+    onboardingCompletedAt: v.optional(v.number()),
+    tokenIdentifier: v.string(),
+  }).index("by_tokenIdentifier", ["tokenIdentifier"]),
+
+  workbenchMessages: defineTable({
+    index: v.number(),
+    message: v.any(),
+    runId: v.id("workbenchRuns"),
+    turnId: v.id("workbenchTurns"),
+  })
+    .index("by_turnId", ["turnId", "index"])
+    .index("by_runId", ["runId"]),
 
   workbenchRuns: defineTable({
     cleanupError: v.optional(v.string()),
@@ -356,15 +370,6 @@ export default defineSchema({
     .index("by_runId", ["runId", "index"])
     .index("by_runId_and_status_and_index", ["runId", "status", "index"]),
 
-  workbenchMessages: defineTable({
-    index: v.number(),
-    message: v.any(),
-    runId: v.id("workbenchRuns"),
-    turnId: v.id("workbenchTurns"),
-  })
-    .index("by_turnId", ["turnId", "index"])
-    .index("by_runId", ["runId"]),
-
   workbenchUploads: defineTable({
     consumedAt: v.optional(v.number()),
     contentType: v.string(),
@@ -382,9 +387,4 @@ export default defineSchema({
     .index("by_ownerUserId_and_status", ["ownerUserId", "status"])
     .index("by_status_and_createdAt", ["status", "createdAt"])
     .index("by_storageId", ["storageId"]),
-
-  userProfiles: defineTable({
-    onboardingCompletedAt: v.optional(v.number()),
-    tokenIdentifier: v.string(),
-  }).index("by_tokenIdentifier", ["tokenIdentifier"]),
 });

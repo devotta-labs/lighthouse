@@ -25,6 +25,7 @@ test("workflow requests preserve Request and init headers", async () => {
 
   globalThis.fetch = async (_input, init) => {
     receivedHeaders = new Headers(init?.headers);
+
     return new Response(null, { status: 204 });
   };
 
@@ -60,33 +61,35 @@ test("workflow requests preserve Request and init headers", async () => {
 
 test("Harbor sends its Better Auth key without a bearer fallback", async () => {
   const originalFetch = globalThis.fetch;
-  const requests: Array<{ url: string; headers: Headers }> = [];
+  const requests: { url: string; headers: Headers }[] = [];
 
   globalThis.fetch = async (input, init) => {
     requests.push({
       headers: new Headers(init?.headers),
       url: String(input),
     });
+
     if (String(input).endsWith("/api/triage/runs")) {
       return Response.json({
         convexRunId: "run-1",
         workflowRunId: "workflow-1",
       });
     }
+
     return Response.json({
       artifacts: [],
       run: {
-        _id: "run-1",
         _creationTime: 1,
+        _id: "run-1",
         harness: "claude-code",
+        status: "queued",
         ticketId: "ticket-1",
         ticketSnapshot: {
-          summary: "Ticket",
-          description: "",
           affectedVersions: [],
           comments: [],
+          description: "",
+          summary: "Ticket",
         },
-        status: "queued",
       },
     });
   };
@@ -105,6 +108,7 @@ test("Harbor sends its Better Auth key without a bearer fallback", async () => {
     });
 
     assert.equal(requests.length, 2);
+
     for (const request of requests) {
       assert.equal(request.headers.get("x-api-key"), "sf_harbor_test");
       assert.equal(request.headers.get("authorization"), null);

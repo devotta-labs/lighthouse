@@ -16,6 +16,7 @@ export const removeWorkbenchRunVersion = internalMutation({
   },
   handler: async (ctx, args) => {
     let removed = args.removed ?? 0;
+
     const page = await ctx.db
       .query("workbenchRuns")
       .paginate({ cursor: args.cursor ?? null, numItems: BATCH_SIZE });
@@ -24,6 +25,7 @@ export const removeWorkbenchRunVersion = internalMutation({
       if (run.version === undefined) {
         continue;
       }
+
       await ctx.db.patch(run._id, { version: undefined });
       removed += 1;
     }
@@ -34,6 +36,7 @@ export const removeWorkbenchRunVersion = internalMutation({
         internal.migrations.removeWorkbenchRunVersion,
         { cursor: page.continueCursor, removed }
       );
+
       return { done: false, removed };
     }
 
@@ -60,29 +63,36 @@ export const wipeRunsForVerifierPipeline = internalMutation({
   args: {},
   handler: async (ctx) => {
     const runs = await ctx.db.query("triageRuns").take(BATCH_SIZE);
+
     for (const run of runs) {
       const artifacts = await ctx.db
         .query("artifacts")
         .withIndex("by_runId", (q) => q.eq("runId", run._id))
         .collect();
+
       for (const artifact of artifacts) {
         await ctx.storage.delete(artifact.storageId);
         await ctx.db.delete(artifact._id);
       }
+
       const feedback = await ctx.db
         .query("harnessFeedback")
         .withIndex("by_runId", (q) => q.eq("runId", run._id))
         .collect();
+
       for (const row of feedback) {
         await ctx.db.delete(row._id);
       }
+
       const leases = await ctx.db
         .query("codexCredentials")
         .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", run._id))
         .collect();
+
       for (const lease of leases) {
         await ctx.db.patch(lease._id, { leasedByRunId: undefined });
       }
+
       await ctx.db.delete(run._id);
     }
 
@@ -92,10 +102,12 @@ export const wipeRunsForVerifierPipeline = internalMutation({
         internal.migrations.wipeRunsForVerifierPipeline,
         {}
       );
+
       return { done: false };
     }
 
     const tickets = await ctx.db.query("tickets").collect();
+
     for (const ticket of tickets) {
       await ctx.db.patch(ticket._id, {
         latestHarness: undefined,
@@ -105,6 +117,7 @@ export const wipeRunsForVerifierPipeline = internalMutation({
         statusSource: "agent",
       });
     }
+
     return { done: true };
   },
 });
@@ -136,6 +149,7 @@ export const failRunsWithoutCapability = internalMutation({
       });
 
       const ticket = await ctx.db.get(run.ticketId);
+
       if (
         ticket &&
         ticket.latestRunId === run._id &&
@@ -157,6 +171,7 @@ export const failRunsWithoutCapability = internalMutation({
         internal.migrations.failRunsWithoutCapability,
         { cursor: page.continueCursor, reconciled, status }
       );
+
       return { done: false, reconciled };
     }
 
@@ -166,6 +181,7 @@ export const failRunsWithoutCapability = internalMutation({
         internal.migrations.failRunsWithoutCapability,
         { reconciled, status: "running" }
       );
+
       return { done: false, reconciled };
     }
 
@@ -190,6 +206,7 @@ export const backfillWorkbenchTurnHasTranscript = internalMutation({
   },
   handler: async (ctx, args) => {
     let backfilled = args.backfilled ?? 0;
+
     const page = await ctx.db.query("workbenchTurns").paginate({
       cursor: args.cursor ?? null,
       maximumBytesRead: TURN_PAGE_READ_BUDGET_BYTES,
@@ -197,19 +214,24 @@ export const backfillWorkbenchTurnHasTranscript = internalMutation({
     });
 
     let deferred = false;
+
     for (const turn of page.page) {
       if (turn.hasTranscript !== undefined) {
         continue;
       }
+
       const metrics = await ctx.meta.getTransactionMetrics();
+
       if (metrics.bytesRead.remaining < TRANSCRIPT_READ_RESERVE_BYTES) {
         deferred = true;
         break;
       }
+
       const transcriptMessage = await ctx.db
         .query("workbenchMessages")
         .withIndex("by_turnId", (q) => q.eq("turnId", turn._id))
         .first();
+
       await ctx.db.patch(turn._id, {
         hasTranscript: transcriptMessage !== null,
       });
@@ -227,6 +249,7 @@ export const backfillWorkbenchTurnHasTranscript = internalMutation({
           cursor: deferred ? (args.cursor ?? null) : page.continueCursor,
         }
       );
+
       return { backfilled, done: false };
     }
 

@@ -1,25 +1,26 @@
 import type { HarnessAgentSkill } from "@ai-sdk/harness/agent";
 
+import type {
+  ClaudeCodeExecutionHarnessConfig,
+  ClaudeCodeHarness,
+} from "./claude/harness.ts";
 import {
-  type ClaudeCodeExecutionHarnessConfig,
-  type ClaudeCodeHarness,
   claudeCodeExecutionHarness,
   DEFAULT_CLAUDE_CODE_MODEL,
 } from "./claude/harness.ts";
-import {
-  type CodexExecutionHarnessConfig,
-  type CodexHarness,
-  codexExecutionHarness,
-  DEFAULT_CODEX_MODEL,
+import type {
+  CodexExecutionHarnessConfig,
+  CodexHarness,
 } from "./codex/harness.ts";
-import {
-  type Environment,
-  type ExecutionHarnessAdapter,
-  ExecutionHarnessConfigurationError,
-  type ExecutionHarnessDefinition,
-  type ExecutionHarnessReasoningEffort,
-  type HarnessEnvironmentVariables,
+import { codexExecutionHarness, DEFAULT_CODEX_MODEL } from "./codex/harness.ts";
+import type {
+  Environment,
+  ExecutionHarnessAdapter,
+  ExecutionHarnessDefinition,
+  ExecutionHarnessReasoningEffort,
+  HarnessEnvironmentVariables,
 } from "./types.ts";
+import { ExecutionHarnessConfigurationError } from "./types.ts";
 
 export const EXECUTION_HARNESS_PROVIDERS = ["claude-code", "codex"] as const;
 
@@ -62,89 +63,91 @@ export const DEFAULT_HARNESS_ENVIRONMENT_VARIABLES: HarnessEnvironmentVariables 
     reasoningEffort: "AGENT_HARNESS_REASONING_EFFORT",
   };
 
-const executionHarnesses: {
-  [Provider in ExecutionHarnessProvider]: ExecutionHarnessDefinition<
-    ExecutionHarnessConfigByProvider[Provider],
-    ExecutionHarnessByProvider[Provider]
-  >;
-} = {
+const executionHarnesses: ExecutionHarnessesContract = {
   "claude-code": claudeCodeExecutionHarness,
   codex: codexExecutionHarness,
 };
 
-function executionHarnessFor<Provider extends ExecutionHarnessProvider>(
+const executionHarnessFor = <Provider extends ExecutionHarnessProvider>(
   provider: Provider
-) {
+) => {
   const definition = executionHarnesses[provider];
+
   if (!definition) {
     throw new ExecutionHarnessConfigurationError(
       `Unsupported execution harness ${JSON.stringify(provider)}. Expected ${EXECUTION_HARNESS_PROVIDERS.join(" or ")}.`
     );
   }
-  return definition;
-}
 
-function addSkills<Provider extends ExecutionHarnessProvider>(
+  return definition;
+};
+
+const addSkills = <Provider extends ExecutionHarnessProvider>(
   adapter: ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]>,
   provider: Provider,
   options: ExecutionHarnessOptions
-): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
+): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> => {
   const skills = options.additionalSkills?.[provider] ?? [];
+
   if (skills.length === 0) {
     return adapter;
   }
+
   return {
     ...adapter,
     additionalSkills: [...(adapter.additionalSkills ?? []), ...skills],
   };
-}
+};
 
-export function resolveExecutionHarnessConfig<
+export const resolveExecutionHarnessConfig = <
   Provider extends ExecutionHarnessProvider,
 >(
   provider: Provider,
   environment: Environment = process.env,
   options: ExecutionHarnessOptions = {}
-): ExecutionHarnessConfigByProvider[Provider] {
-  return executionHarnessFor(provider).resolveConfig(
+): ExecutionHarnessConfigByProvider[Provider] =>
+  executionHarnessFor(provider).resolveConfig(
     environment,
     options.environmentVariables ?? DEFAULT_HARNESS_ENVIRONMENT_VARIABLES
   );
-}
 
-export function createExecutionHarnessAdapter<
+export const createExecutionHarnessAdapter = <
   Provider extends ExecutionHarnessProvider,
 >(
   config: ExecutionHarnessConfigByProvider[Provider] & { provider: Provider },
   options: ExecutionHarnessOptions = {}
-): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
+): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> => {
   const adapter = executionHarnessFor(config.provider).createAdapter(config);
-  return addSkills(adapter, config.provider, options);
-}
 
-export function createExecutionHarness<
+  return addSkills(adapter, config.provider, options);
+};
+
+export const createExecutionHarness = <
   Provider extends ExecutionHarnessProvider,
 >(
   provider: Provider,
   environment: Environment = process.env,
   options: ExecutionHarnessOptions = {}
-): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
+): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> => {
   const definition = executionHarnessFor(provider);
+
   const adapter = definition.createAdapter(
     definition.resolveConfig(
       environment,
       options.environmentVariables ?? DEFAULT_HARNESS_ENVIRONMENT_VARIABLES
     )
   );
-  return addSkills(adapter, provider, options);
-}
 
-export function resolveExecutionHarnessIdentity(
+  return addSkills(adapter, provider, options);
+};
+
+export const resolveExecutionHarnessIdentity = (
   provider: ExecutionHarnessProvider,
   environment: Environment = process.env,
   options: ExecutionHarnessOptions = {}
-): ExecutionHarnessIdentity {
+): ExecutionHarnessIdentity => {
   const config = resolveExecutionHarnessConfig(provider, environment, options);
+
   return {
     model:
       config.model ??
@@ -154,4 +157,11 @@ export function resolveExecutionHarnessIdentity(
     provider,
     reasoningEffort: config.reasoningEffort,
   };
-}
+};
+
+type ExecutionHarnessesContract = {
+  [Provider in ExecutionHarnessProvider]: ExecutionHarnessDefinition<
+    ExecutionHarnessConfigByProvider[Provider],
+    ExecutionHarnessByProvider[Provider]
+  >;
+};

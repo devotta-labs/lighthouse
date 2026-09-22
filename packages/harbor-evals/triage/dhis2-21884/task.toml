@@ -10,7 +10,7 @@ name = "DHIS2"
 [metadata]
 jira_key = "DHIS2-21884"
 jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21884"
-components = ["[App] Capture","[App] Metadata Management App"]
+components = ["[App] Capture", "[App] Metadata Management App"]
 why_selected = "Mixed matrix with behaviour that differs between affected versions (2.43.1.0-rc breaks both event and tracker ordering; 2.43.0.1 and 2.44 only event ordering) and older versions expected clean — checks with different details per version."
 ground_truth_author = "Hella"
 ground_truth_date = "2026-07-22"

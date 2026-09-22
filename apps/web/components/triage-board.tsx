@@ -23,15 +23,17 @@ import type { Preloaded } from "convex/react";
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
-import {
-  type BoardParticipant,
-  type DisplayParticipant,
-  splitParticipants,
+import { HarnessIcon } from "@/components/harness-icon";
+import { HARNESS_LABELS } from "@/components/harness-labels";
+import type {
+  BoardParticipant,
+  DisplayParticipant,
 } from "@/lib/triage/participants";
+import { splitParticipants } from "@/lib/triage/participants";
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status";
 
 type TicketStatus = Doc<"tickets">["status"];
+
 type BoardTicket = Doc<"tickets"> & {
   harness: ExecutionHarnessProvider | null;
   participants: BoardParticipant[];
@@ -58,7 +60,7 @@ const COLUMNS: Column[] = [
     statuses: ["queued", "triaging"],
   },
   {
-    dot: "bg-amber-500",
+    dot: "bg-warning",
     key: "needsReview",
     label: "Needs review",
     statuses: ["failed", "needsHuman", "notReproducible", "reproduced"],
@@ -72,10 +74,10 @@ const COLUMNS: Column[] = [
 ];
 
 const STATUS_BADGE_STYLES: Partial<Record<TicketStatus, string>> = {
-  failed: "bg-red-500/10 text-red-600",
-  needsHuman: "bg-amber-500/10 text-amber-600",
+  failed: "bg-destructive/10 text-destructive",
+  needsHuman: "bg-warning/10 text-warning",
   notReproducible: "bg-muted text-muted-foreground",
-  reproduced: "bg-emerald-500/10 text-emerald-600",
+  reproduced: "bg-emerald-500/10 text-success",
 };
 
 const byNewestStatusChange = (a: BoardTicket, b: BoardTicket) =>
@@ -85,72 +87,76 @@ const byNewestStatusChange = (a: BoardTicket, b: BoardTicket) =>
 const byActiveRunThenNewestStatusChange = (a: BoardTicket, b: BoardTicket) => {
   const activeRunOrder =
     Number(b.status === "triaging") - Number(a.status === "triaging");
+
   return activeRunOrder || byNewestStatusChange(a, b);
 };
 
-function ProgressIcon({ status }: { status: TicketStatus }) {
+const ProgressIcon = ({ status }: { status: TicketStatus }) => {
   if (status === "triaging") {
     return (
       <CircleNotchIcon
         aria-label="Running"
-        className="size-3.5 animate-spin text-blue-500"
+        className="text-info size-3.5 animate-spin"
       />
     );
   }
+
   if (status === "queued") {
     return (
       <ClockIcon
         aria-label="Queued"
-        className="size-3.5 text-muted-foreground"
+        className="text-muted-foreground size-3.5"
       />
     );
   }
-  return null;
-}
 
-function StatusBadge({ status }: { status: TicketStatus }) {
+  return null;
+};
+
+const StatusBadge = ({ status }: { status: TicketStatus }) => {
   const style = STATUS_BADGE_STYLES[status];
+
   if (!style) {
     return null;
   }
+
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2 py-0.5 font-medium text-[11px]",
+        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
         style
       )}
     >
       {TICKET_STATUS_LABELS[status]}
     </span>
   );
-}
+};
 
-function ParticipantAvatar({
+const ParticipantAvatar = ({
   participant,
 }: {
   participant: DisplayParticipant;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        aria-label={participant.name}
-        render={
-          <Avatar size="sm">
-            <AvatarFallback>{participant.initials}</AvatarFallback>
-          </Avatar>
-        }
-      />
-      <TooltipContent>{participant.name}</TooltipContent>
-    </Tooltip>
-  );
-}
+}) => (
+  <Tooltip>
+    <TooltipTrigger
+      aria-label={participant.name}
+      render={
+        <Avatar size="sm">
+          <AvatarFallback>{participant.initials}</AvatarFallback>
+        </Avatar>
+      }
+    />
+    <TooltipContent>{participant.name}</TooltipContent>
+  </Tooltip>
+);
 
-function ParticipantAvatars({
+const ParticipantAvatars = ({
   participants,
 }: {
   participants: BoardParticipant[];
-}) {
+}) => {
   const { visible, hidden } = splitParticipants(participants);
+
   if (visible.length === 0) {
     return null;
   }
@@ -180,20 +186,22 @@ function ParticipantAvatars({
       </AvatarGroup>
     </TooltipProvider>
   );
-}
+};
 
-function CardFooter({
+const CardFooter = ({
   participants,
   status,
 }: {
   participants: BoardParticipant[];
   status: TicketStatus | null;
-}) {
+}) => {
   const hasBadge = status !== null && status in STATUS_BADGE_STYLES;
   const hasParticipants = participants.length > 0;
+
   if (!(hasBadge || hasParticipants)) {
     return null;
   }
+
   return (
     <div className="mt-2 flex items-center justify-between gap-2">
       {status && <StatusBadge status={status} />}
@@ -202,9 +210,9 @@ function CardFooter({
       </div>
     </div>
   );
-}
+};
 
-function TicketCard({
+const TicketCard = ({
   showProgressIcon,
   showStatusBadge,
   ticket,
@@ -212,44 +220,39 @@ function TicketCard({
   showProgressIcon: boolean;
   showStatusBadge: boolean;
   ticket: BoardTicket;
-}) {
-  return (
-    <Link
-      className="block w-full rounded-md border bg-card p-3 text-left transition-colors hover:border-muted-foreground/30"
-      href={`/triage/${ticket.jiraKey}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="font-mono text-muted-foreground text-xs">
-          {ticket.jiraKey}
-        </div>
-        <div className="flex items-center gap-1.5">
-          {ticket.harness && (
-            <span
-              aria-label={HARNESS_LABELS[ticket.harness]}
-              role="img"
-              title={HARNESS_LABELS[ticket.harness]}
-            >
-              <HarnessIcon
-                className="size-3.5 text-muted-foreground"
-                provider={ticket.harness}
-              />
-            </span>
-          )}
-          {showProgressIcon && <ProgressIcon status={ticket.status} />}
-        </div>
+}) => (
+  <Link
+    className="bg-card hover:border-muted-foreground/30 block w-full rounded-md border p-3 text-left transition-colors"
+    href={`/triage/${ticket.jiraKey}`}
+  >
+    <div className="flex items-center justify-between gap-2">
+      <div className="text-muted-foreground font-mono text-xs">
+        {ticket.jiraKey}
       </div>
-      <div className="mt-1 line-clamp-3 min-w-0 break-words font-medium text-sm leading-snug">
-        {ticket.summary}
+      <div className="flex items-center gap-1.5">
+        {ticket.harness && (
+          <span>
+            <HarnessIcon
+              label={HARNESS_LABELS[ticket.harness]}
+              className="text-muted-foreground size-3.5"
+              provider={ticket.harness}
+            />
+          </span>
+        )}
+        {showProgressIcon && <ProgressIcon status={ticket.status} />}
       </div>
-      <CardFooter
-        participants={ticket.participants}
-        status={showStatusBadge ? ticket.status : null}
-      />
-    </Link>
-  );
-}
+    </div>
+    <div className="mt-1 line-clamp-3 min-w-0 text-sm leading-snug font-medium break-words">
+      {ticket.summary}
+    </div>
+    <CardFooter
+      participants={ticket.participants}
+      status={showStatusBadge ? ticket.status : null}
+    />
+  </Link>
+);
 
-function BoardColumn({
+const BoardColumn = ({
   column,
   tickets,
   isPending,
@@ -257,40 +260,39 @@ function BoardColumn({
   column: Column;
   tickets: BoardTicket[];
   isPending: boolean;
-}) {
-  return (
-    <div className="flex min-h-0 min-w-56 flex-1 shrink-0 basis-0 flex-col rounded-lg bg-muted/50">
-      <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className={cn("size-2 rounded-full", column.dot)} />
-        <span className="font-medium text-sm">{column.label}</span>
-        {isPending ? (
-          <Skeleton className="ml-auto h-3 w-4 rounded-md" />
-        ) : (
-          <span className="ml-auto text-muted-foreground text-xs tabular-nums">
-            {tickets.length}
-          </span>
-        )}
-      </div>
-      <div className="scroll-fade-b flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
-        {isPending ? (
-          <Skeleton className="flex-1 rounded-md" />
-        ) : (
-          tickets.map((ticket) => (
-            <TicketCard
-              key={ticket._id}
-              showProgressIcon={column.key === "inProgress"}
-              showStatusBadge={column.key === "needsReview"}
-              ticket={ticket}
-            />
-          ))
-        )}
-      </div>
+}) => (
+  <div className="bg-muted/50 flex min-h-0 min-w-56 flex-1 shrink-0 basis-0 flex-col rounded-lg">
+    <div className="flex items-center gap-2 px-3 py-2.5">
+      <span className={cn("size-2 rounded-full", column.dot)} />
+      <span className="text-sm font-medium">{column.label}</span>
+      {isPending ? (
+        <Skeleton appearance="rounded" className="ml-auto h-3 w-4" />
+      ) : (
+        <span className="text-muted-foreground ml-auto text-xs tabular-nums">
+          {tickets.length}
+        </span>
+      )}
     </div>
-  );
-}
+    <div className="scroll-fade-b flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      {isPending ? (
+        <Skeleton appearance="rounded" className="flex-1" />
+      ) : (
+        tickets.map((ticket) => (
+          <TicketCard
+            key={ticket._id}
+            showProgressIcon={column.key === "inProgress"}
+            showStatusBadge={column.key === "needsReview"}
+            ticket={ticket}
+          />
+        ))
+      )}
+    </div>
+  </div>
+);
 
-function Board({ tickets }: { tickets: BoardTicket[] | null }) {
+const Board = ({ tickets }: { tickets: BoardTicket[] | null }) => {
   const isPending = tickets === null;
+
   const ticketsByColumn = useMemo(
     () =>
       new Map(
@@ -298,7 +300,7 @@ function Board({ tickets }: { tickets: BoardTicket[] | null }) {
           column.key,
           (tickets ?? [])
             .filter((ticket) => column.statuses.includes(ticket.status))
-            .sort(
+            .toSorted(
               column.key === "inProgress"
                 ? byActiveRunThenNewestStatusChange
                 : byNewestStatusChange
@@ -325,17 +327,16 @@ function Board({ tickets }: { tickets: BoardTicket[] | null }) {
       </div>
     </div>
   );
-}
+};
 
-export function TriageBoard({
+export const TriageBoard = ({
   preloadedTickets,
 }: {
   preloadedTickets: Preloaded<typeof api.tickets.board>;
-}) {
+}) => {
   const tickets = usePreloadedAuthQuery(preloadedTickets);
-  return <Board tickets={tickets} />;
-}
 
-export function TriageBoardSkeleton() {
-  return <Board tickets={null} />;
-}
+  return <Board tickets={tickets} />;
+};
+
+export const TriageBoardSkeleton = () => <Board tickets={null} />;

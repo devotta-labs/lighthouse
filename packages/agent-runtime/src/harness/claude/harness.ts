@@ -1,7 +1,5 @@
-import {
-  type ClaudeCodeHarnessSettings,
-  createClaudeCode,
-} from "@ai-sdk/harness-claude-code";
+import type { ClaudeCodeHarnessSettings } from "@ai-sdk/harness-claude-code";
+import { createClaudeCode } from "@ai-sdk/harness-claude-code";
 import { z } from "zod";
 
 import {
@@ -28,18 +26,18 @@ export interface ClaudeCodeExecutionHarnessConfig {
   readonly reasoningEffort: ExecutionHarnessReasoningEffort;
 }
 
-export function resolveClaudeCodeHarnessConfig(
+export const resolveClaudeCodeHarnessConfig = (
   environment: Environment,
   variables: HarnessEnvironmentVariables
-): ClaudeCodeExecutionHarnessConfig {
+): ClaudeCodeExecutionHarnessConfig => {
   const parsed = parseHarnessEnvironment(
     z.object({
+      model: environmentSetting,
       oauthToken: environmentSetting.pipe(
         z.string({
           error: "CLAUDE_CODE_OAUTH_TOKEN is not configured on the server.",
         })
       ),
-      model: environmentSetting,
       reasoningEffort: reasoningEffortSetting(variables.reasoningEffort),
     }),
     {
@@ -48,33 +46,35 @@ export function resolveClaudeCodeHarnessConfig(
       reasoningEffort: environment[variables.reasoningEffort],
     }
   );
-  return {
+
+  const config: ClaudeCodeExecutionHarnessConfig = {
     oauthToken: parsed.oauthToken,
     provider: "claude-code",
-    ...(parsed.model ? { model: parsed.model } : {}),
     reasoningEffort: parsed.reasoningEffort,
   };
-}
 
-export function toClaudeCodeHarnessSettings(): ClaudeCodeHarnessSettings {
-  return {
-    auth: "direct",
-  };
-}
+  if (parsed.model) {
+    return { ...config, model: parsed.model };
+  }
 
-export function createClaudeCodeHarnessAdapter(
+  return config;
+};
+
+export const toClaudeCodeHarnessSettings = (): ClaudeCodeHarnessSettings => ({
+  auth: "direct",
+});
+
+export const createClaudeCodeHarnessAdapter = (
   config: ClaudeCodeExecutionHarnessConfig
-): ExecutionHarnessAdapter<ClaudeCodeHarness> {
-  return {
-    harness: createClaudeCode(toClaudeCodeHarnessSettings()),
-    model: config.model ?? DEFAULT_CLAUDE_CODE_MODEL,
-    provider: config.provider,
-    sandboxEnvironment: {
-      CLAUDE_CODE_EFFORT_LEVEL: config.reasoningEffort,
-      CLAUDE_CODE_OAUTH_TOKEN: config.oauthToken,
-    },
-  };
-}
+): ExecutionHarnessAdapter<ClaudeCodeHarness> => ({
+  harness: createClaudeCode(toClaudeCodeHarnessSettings()),
+  model: config.model ?? DEFAULT_CLAUDE_CODE_MODEL,
+  provider: config.provider,
+  sandboxEnvironment: {
+    CLAUDE_CODE_EFFORT_LEVEL: config.reasoningEffort,
+    CLAUDE_CODE_OAUTH_TOKEN: config.oauthToken,
+  },
+});
 
 export const claudeCodeExecutionHarness: ExecutionHarnessDefinition<
   ClaudeCodeExecutionHarnessConfig,

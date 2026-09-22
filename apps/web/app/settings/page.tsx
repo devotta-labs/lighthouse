@@ -8,22 +8,23 @@ import {
 } from "@/components/database-settings";
 import { preloadAuthQuery } from "@/lib/auth-server";
 
-export default function SettingsPage() {
-  return (
-    <AppShell
-      breadcrumbs={[
-        { href: "/triage", label: "Lighthouse" },
-        { label: "Settings" },
-      ]}
-    >
-      <Suspense fallback={<DatabaseSettingsSkeleton />}>
-        <DatabaseSettingsLoader />
-      </Suspense>
-    </AppShell>
-  );
-}
-
-async function DatabaseSettingsLoader() {
+const DatabaseSettingsLoader = async () => {
   const preloadedDatabases = await preloadAuthQuery(api.databases.list, {});
+
   return <DatabaseSettings preloadedDatabases={preloadedDatabases} />;
-}
+};
+
+const SettingsPage = () => (
+  <AppShell
+    breadcrumbs={[
+      { href: "/triage", label: "Lighthouse" },
+      { label: "Settings" },
+    ]}
+  >
+    <Suspense fallback={<DatabaseSettingsSkeleton />}>
+      <DatabaseSettingsLoader />
+    </Suspense>
+  </AppShell>
+);
+
+export default SettingsPage;

@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-import {
-  type Environment,
-  ExecutionHarnessConfigurationError,
-} from "./types.ts";
+import type { Environment } from "./types.ts";
+import { ExecutionHarnessConfigurationError } from "./types.ts";
 
+/* eslint-disable github/no-then, promise/prefer-await-to-then -- Zod catch defines a schema fallback and requires its argument. */
 export const environmentSetting = z
   .string()
   .trim()
   .min(1)
   .optional()
   .catch(undefined);
+/* eslint-enable github/no-then, promise/prefer-await-to-then */
 
 export const reasoningEffortSetting = (environmentVariable: string) =>
   environmentSetting.pipe(
@@ -22,15 +22,17 @@ export const reasoningEffortSetting = (environmentVariable: string) =>
       .default("medium")
   );
 
-export function parseHarnessEnvironment<Schema extends z.ZodType>(
+export const parseHarnessEnvironment = <Schema extends z.ZodType>(
   schema: Schema,
   environment: Environment
-): z.output<Schema> {
+): z.output<Schema> => {
   const result = schema.safeParse(environment);
+
   if (!result.success) {
     throw new ExecutionHarnessConfigurationError(
       result.error.issues.map((issue) => issue.message).join(" ")
     );
   }
+
   return result.data;
-}
+};

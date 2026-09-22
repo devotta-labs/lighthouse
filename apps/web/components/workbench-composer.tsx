@@ -24,37 +24,47 @@ import {
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { cn } from "@workspace/ui/lib/utils";
+import type { OptimisticLocalStore } from "convex/browser";
 import { useConvex, useMutation } from "convex/react";
+import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
-import {
-  firstAvailableHarness,
-  type HarnessAvailability,
-} from "@/components/harness-picker";
+import { z } from "zod";
+
+import { HarnessIcon } from "@/components/harness-icon";
+import { HARNESS_LABELS } from "@/components/harness-labels";
+import type { HarnessAvailability } from "@/components/harness-options";
+import { firstAvailableHarness } from "@/components/harness-options";
 import { authClient } from "@/lib/auth-client";
 import { createWorkflowCapability } from "@/lib/workbench/capability";
+
+/* eslint-disable no-await-in-loop -- Stream reads, polling, and state transitions must complete in order before the next iteration. */
 
 export interface WorkbenchDatabase {
   _id: Id<"databases">;
   name: string;
 }
 
+const DEFAULT_HARNESS_AVAILABILITY: HarnessAvailability = {
+  "claude-code": true,
+};
+
 const NO_DATABASE_VALUE = "none";
+
 const OPTIMISTIC_ID_PREFIX = "optimistic:";
 
+// SAFETY: These branded IDs are temporary optimistic cache keys, recognized by their prefix and never persisted.
 const optimisticId = <T extends string>(): T =>
   `${OPTIMISTIC_ID_PREFIX}${crypto.randomUUID()}` as T;
 
-const isHarnessDisabledError = (error: unknown): boolean =>
-  error instanceof ConvexError &&
-  typeof error.data === "object" &&
-  error.data !== null &&
-  !Array.isArray(error.data) &&
-  (error.data as { code?: unknown }).code === "harness_disabled";
+const harnessDisabledSchema = z.object({ code: z.literal("harness_disabled") });
+
+const isHarnessDisabledError = (cause: unknown): boolean =>
+  cause instanceof ConvexError &&
+  harnessDisabledSchema.safeParse(cause.data).success;
 
 const uploadAttachments = async (
   files: readonly File[],
@@ -74,131 +84,170 @@ const uploadAttachments = async (
   await Promise.all(
     files.map(async (file) => {
       const contentType = file.type || "application/octet-stream";
+
       const { uploadId, uploadUrl } = await generateUploadUrl({
         contentType,
         fileName: file.name,
         size: file.size,
       });
+
       const response = await fetch(uploadUrl, {
         body: file,
         headers: { "Content-Type": contentType },
         method: "POST",
       });
+
       if (!response.ok) {
         throw new Error(`Uploading ${file.name} failed`);
       }
+
       const { storageId } = storageUploadResponseSchema.parse(
         await response.json()
       );
+
       return await finalizeUpload({ storageId, uploadId });
     })
   );
 
-export function WorkbenchComposer({
+const optimisticallyCreateRun = (
+  localStore: OptimisticLocalStore,
+  args: FunctionArgs<typeof api.workbenchRuns.create>,
+  databaseName: string | undefined,
+  userName: string,
+  userId: string
+) => {
+  const list = localStore.getQuery(api.workbenchRuns.list);
+
+  if (list === undefined) {
+    return;
+  }
+
+  const now = Date.now();
+  localStore.setQuery(
+    api.workbenchRuns.list,
+    {},
+    {
+      ...list,
+      runs: [
+        {
+          _creationTime: now,
+          _id: optimisticId<Id<"workbenchRuns">>(),
+          databaseId: args.databaseId,
+          databaseName,
+          harness: args.harness,
+          lastTurnFinishedAt: undefined,
+          name: undefined,
+          prompt: args.prompt,
+          sharedInstances: [],
+          startedByName: userName,
+          startedByUserId: userId,
+          status: "queued",
+        },
+        ...list.runs,
+      ],
+    }
+  );
+};
+
+const optimisticallyEnqueueTurn = (
+  localStore: OptimisticLocalStore,
+  args: FunctionArgs<typeof api.workbenchRuns.enqueue>
+) => {
+  const data = localStore.getQuery(api.workbenchRuns.get, {
+    runId: args.runId,
+  });
+
+  if (data === undefined || data === null) {
+    return;
+  }
+
+  const now = Date.now();
+  localStore.setQuery(
+    api.workbenchRuns.get,
+    { runId: args.runId },
+    {
+      ...data,
+      turns: [
+        ...data.turns,
+        {
+          _creationTime: now,
+          _id: optimisticId<Id<"workbenchTurns">>(),
+          attachments: [],
+          error: undefined,
+          finalResponse: undefined,
+          finishedAt: undefined,
+          hasTranscript: false,
+          index: (data.turns.at(-1)?.index ?? 0) + 1,
+          prompt: args.prompt,
+          runId: args.runId,
+          startedAt: now,
+          status: "queued",
+          workflowRunId: undefined,
+        },
+      ],
+    }
+  );
+};
+
+const useWorkbenchComposer = ({
   databases,
   runId,
   disabled = false,
-  harnessAvailability = { "claude-code": true },
+  harnessAvailability = DEFAULT_HARNESS_AVAILABILITY,
 }: {
   databases?: readonly WorkbenchDatabase[];
   runId?: Id<"workbenchRuns">;
   disabled?: boolean;
   harnessAvailability?: HarnessAvailability;
-}) {
+}) => {
   const router = useRouter();
   const convex = useConvex();
   const { data: session } = authClient.useSession();
+
   const generateUploadUrl = useMutation(
     api.workbenchRuns.generateAttachmentUploadUrl
   );
+
   const finalizeUpload = useMutation(
     api.workbenchRuns.finalizeAttachmentUpload
   );
+
   const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>();
+
   const selectedDatabase = databases?.find(
     (database) => database._id === databaseId
   );
+
   const createRun = useMutation(api.workbenchRuns.create).withOptimisticUpdate(
-    (localStore, args) => {
-      const list = localStore.getQuery(api.workbenchRuns.list);
-      if (list === undefined) {
-        return;
-      }
-      const now = Date.now();
-      localStore.setQuery(
-        api.workbenchRuns.list,
-        {},
-        {
-          ...list,
-          runs: [
-            {
-              _creationTime: now,
-              _id: optimisticId<Id<"workbenchRuns">>(),
-              databaseId: args.databaseId,
-              databaseName: selectedDatabase?.name,
-              harness: args.harness,
-              lastTurnFinishedAt: undefined,
-              name: undefined,
-              prompt: args.prompt,
-              sharedInstances: [],
-              startedByName: session?.user.name ?? "You",
-              startedByUserId: session?.user.id ?? "",
-              status: "queued",
-            },
-            ...list.runs,
-          ],
-        }
-      );
-    }
+    (localStore, args) =>
+      optimisticallyCreateRun(
+        localStore,
+        args,
+        selectedDatabase?.name,
+        session?.user.name ?? "You",
+        session?.user.id ?? ""
+      )
   );
+
   const enqueueTurn = useMutation(
     api.workbenchRuns.enqueue
-  ).withOptimisticUpdate((localStore, args) => {
-    const data = localStore.getQuery(api.workbenchRuns.get, {
-      runId: args.runId,
-    });
-    if (data === undefined || data === null) {
-      return;
-    }
-    const now = Date.now();
-    localStore.setQuery(
-      api.workbenchRuns.get,
-      { runId: args.runId },
-      {
-        ...data,
-        turns: [
-          ...data.turns,
-          {
-            _creationTime: now,
-            _id: optimisticId<Id<"workbenchTurns">>(),
-            attachments: [],
-            error: undefined,
-            finalResponse: undefined,
-            finishedAt: undefined,
-            hasTranscript: false,
-            index: (data.turns.at(-1)?.index ?? 0) + 1,
-            prompt: args.prompt,
-            runId: args.runId,
-            startedAt: now,
-            status: "queued",
-            workflowRunId: undefined,
-          },
-        ],
-      }
-    );
-  });
+  ).withOptimisticUpdate(optimisticallyEnqueueTurn);
+
   const failTurn = useMutation(api.workbenchRuns.failTurn);
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false);
   const draftVersion = useRef(0);
+
   const markDraftDirty = () => {
     draftVersion.current += 1;
   };
+
   const [harness, setHarness] = useState<ExecutionHarnessProvider>(() =>
     firstAvailableHarness(harnessAvailability)
   );
+
   const canSubmit =
     !(disabled || pending) &&
     text.trim().length > 0 &&
@@ -219,39 +268,76 @@ export function WorkbenchComposer({
           method: "POST",
         }
       );
+
       return response.ok;
     };
+
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (await request().catch(() => false)) {
+      if (
+        await (async () => {
+          try {
+            return await request();
+          } catch {
+            return false;
+          }
+        })()
+      ) {
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // eslint-disable-next-line promise/avoid-new -- The browser timer exposes no promise API.
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 500);
+      });
     }
-    const state = await convex
-      .query(api.workbenchRuns.turnLaunchState, { turnId, workflowToken })
-      .catch(() => null);
+
+    const state = await (async () => {
+      try {
+        return await convex.query(api.workbenchRuns.turnLaunchState, {
+          turnId,
+          workflowToken,
+        });
+      } catch {
+        return null;
+      }
+    })();
+
     if (state === null || state.workflowRunId || state.status !== "queued") {
       return;
     }
+
     const next = await createWorkflowCapability();
-    const failure = await failTurn({
-      error: "Could not launch the Workbench turn",
-      nextWorkflowCapabilityHash: next.hash,
-      nextWorkflowCapabilityToken: next.token,
-      turnId,
-      workflowToken,
-    }).catch(() => null);
+
+    const failure = await (async () => {
+      try {
+        return await failTurn({
+          error: "Could not launch the Workbench turn",
+          nextWorkflowCapabilityHash: next.hash,
+          nextWorkflowCapabilityToken: next.token,
+          turnId,
+          workflowToken,
+        });
+      } catch {
+        return null;
+      }
+    })();
+
     if (failure?.nextTurnId && failure.nextWorkflowToken) {
-      await fetch(`/api/workbench/runs/${launchedRunId}/turns`, {
-        body: JSON.stringify({
-          turnId: failure.nextTurnId,
-          workflowToken: failure.nextWorkflowToken,
-        }),
-        headers: { "Content-Type": "application/json" },
-        keepalive: true,
-        method: "POST",
-      }).catch(() => undefined);
+      try {
+        await fetch(`/api/workbench/runs/${launchedRunId}/turns`, {
+          body: JSON.stringify({
+            turnId: failure.nextTurnId,
+            workflowToken: failure.nextWorkflowToken,
+          }),
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          method: "POST",
+        });
+      } catch {
+        // Cleanup is best effort; the caller handles the primary failure.
+      }
     }
+
     toast.error("Could not start the Workbench turn", {
       description: "The turn could not be launched. Try sending it again.",
     });
@@ -259,26 +345,32 @@ export function WorkbenchComposer({
 
   const submit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
+
     if (!canSubmit) {
       return;
     }
+
     const prompt = text.trim();
     const submittedFiles = files;
     const submittedDraft = draftVersion.current;
     setText("");
     setFiles([]);
     setPending(true);
+
     try {
       const uploads = await uploadAttachments(
         submittedFiles,
         generateUploadUrl,
         finalizeUpload
       );
+
       const attachmentUploadIds =
         uploads.length > 0
           ? uploads.map(({ uploadId }) => uploadId)
           : undefined;
+
       const capability = await createWorkflowCapability();
+
       if (runId) {
         const { startedTurnId } = await enqueueTurn({
           attachmentUploadIds,
@@ -287,10 +379,15 @@ export function WorkbenchComposer({
           workflowCapabilityHash: capability.hash,
           workflowCapabilityToken: capability.token,
         });
+
         if (startedTurnId) {
-          launchTurn(runId, startedTurnId, capability.token).catch(
-            () => undefined
-          );
+          (async () => {
+            try {
+              return await launchTurn(runId, startedTurnId, capability.token);
+            } catch {
+              // Cleanup is best effort; the caller handles the primary failure.
+            }
+          })();
         }
       } else {
         const { runId: createdRunId, turnId } = await createRun({
@@ -301,17 +398,24 @@ export function WorkbenchComposer({
           workflowCapabilityHash: capability.hash,
           workflowCapabilityToken: capability.token,
         });
+
         router.push(`/workbench/runs/${createdRunId}`);
-        launchTurn(createdRunId, turnId, capability.token).catch(
-          () => undefined
-        );
+        (async () => {
+          try {
+            return await launchTurn(createdRunId, turnId, capability.token);
+          } catch {
+            // Cleanup is best effort; the caller handles the primary failure.
+          }
+        })();
       }
     } catch (error) {
       const draftUntouched = draftVersion.current === submittedDraft;
+
       if (draftUntouched) {
         setText(prompt);
         setFiles(submittedFiles);
       }
+
       const action = draftUntouched
         ? undefined
         : {
@@ -321,14 +425,17 @@ export function WorkbenchComposer({
               setFiles(submittedFiles);
             },
           };
+
       if (isHarnessDisabledError(error)) {
         toast.error("Harness disabled", {
           action,
           description:
             "This run’s harness has been disabled. Start a new run with another harness.",
         });
+
         return;
       }
+
       toast.error("Could not submit Workbench turn", {
         action,
         description: String(error),
@@ -345,13 +452,65 @@ export function WorkbenchComposer({
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault();
-      submit().catch(() => {});
+      (async () => {
+        try {
+          return await submit();
+        } catch {
+          // Cleanup is best effort; the caller handles the primary failure.
+        }
+      })();
     }
   };
 
+  return {
+    databases,
+    runId,
+    disabled,
+    harnessAvailability,
+    databaseId,
+    setDatabaseId,
+    selectedDatabase,
+    fileInput,
+    text,
+    setText,
+    files,
+    setFiles,
+    markDraftDirty,
+    harness,
+    setHarness,
+    canSubmit,
+    submit,
+    handleKeyDown,
+  };
+};
+
+export const WorkbenchComposer = (
+  props: Parameters<typeof useWorkbenchComposer>[0]
+) => {
+  const {
+    databases,
+    runId,
+    disabled,
+    harnessAvailability,
+    databaseId,
+    setDatabaseId,
+    selectedDatabase,
+    fileInput,
+    text,
+    setText,
+    files,
+    setFiles,
+    markDraftDirty,
+    harness,
+    setHarness,
+    canSubmit,
+    submit,
+    handleKeyDown,
+  } = useWorkbenchComposer(props);
+
   return (
     <form
-      className="min-w-0 overflow-hidden border bg-background shadow-sm"
+      className="bg-background min-w-0 overflow-hidden border shadow-sm"
       onSubmit={submit}
     >
       {!runId && databases && databases.length > 0 && (
@@ -360,7 +519,7 @@ export function WorkbenchComposer({
             <DropdownMenuTrigger
               render={
                 <button
-                  className="inline-flex h-11 min-w-0 max-w-full items-center gap-1 px-1.5 font-medium text-muted-foreground text-xs hover:bg-accent hover:text-foreground md:h-6"
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-11 max-w-full min-w-0 items-center gap-1 px-1.5 text-xs font-medium md:h-6"
                   type="button"
                 >
                   <DatabaseIcon className="size-3.5 shrink-0" />
@@ -373,20 +532,24 @@ export function WorkbenchComposer({
             />
             <DropdownMenuContent
               align="start"
-              className="w-64 min-w-0 max-w-[calc(100vw-2rem)] [&_[role=menuitemradio]]:min-h-11 md:[&_[role=menuitemradio]]:min-h-0"
+              className="w-64 max-w-[calc(100vw-2rem)] min-w-0 [&_[role=menuitemradio]]:min-h-11 md:[&_[role=menuitemradio]]:min-h-0"
             >
               <DropdownMenuRadioGroup
                 onValueChange={(value) => {
                   if (value === NO_DATABASE_VALUE) {
                     setDatabaseId(undefined);
+
                     return;
                   }
+
                   const next = databases?.find(
                     (database) => database._id === value
                   );
+
                   if (!next) {
                     return;
                   }
+
                   setDatabaseId(next._id);
                 }}
                 value={databaseId ?? NO_DATABASE_VALUE}
@@ -400,7 +563,7 @@ export function WorkbenchComposer({
                     key={database._id}
                     value={database._id}
                   >
-                    <span className="wrap-anywhere min-w-0">
+                    <span className="min-w-0 wrap-anywhere">
                       {database.name}
                     </span>
                   </DropdownMenuRadioItem>
@@ -414,11 +577,11 @@ export function WorkbenchComposer({
         <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto px-3 pt-3">
           {files.map((file, index) => (
             <span
-              className="inline-flex min-w-0 max-w-full items-center gap-1.5 border px-2 py-1 text-xs"
+              className="inline-flex max-w-full min-w-0 items-center gap-1.5 border px-2 py-1 text-xs"
               key={`${file.name}-${file.lastModified}`}
             >
               <PaperclipIcon className="shrink-0" />
-              <span className="min-w-0 max-w-40 truncate">{file.name}</span>
+              <span className="max-w-40 min-w-0 truncate">{file.name}</span>
               <button
                 aria-label={`Remove ${file.name}`}
                 className="flex size-11 shrink-0 items-center justify-center md:size-5"
@@ -438,7 +601,8 @@ export function WorkbenchComposer({
       )}
       <Textarea
         aria-label="Workbench prompt"
-        className="max-h-[min(30dvh,12rem)] min-h-20 resize-none overflow-y-auto border-0 text-base shadow-none focus-visible:ring-0 md:text-sm"
+        appearance="composer"
+        className="max-h-[min(30dvh,12rem)] min-h-20 resize-none overflow-y-auto"
         disabled={disabled}
         onChange={(event) => {
           markDraftDirty();
@@ -454,7 +618,8 @@ export function WorkbenchComposer({
           multiple
           onChange={(event) => {
             const input = event.currentTarget;
-            const selected = Array.from(input.files ?? []);
+            const selected = [...(input.files ?? [])];
+
             if (selected.length > 0) {
               markDraftDirty();
               setFiles((current) =>
@@ -464,6 +629,7 @@ export function WorkbenchComposer({
                 )
               );
             }
+
             input.value = "";
           }}
           ref={fileInput}
@@ -543,12 +709,9 @@ export function WorkbenchComposer({
             </DropdownMenu>
           )}
           <Button
-            aria-disabled={!canSubmit}
+            disabled={!canSubmit}
             aria-label={runId ? "Send follow-up" : "Start run"}
-            className={cn(
-              "size-11 md:size-8",
-              !canSubmit && "pointer-events-none opacity-40"
-            )}
+            className="size-11 md:size-8"
             size="icon"
             type="submit"
           >
@@ -558,4 +721,4 @@ export function WorkbenchComposer({
       </div>
     </form>
   );
-}
+};

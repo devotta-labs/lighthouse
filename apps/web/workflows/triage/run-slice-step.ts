@@ -9,27 +9,32 @@ import {
   getTriageSandbox,
 } from "@workspace/triage-agent";
 import { FatalError, getWritable } from "workflow";
-import { codexCredentialPool } from "@/lib/convex";
 
+import { codexCredentialPool } from "@/lib/convex";
 import { triageRunSink, verifierRunSink } from "@/lib/triage/convex";
 import type { TriageStage } from "@/workflows/triage/control-plane-step";
 import type { TriageWorkflowInput } from "@/workflows/triage/input";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 
 const RECENT_DIAGNOSTIC_LIMIT = 8;
+
 const DIAGNOSTIC_MESSAGE_LIMIT = 300;
 
-function zeroOutputError(jiraKey: string, diagnostics: string[]): FatalError {
+const zeroOutputError = (
+  jiraKey: string,
+  diagnostics: string[]
+): FatalError => {
   const evidence =
     diagnostics.length > 0
       ? `Recent harness diagnostics:\n${diagnostics.join("\n")}`
       : "The harness emitted no diagnostics.";
+
   return new FatalError(
     `Harness session for ${jiraKey} ended without producing any output. ${evidence}`
   );
-}
+};
 
-export async function runTriageSlice({
+export const runTriageSlice = async ({
   state,
   input,
   stage,
@@ -37,10 +42,11 @@ export async function runTriageSlice({
   state: HarnessWorkflowState;
   input: TriageWorkflowInput;
   stage: TriageStage;
-}): Promise<HarnessWorkflowState> {
+}): Promise<HarnessWorkflowState> => {
   "use step";
 
   let executionHarness: ReturnType<typeof createExecutionHarness>;
+
   try {
     executionHarness = createExecutionHarness(input.harness);
   } catch (error) {
@@ -49,13 +55,16 @@ export async function runTriageSlice({
       fatalError.cause = error;
       throw fatalError;
     }
+
     throw error;
   }
 
   const recentDiagnostics: string[] = [];
   const runId = input.convexRunId;
+
   const credentialPool =
     executionHarness.provider === "codex" ? codexCredentialPool() : undefined;
+
   const credential = credentialPool
     ? await credentialPool.acquire(runId)
     : undefined;
@@ -78,10 +87,12 @@ export async function runTriageSlice({
         DIAGNOSTIC_MESSAGE_LIMIT
       )
     );
+
     if (recentDiagnostics.length > RECENT_DIAGNOSTIC_LIMIT) {
       recentDiagnostics.shift();
     }
   };
+
   const codexAuth =
     credential && credentialPool
       ? {
@@ -92,11 +103,12 @@ export async function runTriageSlice({
               : credentialPool.saveAndRelease(runId, credential, authJson),
         }
       : undefined;
+
   const agent =
     stage === "verifier"
       ? createVerifierAgent({
           executionHarness,
-          ...(codexAuth ? { codexAuth } : {}),
+          codexAuth,
           onLog,
           tools: createVerifierTools(
             verifierRunSink(input.convexRunId, input.workflowToken)
@@ -105,33 +117,37 @@ export async function runTriageSlice({
       : createTriageAgent({
           attachments: input.attachments,
           executionHarness,
-          ...(codexAuth ? { codexAuth } : {}),
-          ...(input.sandboxName
-            ? { sandbox: await getTriageSandbox(input.sandboxName) }
-            : {}),
+          codexAuth,
+          sandbox: input.sandboxName
+            ? await getTriageSandbox(input.sandboxName)
+            : undefined,
           onLog,
           tools: createTriageTools(
             triageRunSink(input.convexRunId, input.workflowToken)
           ),
         });
+
   try {
     const nextState = await runHarnessTimeSlice({
       agent,
       destroyOnFinish: true,
-      writable: getWritable({ namespace: stage }),
       state,
+      writable: getWritable({ namespace: stage }),
     });
+
     if (
       nextState.status === "finished" &&
       nextState.finalResult?.usage?.outputTokens === 0
     ) {
       throw zeroOutputError(input.jiraKey, recentDiagnostics);
     }
+
     return nextState;
   } catch (error) {
     if (credential && credentialPool) {
       await credentialPool.release(runId, credential);
     }
+
     throw error;
   }
-}
+};

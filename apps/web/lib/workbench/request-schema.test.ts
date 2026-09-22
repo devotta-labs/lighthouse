@@ -41,6 +41,7 @@ describe("Workbench request validation", () => {
       headers: { "Content-Type": "application/json" },
       method: "POST",
     });
+
     const malformed = new Request("https://example.test/workbench", {
       body: "{",
       method: "POST",

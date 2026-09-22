@@ -13,9 +13,11 @@ const stageStatusForLegacyRun = (
   if (status === "queued") {
     return "pending";
   }
+
   if (status === "running" || status === "cancelling") {
     return "running";
   }
+
   return status;
 };
 
@@ -28,16 +30,26 @@ export const stagesForRun = (run: TriageRun): RunStages => {
   const isFinished = triageStatus === "failed" || triageStatus === "succeeded";
   const isStarted = triageStatus !== "pending";
 
-  return {
-    triage: {
-      ...(run.error ? { error: run.error } : {}),
-      ...(isFinished && run.finishedAt ? { finishedAt: run.finishedAt } : {}),
-      ...(isStarted && run.startedAt ? { startedAt: run.startedAt } : {}),
-      status: triageStatus,
-    },
-    verifier: {
-      ...(run.startedAt ? { finishedAt: run.startedAt } : {}),
-      status: "skipped",
-    },
+  const stages: RunStages = {
+    triage: { status: triageStatus },
+    verifier: { status: "skipped" },
   };
+
+  if (run.error) {
+    stages.triage.error = run.error;
+  }
+
+  if (isFinished && run.finishedAt) {
+    stages.triage.finishedAt = run.finishedAt;
+  }
+
+  if (isStarted && run.startedAt) {
+    stages.triage.startedAt = run.startedAt;
+  }
+
+  if (run.startedAt) {
+    stages.verifier.finishedAt = run.startedAt;
+  }
+
+  return stages;
 };

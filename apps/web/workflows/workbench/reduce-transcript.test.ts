@@ -13,7 +13,7 @@ const chunks = (
 test("reduces text and tool chunks into one message", async () => {
   const messages = await reduceTranscriptChunks(
     chunks([
-      { type: "start", messageId: "assistant-1" },
+      { messageId: "assistant-1", type: "start" },
       { id: "text-1", type: "text-start" },
       { delta: "Hello ", id: "text-1", type: "text-delta" },
       { delta: "world", id: "text-1", type: "text-delta" },

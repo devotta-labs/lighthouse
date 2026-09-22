@@ -6,12 +6,14 @@ import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
 import { relatedItemCategory, relatedItemGroups } from "./related-items";
 
 type Verdict = NonNullable<Doc<"triageRuns">["verifierVerdict"]>;
+
 const base = {
   gate: "passed",
   rationale: "Testable.",
   sources: [],
   summary: "Ready.",
 } as const;
+
 const reference = {
   rationale: "Originating report.",
   source: "community",
@@ -22,7 +24,6 @@ const reference = {
 test("historical community duplicates retain their original widget and confidence", () => {
   const legacy: Verdict = {
     ...base,
-    sources: [],
     relatedItems: [
       { ...reference, relation: "potential_duplicate", confidence: "medium" },
       {
@@ -38,17 +39,19 @@ test("historical community duplicates retain their original widget and confidenc
         url: `${reference.url}/3`,
       },
     ],
+    sources: [],
   };
+
   const groups = relatedItemGroups(legacy);
   assert.deepEqual(
-    groups.map(({ title, items }) => ({ title, count: items.length })),
+    groups.map(({ title, items }) => ({ count: items.length, title })),
     [
-      { title: "Potential duplicates", count: 1 },
-      { title: "Related tickets", count: 1 },
+      { count: 1, title: "Potential duplicates" },
+      { count: 1, title: "Related tickets" },
     ]
   );
   assert.deepEqual(groups[0]?.items[0], legacy.relatedItems[0]);
-  const first = legacy.relatedItems[0];
+  const [first] = legacy.relatedItems;
   assert.ok(first);
   assert.equal(relatedItemCategory(first), null);
 });
@@ -56,8 +59,6 @@ test("historical community duplicates retain their original widget and confidenc
 test("new runs show Related A–C and use distinct criteria for the same letter", () => {
   const current: Verdict = {
     ...base,
-    rubricVersion: 1,
-    sources: [],
     relatedItems: [
       {
         ...reference,
@@ -74,13 +75,16 @@ test("new runs show Related A–C and use distinct criteria for the same letter"
         url: `${reference.url}/${grade}`,
       })),
     ],
+    rubricVersion: 1,
+    sources: [],
   };
+
   const groups = relatedItemGroups(current);
   assert.deepEqual(
-    groups.map(({ title, items }) => ({ title, count: items.length })),
+    groups.map(({ title, items }) => ({ count: items.length, title })),
     [
-      { title: "Potential duplicates", count: 1 },
-      { title: "Related", count: 3 },
+      { count: 1, title: "Potential duplicates" },
+      { count: 3, title: "Related" },
     ]
   );
   const [duplicate, , analogue] = current.relatedItems;
@@ -93,20 +97,22 @@ test("new runs show Related A–C and use distinct criteria for the same letter"
 test("duplicate C stays in Potential duplicates with its distinct conflict explanation", () => {
   const conflict = {
     ...reference,
+    conflictingEvidence:
+      "The symptoms match, but the reports claim different causes that remain unverified.",
     grade: "C",
+    rationale: "Both reports fail on the same saved table.",
     relation: "potential_duplicate",
     source: "jira",
     url: "https://dhis2.atlassian.net/browse/DHIS2-4681",
-    rationale: "Both reports fail on the same saved table.",
-    conflictingEvidence:
-      "The symptoms match, but the reports claim different causes that remain unverified.",
   } as const;
+
   const groups = relatedItemGroups({
     ...base,
+    relatedItems: [conflict],
     rubricVersion: 1,
     sources: [],
-    relatedItems: [conflict],
   });
+
   assert.equal(groups.length, 1);
   assert.equal(groups[0]?.title, "Potential duplicates");
   assert.deepEqual(groups[0]?.items, [conflict]);
@@ -123,9 +129,9 @@ test("empty and skipped verifier runs do not create empty widgets", () => {
   assert.deepEqual(
     relatedItemGroups({
       ...base,
-      sources: [],
       relatedItems: [],
       rubricVersion: 1,
+      sources: [],
     }),
     []
   );

@@ -2,9 +2,11 @@ import { evaluateGlobalShellProcess } from "../global-shell.ts";
 import { comparisonResult } from "./result.ts";
 import type { Grader } from "./types.ts";
 
-export function globalShell(): Grader {
-  return ({ record, expected }) => {
+export const globalShell =
+  (): Grader =>
+  ({ record, expected }) => {
     const expectation = expected.expectedProcess?.globalShell;
+
     if (!expectation) {
       return comparisonResult({
         failed: 0,
@@ -14,10 +16,12 @@ export function globalShell(): Grader {
         total: 0,
       });
     }
+
     const comparison = evaluateGlobalShellProcess(
       expectation,
       record.transcript ?? []
     );
+
     return comparisonResult({
       failed: comparison.hardMismatches,
       id: "global_shell",
@@ -25,4 +29,3 @@ export function globalShell(): Grader {
       total: comparison.hardChecks,
     });
   };
-}

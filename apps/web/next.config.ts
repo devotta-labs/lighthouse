@@ -1,6 +1,9 @@
-import { resolve } from "node:path";
+import nodePath from "node:path";
+
 import type { NextConfig } from "next";
 import { withWorkflow } from "workflow/next";
+
+const { resolve } = nodePath;
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {

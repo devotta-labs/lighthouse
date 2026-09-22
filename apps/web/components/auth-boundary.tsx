@@ -3,7 +3,8 @@
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { AuthBoundary as ConvexAuthBoundary } from "@convex-dev/better-auth/react";
 import { api } from "@workspace/backend/convex/_generated/api";
-import { type Preloaded, useConvexAuth } from "convex/react";
+import type { Preloaded } from "convex/react";
+import { useConvexAuth } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect } from "react";
@@ -14,15 +15,18 @@ import { isAuthError } from "@/lib/auth-error";
 type CurrentUser = NonNullable<
   FunctionReturnType<typeof api.users.currentUser>
 >;
+
 const CurrentUserContext = createContext<CurrentUser | null>(null);
 
-export function useCurrentUser(): CurrentUser {
+export const useCurrentUser = (): CurrentUser => {
   const currentUser = useContext(CurrentUserContext);
+
   if (!currentUser) {
     throw new Error("useCurrentUser requires an authenticated layout");
   }
+
   return currentUser;
-}
+};
 
 interface AuthBoundaryProps {
   admin: boolean;
@@ -30,15 +34,16 @@ interface AuthBoundaryProps {
   preloadedCurrentUser: Preloaded<typeof api.users.currentUser>;
 }
 
-function CurrentUserBoundary({
+const CurrentUserBoundary = ({
   admin,
   children,
   preloadedCurrentUser,
-}: AuthBoundaryProps) {
+}: AuthBoundaryProps) => {
   const currentUser = usePreloadedAuthQuery(preloadedCurrentUser);
   const { isAuthenticated, isLoading } = useConvexAuth();
   const router = useRouter();
   let redirectTo: string | undefined;
+
   if (!((isLoading || isAuthenticated) && currentUser)) {
     redirectTo = "/login";
   } else if (!currentUser.onboardingCompleted) {
@@ -62,10 +67,11 @@ function CurrentUserBoundary({
   return (
     <CurrentUserContext value={currentUser}>{children}</CurrentUserContext>
   );
-}
+};
 
-export function AuthBoundary(props: AuthBoundaryProps) {
+export const AuthBoundary = (props: AuthBoundaryProps) => {
   const router = useRouter();
+
   return (
     <ConvexAuthBoundary
       authClient={convexBetterAuthClient}
@@ -76,4 +82,4 @@ export function AuthBoundary(props: AuthBoundaryProps) {
       <CurrentUserBoundary {...props} />
     </ConvexAuthBoundary>
   );
-}
+};

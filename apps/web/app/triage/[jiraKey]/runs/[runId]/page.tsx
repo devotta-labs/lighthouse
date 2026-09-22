@@ -1,21 +1,25 @@
 import { api } from "@workspace/backend/convex/_generated/api";
 import { notFound } from "next/navigation";
+
 import { AppShell } from "@/components/app-shell";
 import { RunDashboard } from "@/components/run-dashboard";
 import { preloadAuthQuery } from "@/lib/auth-server";
 import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
 import { runRouteParamsSchema } from "@/lib/triage/run-route-params";
 
-export default async function TriageRunPage({
+const TriageRunPage = async ({
   params,
 }: {
   params: Promise<{ jiraKey: string; runId: string }>;
-}) {
+}) => {
   const parsedParams = runRouteParamsSchema.safeParse(await params);
+
   if (!parsedParams.success) {
     notFound();
   }
+
   const { jiraKey, runId } = parsedParams.data;
+
   const [harnessAvailability, preloadedRun] = await Promise.all([
     getAllHarnessAvailability(),
     preloadAuthQuery(api.runs.watch, { runId }),
@@ -39,4 +43,6 @@ export default async function TriageRunPage({
       />
     </AppShell>
   );
-}
+};
+
+export default TriageRunPage;

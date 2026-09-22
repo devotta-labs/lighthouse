@@ -2,6 +2,7 @@ import { z } from "zod";
 
 const requiredCredential = (name: string) => {
   const error = `${name} is required for Vercel Sandbox access-token authentication.`;
+
   return z.string({ error }).trim().min(1, { error });
 };
 
@@ -28,20 +29,22 @@ export class VercelAuthError extends Error {
   }
 }
 
-export function getVercelAuth(
+export const getVercelAuth = (
   env: VercelSandboxEnvironment = process.env
-): VercelAuth {
+): VercelAuth => {
   const result = vercelAuthSchema.safeParse(env);
+
   if (!result.success) {
     throw new VercelAuthError(
       result.error.issues.map((issue) => issue.message)
     );
   }
-  return result.data;
-}
 
-export function assertVercelAuth(
+  return result.data;
+};
+
+export const assertVercelAuth = (
   env: VercelSandboxEnvironment = process.env
-): void {
+): void => {
   getVercelAuth(env);
-}
+};
