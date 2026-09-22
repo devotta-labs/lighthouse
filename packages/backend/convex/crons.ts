@@ -18,4 +18,11 @@ crons.cron(
   { status: "pending" }
 );
 
+crons.cron(
+  "prune run diagnostics after thirty days",
+  "47 3 * * *",
+  internal.runTelemetry.prune,
+  {}
+);
+
 export default crons;

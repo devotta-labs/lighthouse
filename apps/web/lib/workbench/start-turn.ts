@@ -4,6 +4,7 @@ import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { assertVercelAuth } from "@workspace/workbench-agent";
 import { start } from "workflow/api";
 import { convexClient } from "@/lib/convex";
+import { captureAppError } from "@/lib/telemetry/client";
 
 interface WorkflowCapability {
   hash: string;
@@ -95,6 +96,7 @@ export const launchPromotedWorkbenchTurns = async (
       if (latest?.workflowRunId) {
         return { launchedTurnId: turnId };
       }
+      captureAppError(error);
       lastError = `Workflow launch failed: ${String(error)}`;
       const nextCapability = createWorkflowCapability();
       const failure = await client.mutation(api.workbenchRuns.failTurn, {
@@ -168,6 +170,7 @@ export const launchWorkbenchTurn = async (input: {
           ok: false,
         };
   } catch (error) {
+    captureAppError(error);
     return { error: String(error), ok: false };
   }
 };

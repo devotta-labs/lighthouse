@@ -1,5 +1,6 @@
 import { api } from "@workspace/backend/convex/_generated/api";
 import { convexClient } from "@/lib/convex";
+import { captureAppError } from "@/lib/telemetry/client";
 import { getTriagePrincipal } from "@/lib/triage/auth";
 import { triageRunId } from "@/lib/triage/convex";
 import { getHarborTriageRun, HarborRequestError } from "@/lib/triage/harbor";
@@ -32,6 +33,7 @@ export async function GET(
       ? Response.json({ artifacts, run })
       : Response.json({ error: "Run not found." }, { status: 404 });
   } catch (error) {
+    captureAppError(error);
     return Response.json(
       { error: error instanceof Error ? error.message : String(error) },
       { status: error instanceof HarborRequestError ? error.status : 400 }

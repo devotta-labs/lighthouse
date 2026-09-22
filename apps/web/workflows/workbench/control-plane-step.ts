@@ -7,6 +7,7 @@ import {
   stopWorkbenchSandbox,
 } from "@workspace/workbench-agent";
 import { codexCredentialPool, convexClient } from "@/lib/convex";
+import { captureTerminalFailure } from "@/lib/telemetry/harness";
 import {
   createWorkflowCapability,
   launchPromotedWorkbenchTurns,
@@ -92,6 +93,14 @@ export async function failWorkbenchTurn(
   if (status !== "queued" && status !== "running" && status !== "failed") {
     return;
   }
+  await captureTerminalFailure(
+    {
+      target: input.turnId,
+      workflowToken: input.workflowToken,
+      stage: "workbench",
+    },
+    error
+  );
   const data = await client.query(api.workbenchRuns.workflowData, {
     turnId: input.turnId,
     workflowToken: input.workflowToken,

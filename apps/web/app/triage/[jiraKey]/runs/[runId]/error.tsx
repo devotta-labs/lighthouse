@@ -7,15 +7,18 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@workspace/ui/components/button";
 import Link from "next/link";
-
+import { useEffect } from "react";
 import { AppShell } from "@/components/app-shell";
+import { captureAppError } from "@/lib/telemetry/client";
 
 export default function TriageRunError({
+  error,
   unstable_retry,
 }: {
   error: Error & { digest?: string };
   unstable_retry: () => void;
 }) {
+  useEffect(() => captureAppError(error), [error]);
   return (
     <AppShell
       breadcrumbs={[

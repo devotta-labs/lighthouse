@@ -18,6 +18,7 @@ import {
 import { start } from "workflow/api";
 import { getToken } from "@/lib/auth-server";
 import { convexClient } from "@/lib/convex";
+import { captureAppError } from "@/lib/telemetry/client";
 import {
   authorizeHarborApiKey,
   startHarborTriageRun,
@@ -130,6 +131,7 @@ export async function startTriageRun(
         workflowRunId: run.runId,
       };
     } catch (error) {
+      captureAppError(error);
       const message = error instanceof Error ? error.message : String(error);
       await createConvexRunSink(
         client,
@@ -147,6 +149,7 @@ export async function startTriageRun(
       return { error: message, ok: false };
     }
   } catch (error) {
+    captureAppError(error);
     return { error: String(error), ok: false };
   }
 }

@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { withWorkflow } from "workflow/next";
 
@@ -26,4 +27,13 @@ const nextConfig: NextConfig = {
   ],
 };
 
-export default withWorkflow(nextConfig);
+export default withSentryConfig(withWorkflow(nextConfig), {
+  org: "devotta",
+  project: "lighthouse",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+    deleteSourcemapsAfterUpload: true,
+  },
+});

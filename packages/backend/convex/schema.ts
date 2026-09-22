@@ -185,6 +185,24 @@ export const runResult = v.object({
 });
 
 export default defineSchema({
+  runAttempts: defineTable({
+    target: v.union(v.id("triageRuns"), v.id("workbenchTurns")),
+    stepId: v.string(),
+    attempt: v.number(),
+    stage: v.string(),
+    workflowRunId: v.string(),
+    status: v.union(
+      v.literal("started"),
+      v.literal("finished"),
+      v.literal("failed")
+    ),
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    error: v.optional(v.string()),
+  })
+    .index("by_target_step_attempt", ["target", "stepId", "attempt"])
+    .index("by_startedAt", ["startedAt"]),
+
   artifacts: defineTable({
     displayName: v.string(),
     fileName: v.string(),

@@ -10,6 +10,7 @@ import { getRun } from "workflow/api";
 import { z } from "zod";
 import { getToken } from "@/lib/auth-server";
 import { codexCredentialPool, convexClient } from "@/lib/convex";
+import { captureAppError } from "@/lib/telemetry/client";
 
 import { readJsonRequest } from "@/lib/workbench/request-schema";
 import { activateQueuedWorkbenchTurn } from "@/lib/workbench/start-turn";
@@ -45,8 +46,10 @@ const cancelWorkflow = async (workflowRunId: string): Promise<void> => {
     .catch(() => undefined);
 };
 
-const errorResponse = (error: unknown, status = 400): Response =>
-  Response.json({ error: String(error) }, { status });
+const errorResponse = (error: unknown, status = 400): Response => {
+  captureAppError(error);
+  return Response.json({ error: String(error) }, { status });
+};
 
 export async function POST(
   request: Request,
