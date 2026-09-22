@@ -110,13 +110,14 @@ test("tolerates structured missing-resource errors but not configuration errors"
           const error = new Error(
             "Could not get credentials from OIDC context"
           );
+
           error.name = "LocalOidcContextError";
           throw error;
         },
         stopExternalSandbox: async () => {},
       }
     ),
-    /Could not get credentials/
+    /Could not get credentials/u
   );
 });
 
@@ -162,6 +163,6 @@ test("propagates real teardown failures", async () => {
         stopExternalSandbox: async () => {},
       }
     ),
-    /permission denied/
+    /permission denied/u
   );
 });

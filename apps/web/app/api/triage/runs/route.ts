@@ -3,32 +3,46 @@ import { triageRunRequestSchema } from "@workspace/backend/triage-schemas";
 import { getTriagePrincipal } from "@/lib/triage/auth";
 import { startTriageRun } from "@/lib/triage/start-run";
 
-export async function POST(request: Request) {
+export const POST = async (request: Request) => {
   const parsed = triageRunRequestSchema.safeParse(
-    await request.json().catch(() => null)
+    await (async () => {
+      try {
+        return await request.json();
+      } catch {
+        return null;
+      }
+    })()
   );
+
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
-    const messages: Record<string, string> = {
-      rerunNote: "Invalid rerun note.",
-      sandboxName: "Invalid Harbor sandbox name.",
-      skipVerifier: "skipVerifier must be a boolean.",
-    };
+
+    const messages = new Map(
+      Object.entries({
+        rerunNote: "Invalid rerun note.",
+        sandboxName: "Invalid Harbor sandbox name.",
+        skipVerifier: "skipVerifier must be a boolean.",
+      })
+    );
+
     return Response.json(
       {
         error:
-          (typeof field === "string" && messages[field]) ||
+          messages.get(String(field)) ||
           "Request body must include a jiraKey and a claude-code or codex harness.",
       },
       { status: 400 }
     );
   }
+
   const body = parsed.data;
 
   const principal = await getTriagePrincipal(request);
+
   if (!principal) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
+
   if (body.sandboxName && principal.kind !== "harbor") {
     return Response.json(
       { error: "Harbor sandbox handoff requires a Harbor API key." },
@@ -47,6 +61,7 @@ export async function POST(request: Request) {
     },
     principal.kind === "user" ? principal.authToken : undefined
   );
+
   if (!started.ok) {
     return Response.json(
       { error: started.error },
@@ -63,4 +78,4 @@ export async function POST(request: Request) {
     },
     { headers: { "x-workflow-run-id": started.workflowRunId } }
   );
-}
+};

@@ -9,29 +9,25 @@ import { Response } from "@workspace/ui/components/response";
 import { cn } from "@workspace/ui/lib/utils";
 import { useConvexAuth } from "convex/react";
 import { useState } from "react";
+
 import { ArtifactGallery } from "@/components/artifact-gallery";
 import { CollapsibleReportCard } from "@/components/collapsible-report-card";
 import { VerdictDot } from "@/components/dashboard-atoms";
-import {
-  CHECK_VERDICT_LABELS,
-  type RunResult,
-  VERDICT_TEXT_STYLES,
-} from "@/lib/triage/status";
+import type { RunResult } from "@/lib/triage/status";
+import { CHECK_VERDICT_LABELS, VERDICT_TEXT_STYLES } from "@/lib/triage/status";
 
 type Check = RunResult["checks"][number];
 
-const RESULT_MARKDOWN_STYLES =
-  "text-foreground/80 [&_:is(h1,h2,h3,h4,h5,h6,strong)]:text-foreground [&_code]:text-foreground/90";
-
-function CheckRow({ check }: { check: Check }) {
+const CheckRow = ({ check }: { check: Check }) => {
   const [open, setOpen] = useState(false);
   const hasDetails = check.details.trim().length > 0 || check.apps.length > 0;
+
   return (
     <div className="border-t">
       <button
         className={cn(
           "flex w-full items-center gap-2.5 px-4 py-2.5 text-left",
-          hasDetails && "transition-colors hover:bg-muted/40"
+          hasDetails && "hover:bg-muted/40 transition-colors"
         )}
         disabled={!hasDetails}
         onClick={() => hasDetails && setOpen((value) => !value)}
@@ -39,7 +35,7 @@ function CheckRow({ check }: { check: Check }) {
       >
         <CaretRightIcon
           className={cn(
-            "size-3 shrink-0 text-muted-foreground/60 transition-transform",
+            "text-muted-foreground/60 size-3 shrink-0 transition-transform",
             open && "rotate-90",
             !hasDetails && "invisible"
           )}
@@ -47,7 +43,7 @@ function CheckRow({ check }: { check: Check }) {
         <span className="font-mono text-xs">{check.dhis2Version}</span>
         <span
           className={cn(
-            "ml-auto flex shrink-0 items-center gap-1.5 font-medium text-xs",
+            "ml-auto flex shrink-0 items-center gap-1.5 text-xs font-medium",
             VERDICT_TEXT_STYLES[check.verdict]
           )}
         >
@@ -56,10 +52,10 @@ function CheckRow({ check }: { check: Check }) {
         </span>
       </button>
       {open && (
-        <div className="space-y-2 px-4 pb-3 pl-[38px]">
+        <div className="space-y-2 px-4 pb-3 pl-9.5">
           {check.details.trim().length > 0 && (
             <Response
-              className={cn(RESULT_MARKDOWN_STYLES, "text-xs")}
+              appearance="detail"
               disallowedElements={["img"]}
               mode="static"
             >
@@ -70,7 +66,7 @@ function CheckRow({ check }: { check: Check }) {
             <div className="flex flex-wrap gap-1.5">
               {check.apps.map((app) => (
                 <span
-                  className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-muted-foreground text-xs"
+                  className="bg-muted/60 text-muted-foreground rounded-md px-1.5 py-0.5 font-mono text-xs"
                   key={`${app.id}@${app.version}`}
                 >
                   {app.id}@{app.version}
@@ -82,10 +78,11 @@ function CheckRow({ check }: { check: Check }) {
       )}
     </div>
   );
-}
+};
 
-function ArtifactStrip({ runId }: { runId: Id<"triageRuns"> }) {
+const ArtifactStrip = ({ runId }: { runId: Id<"triageRuns"> }) => {
   const { isAuthenticated } = useConvexAuth();
+
   const { data: artifacts } = useQuery(
     convexQuery(api.runs.artifactsForRun, isAuthenticated ? { runId } : "skip")
   );
@@ -100,30 +97,24 @@ function ArtifactStrip({ runId }: { runId: Id<"triageRuns"> }) {
       <ArtifactGallery artifacts={artifacts} className="mt-2" />
     </div>
   );
-}
+};
 
-export function RunResultCard({
+export const RunResultCard = ({
   runId,
   result,
 }: {
   runId: Id<"triageRuns">;
   result: RunResult;
-}) {
-  return (
-    <CollapsibleReportCard title="Triage result">
-      <div className="px-4 pb-3">
-        <Response
-          className={RESULT_MARKDOWN_STYLES}
-          disallowedElements={["img"]}
-          mode="static"
-        >
-          {result.summary}
-        </Response>
-      </div>
-      {result.checks.map((check) => (
-        <CheckRow check={check} key={check.dhis2Version} />
-      ))}
-      <ArtifactStrip runId={runId} />
-    </CollapsibleReportCard>
-  );
-}
+}) => (
+  <CollapsibleReportCard title="Triage result">
+    <div className="px-4 pb-3">
+      <Response appearance="report" disallowedElements={["img"]} mode="static">
+        {result.summary}
+      </Response>
+    </div>
+    {result.checks.map((check) => (
+      <CheckRow check={check} key={check.dhis2Version} />
+    ))}
+    <ArtifactStrip runId={runId} />
+  </CollapsibleReportCard>
+);

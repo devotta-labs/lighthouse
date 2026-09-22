@@ -1,44 +1,46 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import type { DynamicToolUIPart } from "ai";
 
 import { findFinalResponse, segmentParts } from "./parts";
 
 const input: DynamicToolUIPart = {
-  type: "dynamic-tool",
-  toolName: "inspect",
-  toolCallId: "call-1",
-  state: "input-available",
   input: { path: "report" },
+  state: "input-available",
+  toolCallId: "call-1",
+  toolName: "inspect",
+  type: "dynamic-tool",
 };
+
 const output: DynamicToolUIPart = {
   ...input,
-  state: "output-available",
   output: "done",
+  state: "output-available",
 };
 
 test("groups adjacent activity while retaining completed output on replay", () => {
   assert.deepEqual(
     segmentParts("message", [
       input,
-      { type: "reasoning", text: "Checking the report" },
-      { type: "text", text: "  " },
+      { text: "Checking the report", type: "reasoning" },
+      { text: "  ", type: "text" },
       { type: "step-start" },
       output,
       input,
-      { type: "text", text: "The report is ready." },
+      { text: "The report is ready.", type: "text" },
     ]),
     [
       {
-        kind: "activity",
-        key: "message-0",
         items: [
           { kind: "tool", key: "message-0", part: output },
           { kind: "reasoning", key: "message-1", text: "Checking the report" },
         ],
+        key: "message-0",
+        kind: "activity",
       },
-      { kind: "text", key: "message-6", text: "The report is ready." },
+      { key: "message-6", kind: "text", text: "The report is ready." },
     ]
   );
 });
@@ -46,25 +48,27 @@ test("groups adjacent activity while retaining completed output on replay", () =
 test("preserves tool failures and separates activity around text", () => {
   const failure: DynamicToolUIPart = {
     ...input,
-    state: "output-error",
     errorText: "unavailable",
+    state: "output-error",
   };
+
   const segments = segmentParts("message", [
-    { type: "text", text: "Starting" },
+    { text: "Starting", type: "text" },
     input,
-    { type: "text", text: "Finished" },
+    { text: "Finished", type: "text" },
     failure,
     input,
-    { type: "reasoning", text: "Next step" },
+    { text: "Next step", type: "reasoning" },
   ]);
+
   assert.deepEqual(
     segments.map((segment) => segment.kind),
     ["text", "activity", "text", "activity"]
   );
   assert.deepEqual(segments[1], {
-    kind: "activity",
-    key: "message-1",
     items: [{ kind: "tool", key: "message-1", part: failure }],
+    key: "message-1",
+    kind: "activity",
   });
 });
 
@@ -72,25 +76,26 @@ test("finds the last nonempty agent response across trailing tools and user mess
   const messages: TriageUIMessage[] = [
     {
       id: "first",
-      role: "assistant",
       parts: [{ type: "text", text: "Earlier" }],
+      role: "assistant",
     },
     {
       id: "answer",
-      role: "assistant",
       parts: [
         input,
         { type: "text", text: "Final" },
         output,
         { type: "text", text: "\n" },
       ],
+      role: "assistant",
     },
-    { id: "tool-only", role: "assistant", parts: [output] },
-    { id: "user", role: "user", parts: [{ type: "text", text: "Follow-up" }] },
+    { id: "tool-only", parts: [output], role: "assistant" },
+    { id: "user", parts: [{ type: "text", text: "Follow-up" }], role: "user" },
   ];
+
   assert.deepEqual(findFinalResponse(messages), {
-    kind: "text",
     key: "answer-1",
+    kind: "text",
     text: "Final",
   });
   assert.equal(findFinalResponse(messages.slice(2)), null);

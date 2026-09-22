@@ -11,28 +11,31 @@ import {
 } from "@workspace/workbench-agent";
 import type { FunctionReturnType } from "convex/server";
 import { FatalError, getWritable } from "workflow";
-import { codexCredentialPool, convexClient } from "@/lib/convex";
 
+import { codexCredentialPool, convexClient } from "@/lib/convex";
 import { workbenchRunSink } from "@/lib/workbench/convex";
 import { runHarnessTimeSlice } from "@/workflows/triage/run-harness-time-slice";
 import type { WorkbenchTurnWorkflowInput } from "@/workflows/workbench/input";
 
-export async function runWorkbenchSlice({
+export const runWorkbenchSlice = async ({
   input,
   state,
 }: {
   input: WorkbenchTurnWorkflowInput;
   state: HarnessWorkflowState;
-}): Promise<HarnessWorkflowState> {
+}): Promise<HarnessWorkflowState> => {
   "use step";
 
   const client = convexClient();
-  const turnId = input.turnId;
+  const { turnId } = input;
+
   const data = await client.query(api.workbenchRuns.workflowData, {
     turnId,
     workflowToken: input.workflowToken,
   });
+
   let executionHarness: ReturnType<typeof createExecutionHarness>;
+
   try {
     executionHarness = createExecutionHarness(data.run.harness);
   } catch (error) {
@@ -41,15 +44,19 @@ export async function runWorkbenchSlice({
       fatalError.cause = error;
       throw fatalError;
     }
+
     throw error;
   }
 
   const runId = input.convexRunId;
+
   const credentialPool =
     executionHarness.provider === "codex" ? codexCredentialPool() : undefined;
+
   const credential = credentialPool
     ? await credentialPool.acquire(runId)
     : undefined;
+
   if (executionHarness.provider === "codex" && !credential) {
     throw new FatalError("No Codex credential is currently available");
   }
@@ -65,6 +72,7 @@ export async function runWorkbenchSlice({
       size: 0,
       url: attachment.url,
     }));
+
   const agent = createWorkbenchAgent({
     attachments,
     codexAuthJson: credential?.authJson,
@@ -81,9 +89,11 @@ export async function runWorkbenchSlice({
       namespace: `workbench-turn-${data.turn.index}`,
     }),
   });
-  return nextState;
-}
 
+  return nextState;
+};
+
+// eslint-disable-next-line require-await -- Workflow step functions must be async for durable execution.
 export const createInitialWorkbenchState = async (
   input: WorkbenchTurnWorkflowInput,
   data: FunctionReturnType<typeof api.workbenchRuns.workflowData>
@@ -100,7 +110,7 @@ export const createInitialWorkbenchState = async (
       prompt: data.turn.prompt,
       turnIndex: data.turn.index,
     }),
-    ...(data.resumeFrom ? { resumeFrom: data.resumeFrom } : {}),
+    resumeFrom: data.resumeFrom,
     sessionId: `workbench-${input.convexRunId}`,
     status: "not_started",
   };

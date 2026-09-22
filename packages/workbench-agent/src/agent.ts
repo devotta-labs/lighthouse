@@ -1,12 +1,11 @@
-import { HarnessAgent, type HarnessDiagnostic } from "@ai-sdk/harness/agent";
-import {
-  createAgentSandboxProvider,
-  type ExecutionHarnessAdapter,
-} from "@workspace/agent-runtime";
+import type { HarnessDiagnostic } from "@ai-sdk/harness/agent";
+import { HarnessAgent } from "@ai-sdk/harness/agent";
+import type { ExecutionHarnessAdapter } from "@workspace/agent-runtime";
+import { createAgentSandboxProvider } from "@workspace/agent-runtime";
 import { WORKBENCH_SANDBOX_PORTS } from "@workspace/backend/workbench";
+import type { Dhis2Attachment } from "@workspace/dhis2-agent-core";
 import {
   createDhis2SandboxConfig,
-  type Dhis2Attachment,
   SKILL_REGISTRY,
 } from "@workspace/dhis2-agent-core";
 import type { ToolSet } from "ai";
@@ -55,11 +54,7 @@ export const createWorkbenchAgent = <Tools extends ToolSet>(
       ...(options.executionHarness.additionalSkills ?? []),
     ],
     tools: options.tools,
-    ...(options.onLog
-      ? {
-          debug: { enabled: true, level: "warn" as const },
-          onLog: options.onLog,
-        }
-      : {}),
+    debug: options.onLog ? { enabled: true, level: "warn" } : undefined,
+    onLog: options.onLog,
   });
 };

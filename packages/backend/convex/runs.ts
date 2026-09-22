@@ -2,6 +2,7 @@ import { v } from "convex/values";
 
 import { recordParticipantUserId } from "../src/participants";
 import { validateGradedVerifierVerdict } from "../src/verifier-verdict";
+import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { internalQuery, mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
@@ -26,21 +27,23 @@ const MAX_CONCURRENT_RUNS = {
   codex: 1,
 } as const;
 
-async function hasWorkflow(
+const hasWorkflow = async (
   ctx: QueryCtx,
   workflowRunId: string
-): Promise<boolean> {
+): Promise<boolean> => {
   const run = await ctx.db
     .query("triageRuns")
     .withIndex("by_workflowRunId", (q) => q.eq("workflowRunId", workflowRunId))
     .unique();
+
   return run !== null;
-}
+};
 
 export const canAccessWorkflow = query({
   args: { workflowRunId: v.string() },
   handler: async (ctx, { workflowRunId }) => {
     const user = await authComponent.safeGetAuthUser(ctx);
+
     return user ? hasWorkflow(ctx, workflowRunId) : false;
   },
   returns: v.boolean(),
@@ -58,9 +61,11 @@ export const get = query({
   handler: async (ctx, args) => {
     await requireAuthenticatedUser(ctx);
     const run = await ctx.db.get(args.runId);
+
     if (!run) {
       return null;
     }
+
     return {
       ...run,
       stages: stagesForRun(run),
@@ -75,19 +80,25 @@ export const watch = query({
     await requireAuthenticatedUser(ctx);
 
     const runId = ctx.db.normalizeId("triageRuns", args.runId);
+
     if (!runId) {
       return null;
     }
+
     const run = await ctx.db.get(runId);
+
     if (!run) {
       return null;
     }
+
     const ticket = await ctx.db.get(run.ticketId);
+
     const ticketRuns = await ctx.db
       .query("triageRuns")
       .withIndex("by_ticketId", (q) => q.eq("ticketId", run.ticketId))
       .order("asc")
       .collect();
+
     return {
       run: {
         ...run,
@@ -119,6 +130,7 @@ export const artifactsForRun = query({
       .query("artifacts")
       .withIndex("by_runId", (q) => q.eq("runId", args.runId))
       .collect();
+
     return await Promise.all(
       artifacts.map(async (artifact) => ({
         ...artifact,
@@ -141,31 +153,39 @@ export const start = mutation({
     await requireAuthenticatedUser(ctx);
     const startedByUserId = await currentAuthUserId(ctx);
     const ticket = await ctx.db.get(args.ticketId);
+
     if (!ticket) {
       throw new Error("Ticket not found");
     }
+
     await requireHarnessEnabled(ctx, args.harness);
+
     const existingRuns = await ctx.db
       .query("triageRuns")
       .withIndex("by_ticketId", (q) => q.eq("ticketId", args.ticketId))
       .order("desc")
       .collect();
+
     const activeRun = existingRuns.find(
       (run) =>
         run.status === "queued" ||
         run.status === "running" ||
         run.status === "cancelling"
     );
+
     if (activeRun) {
       throw new Error("This ticket already has an active run");
     }
+
     const rerunNote = args.rerunNote?.trim();
+
     if (existingRuns.length === 0 && args.skipVerifier) {
       throw new Error("The verifier can only be skipped on a rerun");
     }
+
     const runId = await ctx.db.insert("triageRuns", {
       harness: args.harness,
-      ...(rerunNote ? { rerunNote } : {}),
+      rerunNote,
       skipVerifier: args.skipVerifier ?? false,
       stages: {
         triage: { status: "pending" },
@@ -179,6 +199,7 @@ export const start = mutation({
       ticketSnapshot: args.ticketSnapshot,
       workflowCapabilityHash: args.workflowCapabilityHash,
     });
+
     await ctx.db.patch(args.ticketId, {
       latestHarness: args.harness,
       latestRunId: runId,
@@ -190,6 +211,7 @@ export const start = mutation({
       statusChangedAt: Date.now(),
       statusSource: "agent",
     });
+
     return runId;
   },
 });
@@ -203,12 +225,16 @@ export const attachWorkflow = mutation({
   },
   handler: async (ctx, args) => {
     await requireRunCapability(ctx, args.runId, args.workflowToken);
-    await ctx.db.patch(args.runId, {
+
+    const patch: Partial<Doc<"triageRuns">> = {
       workflowRunId: args.workflowRunId,
-      ...(args.externalSandboxName
-        ? { externalSandboxName: args.externalSandboxName }
-        : {}),
-    });
+    };
+
+    if (args.externalSandboxName) {
+      patch.externalSandboxName = args.externalSandboxName;
+    }
+
+    await ctx.db.patch(args.runId, patch);
   },
 });
 
@@ -218,15 +244,19 @@ export const requestCancellation = mutation({
     await requireAuthenticatedUser(ctx);
 
     const run = await ctx.db.get(args.runId);
+
     if (!run) {
       return { status: "already_deleted" as const };
     }
+
     if (run.status === "succeeded" || run.status === "failed") {
       return { status: "finished" as const };
     }
+
     if (run.status === "queued" || run.status === "running") {
       await ctx.db.patch(args.runId, { status: "cancelling" });
     }
+
     return {
       externalSandboxName: run.externalSandboxName ?? null,
       started: run.startedAt !== undefined,
@@ -244,9 +274,11 @@ export const finalizeCancellation = mutation({
     await requireAuthenticatedUser(ctx);
 
     const run = await ctx.db.get(args.runId);
+
     if (!run) {
       return { done: true as const };
     }
+
     if (run.status !== "cancelling") {
       throw new Error(`Run is ${run.status}, expected cancelling`);
     }
@@ -255,25 +287,32 @@ export const finalizeCancellation = mutation({
       .query("artifacts")
       .withIndex("by_runId", (q) => q.eq("runId", args.runId))
       .take(CANCELLATION_BATCH_SIZE + 1);
+
     const artifactsToDelete = artifacts.slice(0, CANCELLATION_BATCH_SIZE);
+
     for (const artifact of artifactsToDelete) {
       await ctx.storage.delete(artifact.storageId);
       await ctx.db.delete(artifact._id);
     }
+
     if (artifacts.length > CANCELLATION_BATCH_SIZE) {
       return { done: false as const };
     }
 
     const remainingBatchSize =
       CANCELLATION_BATCH_SIZE - artifactsToDelete.length;
+
     const feedback = await ctx.db
       .query("harnessFeedback")
       .withIndex("by_runId", (q) => q.eq("runId", args.runId))
       .take(remainingBatchSize + 1);
+
     const feedbackToDelete = feedback.slice(0, remainingBatchSize);
+
     for (const row of feedbackToDelete) {
       await ctx.db.delete(row._id);
     }
+
     if (feedback.length > remainingBatchSize) {
       return { done: false as const };
     }
@@ -282,11 +321,13 @@ export const finalizeCancellation = mutation({
       .query("codexCredentials")
       .withIndex("by_leasedByRunId", (q) => q.eq("leasedByRunId", args.runId))
       .collect();
+
     for (const lease of leases) {
       await ctx.db.patch(lease._id, { leasedByRunId: undefined });
     }
 
     const ticket = await ctx.db.get(run.ticketId);
+
     if (ticket?.latestRunId === args.runId) {
       await ctx.db.patch(run.ticketId, {
         latestHarness: undefined,
@@ -296,7 +337,9 @@ export const finalizeCancellation = mutation({
         statusSource: "agent",
       });
     }
+
     await ctx.db.delete(args.runId);
+
     return { done: true as const };
   },
 });
@@ -308,12 +351,15 @@ export const claim = mutation({
   },
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     if (run.status === "running") {
       return "claimed";
     }
+
     if (run.status !== "queued") {
       return "not_queued";
     }
+
     if (!run.harness) {
       throw new Error("Run harness is missing");
     }
@@ -324,12 +370,14 @@ export const claim = mutation({
         q.eq("harness", run.harness).eq("status", "running")
       )
       .take(MAX_CONCURRENT_RUNS[run.harness]);
+
     const cancellingRuns = await ctx.db
       .query("triageRuns")
       .withIndex("by_harness_and_status", (q) =>
         q.eq("harness", run.harness).eq("status", "cancelling")
       )
       .take(MAX_CONCURRENT_RUNS[run.harness]);
+
     if (
       activeRuns.length + cancellingRuns.length >=
       MAX_CONCURRENT_RUNS[run.harness]
@@ -342,6 +390,7 @@ export const claim = mutation({
       status: "running",
     });
     const ticket = await ctx.db.get(run.ticketId);
+
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: "triaging",
@@ -349,6 +398,7 @@ export const claim = mutation({
         statusSource: "agent",
       });
     }
+
     return "claimed";
   },
 });
@@ -361,12 +411,15 @@ export const reportResult = mutation({
   },
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     if (run.result) {
       return;
     }
+
     if (run.status !== "running") {
       throw new Error(`Run is ${run.status}, expected running`);
     }
+
     await ctx.db.patch(args.runId, { result: args.result });
   },
 });
@@ -380,19 +433,25 @@ export const reportVerifierVerdict = mutation({
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
     const stages = stagesForRun(run);
+
     if (run.verifierVerdict) {
       return;
     }
+
     if (run.status !== "running" || stages.verifier.status !== "running") {
       throw new Error("The verifier stage is not running");
     }
+
     if ("rubricVersion" in args.verdict) {
       const ticket = await ctx.db.get(run.ticketId);
+
       if (!ticket) {
         throw new Error("Ticket not found");
       }
+
       validateGradedVerifierVerdict(args.verdict, ticket.jiraKey);
     }
+
     await ctx.db.patch(args.runId, { verifierVerdict: args.verdict });
   },
 });
@@ -407,12 +466,15 @@ export const startStage = mutation({
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
     const stages = stagesForRun(run);
     const current = stages[args.stage];
+
     if (current.status === "running") {
       return;
     }
+
     if (run.status !== "running" || current.status !== "pending") {
       throw new Error(`Cannot start ${args.stage} from ${current.status}`);
     }
+
     await ctx.db.patch(args.runId, {
       stages: {
         ...stages,
@@ -432,12 +494,15 @@ export const completeStage = mutation({
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
     const stages = stagesForRun(run);
     const current = stages[args.stage];
+
     if (current.status === "succeeded") {
       return;
     }
+
     if (run.status !== "running" || current.status !== "running") {
       throw new Error(`Cannot complete ${args.stage} from ${current.status}`);
     }
+
     await ctx.db.patch(args.runId, {
       stages: {
         ...stages,
@@ -458,6 +523,7 @@ export const getWorkflowData = query({
   },
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     return {
       result: run.result ?? null,
       status: run.status,
@@ -474,9 +540,11 @@ export const finalizeGated = mutation({
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
     const stages = stagesForRun(run);
+
     if (run.status === "succeeded") {
       return;
     }
+
     if (
       run.status !== "running" ||
       stages.verifier.status !== "succeeded" ||
@@ -486,6 +554,7 @@ export const finalizeGated = mutation({
         "The run does not have a completed failing verifier gate"
       );
     }
+
     const now = Date.now();
     await ctx.db.patch(args.runId, {
       finishedAt: now,
@@ -496,6 +565,7 @@ export const finalizeGated = mutation({
       status: "succeeded",
     });
     const ticket = await ctx.db.get(run.ticketId);
+
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: "needsHuman",
@@ -514,9 +584,11 @@ export const finalizeTriage = mutation({
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
     const stages = stagesForRun(run);
+
     if (run.status === "succeeded") {
       return;
     }
+
     if (
       run.status !== "running" ||
       stages.triage.status !== "succeeded" ||
@@ -524,9 +596,11 @@ export const finalizeTriage = mutation({
     ) {
       throw new Error("The triage stage has not completed with a result");
     }
+
     const now = Date.now();
     await ctx.db.patch(args.runId, { finishedAt: now, status: "succeeded" });
     const ticket = await ctx.db.get(run.ticketId);
+
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: run.result.overallVerdict,
@@ -546,32 +620,41 @@ export const reportFailure = mutation({
   },
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     if (run.status !== "queued" && run.status !== "running") {
       return;
     }
+
     const stages = stagesForRun(run);
+
     const stage =
       args.stage ??
       (stages.verifier.status === "running" ? "verifier" : "triage");
+
     const stageState = stages[stage];
+
+    const nextStages = {
+      ...stages,
+      [stage]: {
+        ...stageState,
+        error: args.error,
+        finishedAt: Date.now(),
+        status: "failed" as const,
+      },
+    };
+
+    if (stage === "verifier" && stages.triage.status === "pending") {
+      nextStages.triage = { finishedAt: Date.now(), status: "skipped" };
+    }
+
     await ctx.db.patch(args.runId, {
       error: args.error,
       finishedAt: Date.now(),
-      stages: {
-        ...stages,
-        [stage]: {
-          ...stageState,
-          error: args.error,
-          finishedAt: Date.now(),
-          status: "failed",
-        },
-        ...(stage === "verifier" && stages.triage.status === "pending"
-          ? { triage: { finishedAt: Date.now(), status: "skipped" as const } }
-          : {}),
-      },
+      stages: nextStages,
       status: "failed",
     });
     const ticket = await ctx.db.get(run.ticketId);
+
     if (ticket && ticket.statusSource !== "human") {
       await ctx.db.patch(run.ticketId, {
         status: "failed",
@@ -593,6 +676,7 @@ export const reportHarnessFeedback = mutation({
   },
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     return await ctx.db.insert("harnessFeedback", {
       category: args.category,
       detail: args.detail,
@@ -611,6 +695,7 @@ export const generateUploadUrl = mutation({
   },
   handler: async (ctx, args) => {
     await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -626,6 +711,7 @@ export const addArtifact = mutation({
   },
   handler: async (ctx, args) => {
     await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     return await ctx.db.insert("artifacts", {
       displayName: args.displayName,
       fileName: args.fileName,
@@ -643,6 +729,7 @@ export const getWorkflowStatus = query({
   },
   handler: async (ctx, args) => {
     const run = await requireRunCapability(ctx, args.runId, args.workflowToken);
+
     return { status: run.status };
   },
 });

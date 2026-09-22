@@ -6,4 +6,5 @@ import { tables } from "../convex/betterAuth/schema";
 export const authUserSchema = convexToZod(
   tables.user.validator.pick("createdAt", "email", "name", "role")
 ).extend({ _id: z.string() });
+
 export type AuthUser = z.infer<typeof authUserSchema>;

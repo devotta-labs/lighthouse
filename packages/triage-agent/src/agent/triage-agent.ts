@@ -1,19 +1,19 @@
-import {
-  HarnessAgent,
-  type HarnessAgentAdapter,
-  type HarnessDiagnostic,
+import type {
+  HarnessAgentAdapter,
+  HarnessDiagnostic,
 } from "@ai-sdk/harness/agent";
+import { HarnessAgent } from "@ai-sdk/harness/agent";
 import type { Sandbox } from "@vercel/sandbox";
+import { withCodexAuthCheckpoint } from "@workspace/agent-runtime";
 import type { Dhis2Attachment } from "@workspace/dhis2-agent-core";
 import type { InferUITools, ToolSet, UIDataTypes, UIMessage } from "ai";
 
-import {
-  type ClaudeCodeHarness,
-  type CodexHarness,
-  createExecutionHarnessAdapter,
-  type ExecutionHarnessAdapter,
-  type ExecutionHarnessReasoningEffort,
-  withCodexAuthCheckpoint,
+import { createExecutionHarnessAdapter } from "../harness/create-harness.ts";
+import type {
+  ClaudeCodeHarness,
+  CodexHarness,
+  ExecutionHarnessAdapter,
+  ExecutionHarnessReasoningEffort,
 } from "../harness/index.ts";
 import { createDhis2SandboxConfig } from "../sandbox/dhis2-sandbox.ts";
 import { createTriageSandboxProvider } from "../sandbox/provider.ts";
@@ -45,9 +45,9 @@ type TriageAgentHarnessOptions =
       effortLevel?: ExecutionHarnessReasoningEffort;
     };
 
-export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
+export const createTriageAgent = <TOOLS extends ToolSet = ToolSet>(
   options: SharedTriageAgentOptions<TOOLS> & TriageAgentHarnessOptions
-) {
+) => {
   const {
     tools,
     additionalInstructions,
@@ -56,6 +56,7 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
     codexAuth,
     sandbox,
   } = options;
+
   const executionHarness =
     options.executionHarness ??
     createExecutionHarnessAdapter({
@@ -88,9 +89,10 @@ export function createTriageAgent<TOOLS extends ToolSet = ToolSet>(
     }),
     skills: [...TRIAGE_SKILLS, ...(executionHarness.additionalSkills ?? [])],
     tools,
-    ...(onLog ? { debug: { enabled: true, level: "warn" }, onLog } : {}),
+    debug: onLog ? { enabled: true, level: "warn" } : undefined,
+    onLog,
   });
-}
+};
 
 type SupportedHarnessBuiltinTools = Omit<
   CodexHarness["builtinTools"],

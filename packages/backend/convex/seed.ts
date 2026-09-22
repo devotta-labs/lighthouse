@@ -10,6 +10,7 @@ export const development = internalAction({
       asResponse: true,
       body: DEVELOPMENT_SEED_USER,
     });
+
     if (!response.ok && response.status !== 422) {
       throw new Error(
         `Could not seed the development operator user: ${response.status} ${await response.text()}`

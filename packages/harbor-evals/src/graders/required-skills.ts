@@ -2,9 +2,11 @@ import { evaluateSkillInvocations } from "../skills.ts";
 import { comparisonResult } from "./result.ts";
 import type { Grader } from "./types.ts";
 
-export function requiredSkills(): Grader {
-  return ({ record, expected }) => {
+export const requiredSkills =
+  (): Grader =>
+  ({ record, expected }) => {
     const expectation = expected.expectedProcess?.skills;
+
     if (!expectation) {
       return comparisonResult({
         failed: 0,
@@ -14,10 +16,12 @@ export function requiredSkills(): Grader {
         total: 0,
       });
     }
+
     const comparison = evaluateSkillInvocations(
       expectation,
       record.transcript ?? []
     );
+
     return comparisonResult({
       failed: comparison.hardMismatches,
       id: "required_skills",
@@ -25,4 +29,3 @@ export function requiredSkills(): Grader {
       total: comparison.hardChecks,
     });
   };
-}

@@ -5,19 +5,24 @@ import { getWritable } from "workflow";
 import { triageRunSink } from "@/lib/triage/convex";
 import type { TriageStage } from "@/workflows/triage/control-plane-step";
 
-async function terminateStream(
-  error: string,
+const terminateStream = async (
+  failure: string,
   stage: TriageStage
-): Promise<void> {
+): Promise<void> => {
   const writer = getWritable<HarnessWorkflowChunk>({
     namespace: stage,
   }).getWriter();
+
   try {
-    await writer.write({ errorText: error, type: "error" });
+    await writer.write({ errorText: failure, type: "error" });
     await writer.write({ type: "finish" });
     await writer.close();
-  } catch (cause) {
-    await writer.abort(cause).catch(() => {});
+  } catch (error) {
+    try {
+      await writer.abort(error);
+    } catch {
+      // Cleanup is best effort; the caller handles the primary failure.
+    }
   } finally {
     try {
       writer.releaseLock();
@@ -25,31 +30,34 @@ async function terminateStream(
       // The stream implementation already released the writer lock.
     }
   }
-}
+};
 
-export async function failTriageRun({
+export const failTriageRun = async ({
   convexRunId,
   workflowToken,
-  error,
+  error: failure,
   stage,
 }: {
   convexRunId: Id<"triageRuns">;
   workflowToken: string;
   error: string;
   stage: TriageStage;
-}): Promise<void> {
+}): Promise<void> => {
   "use step";
 
   let reportError: unknown;
+
   try {
-    await triageRunSink(convexRunId, workflowToken, stage).reportFailure(error);
-  } catch (cause) {
-    reportError = cause;
+    await triageRunSink(convexRunId, workflowToken, stage).reportFailure(
+      failure
+    );
+  } catch (error) {
+    reportError = error;
   } finally {
-    await terminateStream(error, stage);
+    await terminateStream(failure, stage);
   }
 
   if (reportError) {
     throw reportError;
   }
-}
+};

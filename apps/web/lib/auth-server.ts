@@ -1,9 +1,8 @@
-import "server-only";
-
 import { convexBetterAuthNextJs } from "@convex-dev/better-auth/nextjs";
 
 import { isAuthError } from "@/lib/auth-error";
 import { getConvexSiteUrl, getConvexUrl } from "@/lib/convex-url";
+import "server-only";
 
 export const {
   getToken,

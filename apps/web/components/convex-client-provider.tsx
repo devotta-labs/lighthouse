@@ -9,11 +9,13 @@ import { useEffect, useRef } from "react";
 import { authClient, convexBetterAuthClient } from "@/lib/auth-client";
 import { getConvexUrl } from "@/lib/convex-url";
 
-function makeClients() {
+const makeClients = () => {
   const convex = new ConvexReactClient(getConvexUrl(), {
     initialAuthTokenReuse: true,
   });
+
   const convexQueryClient = new ConvexQueryClient(convex);
+
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -22,21 +24,25 @@ function makeClients() {
       },
     },
   });
+
   convexQueryClient.connect(queryClient);
+
   return { convex, queryClient };
-}
+};
 
 let browserClients: ReturnType<typeof makeClients> | undefined;
 
-function getClients() {
+const getClients = () => {
   if (typeof window === "undefined") {
     return makeClients();
   }
-  browserClients ??= makeClients();
-  return browserClients;
-}
 
-function SessionQueryCache({ queryClient }: { queryClient: QueryClient }) {
+  browserClients ??= makeClients();
+
+  return browserClients;
+};
+
+const SessionQueryCache = ({ queryClient }: { queryClient: QueryClient }) => {
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user.id ?? null;
   const previousUserId = useRef<string | null | undefined>(undefined);
@@ -45,26 +51,29 @@ function SessionQueryCache({ queryClient }: { queryClient: QueryClient }) {
     if (isPending) {
       return;
     }
+
     if (
       previousUserId.current !== undefined &&
       previousUserId.current !== userId
     ) {
       queryClient.clear();
     }
+
     previousUserId.current = userId;
   }, [isPending, queryClient, userId]);
 
   return null;
-}
+};
 
-export function ConvexClientProvider({
+export const ConvexClientProvider = ({
   children,
   initialToken,
 }: {
   children: React.ReactNode;
   initialToken?: string | null;
-}) {
+}) => {
   const { convex, queryClient } = getClients();
+
   return (
     <ConvexBetterAuthProvider
       authClient={convexBetterAuthClient}
@@ -77,4 +86,4 @@ export function ConvexClientProvider({
       </QueryClientProvider>
     </ConvexBetterAuthProvider>
   );
-}
+};

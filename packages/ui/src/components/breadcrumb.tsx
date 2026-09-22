@@ -1,54 +1,53 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
-
 import { cn } from "@workspace/ui/lib/utils";
 import type * as React from "react";
 
-function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
-  return (
-    <nav
-      aria-label="breadcrumb"
-      className={cn(className)}
-      data-slot="breadcrumb"
-      {...props}
-    />
-  );
-}
+const Breadcrumb = ({ className, ...props }: React.ComponentProps<"nav">) => (
+  <nav
+    aria-label="Breadcrumb"
+    className={cn(className)}
+    data-slot="breadcrumb"
+    {...props}
+  />
+);
 
-function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
-  return (
-    <ol
-      className={cn(
-        "wrap-break-word flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs",
-        className
-      )}
-      data-slot="breadcrumb-list"
-      {...props}
-    />
-  );
-}
+const BreadcrumbList = ({
+  className,
+  ...props
+}: React.ComponentProps<"ol">) => (
+  <ol
+    className={cn(
+      "text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs wrap-break-word",
+      className
+    )}
+    data-slot="breadcrumb-list"
+    {...props}
+  />
+);
 
-function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
-  return (
-    <li
-      className={cn("inline-flex items-center gap-1", className)}
-      data-slot="breadcrumb-item"
-      {...props}
-    />
-  );
-}
+const BreadcrumbItem = ({
+  className,
+  ...props
+}: React.ComponentProps<"li">) => (
+  <li
+    className={cn("inline-flex items-center gap-1", className)}
+    data-slot="breadcrumb-item"
+    {...props}
+  />
+);
 
-function BreadcrumbLink({
+const BreadcrumbLink = ({
   className,
   render,
   ...props
-}: useRender.ComponentProps<"a">) {
-  return useRender({
+}: useRender.ComponentProps<"a">) =>
+  useRender({
     defaultTagName: "a",
     props: mergeProps<"a">(
       {
-        className: cn("transition-colors hover:text-foreground", className),
+        className: cn("hover:text-foreground transition-colors", className),
       },
       props
     ),
@@ -57,38 +56,36 @@ function BreadcrumbLink({
       slot: "breadcrumb-link",
     },
   });
-}
 
-function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span
-      aria-current="page"
-      aria-disabled="true"
-      className={cn("font-normal text-foreground", className)}
-      data-slot="breadcrumb-page"
-      role="link"
-      {...props}
-    />
-  );
-}
+const BreadcrumbPage = ({
+  className,
+  ...props
+}: React.ComponentProps<"span">) => (
+  <span
+    aria-current="page"
+    aria-disabled="true"
+    className={cn("text-foreground font-normal", className)}
+    data-slot="breadcrumb-page"
+    role="link"
+    {...props}
+  />
+);
 
-function BreadcrumbSeparator({
+const BreadcrumbSeparator = ({
   children,
   className,
   ...props
-}: React.ComponentProps<"li">) {
-  return (
-    <li
-      aria-hidden="true"
-      className={cn("[&>svg]:size-3.5", className)}
-      data-slot="breadcrumb-separator"
-      role="presentation"
-      {...props}
-    >
-      {children ?? <CaretRightIcon />}
-    </li>
-  );
-}
+}: React.ComponentProps<"li">) => (
+  <li
+    aria-hidden="true"
+    className={cn("[&>svg]:size-3.5", className)}
+    data-slot="breadcrumb-separator"
+    role="presentation"
+    {...props}
+  >
+    {children ?? <CaretRightIcon />}
+  </li>
+);
 
 export {
   Breadcrumb,

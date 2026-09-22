@@ -7,18 +7,20 @@ import { useState } from "react";
 import {
   ArtifactLightbox,
   ArtifactPreviewTile,
+} from "@/components/artifact-lightbox";
+import type { RunArtifact } from "@/components/artifact-utils";
+import {
   downloadArtifact,
   isPreviewableArtifact,
-  type RunArtifact,
-} from "@/components/artifact-lightbox";
+} from "@/components/artifact-utils";
 
-export function ArtifactGallery({
+export const ArtifactGallery = ({
   artifacts,
   className,
 }: {
   artifacts: RunArtifact[];
   className?: string;
-}) {
+}) => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const previewableArtifacts = artifacts.filter(isPreviewableArtifact);
 
@@ -30,12 +32,16 @@ export function ArtifactGallery({
             if (artifact.url === null) {
               return null;
             }
+
             const artifactUrl = artifact.url;
+
             const previewIndex = previewableArtifacts.findIndex(
               (entry) => entry._id === artifact._id
             );
+
             const previewableArtifact =
-              previewIndex >= 0 ? previewableArtifacts[previewIndex] : null;
+              previewIndex === -1 ? null : previewableArtifacts[previewIndex];
+
             return previewableArtifact ? (
               <ArtifactPreviewTile
                 artifact={previewableArtifact}
@@ -45,7 +51,7 @@ export function ArtifactGallery({
             ) : (
               <button
                 aria-label={`Download ${artifact.displayName}`}
-                className="flex size-24 shrink-0 flex-col items-center justify-center gap-2 rounded-md border px-2 transition-colors hover:bg-muted/40"
+                className="hover:bg-muted/40 flex size-24 shrink-0 flex-col items-center justify-center gap-2 rounded-md border px-2 transition-colors"
                 key={artifact._id}
                 onClick={() => {
                   void downloadArtifact({
@@ -53,10 +59,10 @@ export function ArtifactGallery({
                     url: artifactUrl,
                   });
                 }}
-                title={artifact.displayName}
+
                 type="button"
               >
-                <span className="w-full truncate text-center text-[10px] text-muted-foreground">
+                <span className="text-muted-foreground w-full truncate text-center text-xs">
                   {artifact.displayName}
                 </span>
               </button>
@@ -72,4 +78,4 @@ export function ArtifactGallery({
       />
     </>
   );
-}
+};

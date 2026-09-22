@@ -10,7 +10,7 @@ name = "DHIS2"
 [metadata]
 jira_key = "DHIS2-21823"
 jira_url = "https://dhis2.atlassian.net/browse/DHIS2-21823"
-components = ["[API] Data Import","[API] Data value set"]
+components = ["[API] Data Import", "[API] Data value set"]
 why_selected = "Mixed backend regression with exact revision-level provenance: the same import is broken on 2.41/2.42 and fixed on 2.43/2.44. It exercises category-option-combination handling rather than the tracker and analytics paths covered by existing cases."
 ground_truth_author = "Lina Zubyte"
 ground_truth_date = "2026-07-16"

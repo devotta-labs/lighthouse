@@ -9,8 +9,9 @@ import {
   PlayIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
-import { Button, buttonVariants } from "@workspace/ui/components/button";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@workspace/ui/components/button";
+import { buttonVariants } from "@workspace/ui/components/button-variants";
 import {
   Dialog,
   DialogClose,
@@ -26,79 +27,37 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useEffect } from "react";
 
-type ArtifactMetadata = Pick<
-  Doc<"artifacts">,
-  "_creationTime" | "_id" | "displayName" | "fileName" | "fileType" | "runId"
->;
+import type { PreviewableArtifact } from "./artifact-utils";
+import {
+  downloadArtifact,
+  isMarkdownArtifact,
+  isVideoArtifact,
+} from "./artifact-utils";
 
-export type RunArtifact = ArtifactMetadata & { url: string | null };
-export type PreviewableArtifact = ArtifactMetadata & { url: string };
-
-const MARKDOWN_FILE_PATTERN = /\.(?:md|markdown)$/i;
-
-export const isMarkdownArtifact = (
-  artifact: Pick<Doc<"artifacts">, "fileName" | "fileType">
-): boolean =>
-  artifact.fileType === "text/markdown" ||
-  artifact.fileType === "text/x-markdown" ||
-  MARKDOWN_FILE_PATTERN.test(artifact.fileName);
-
-export const isPreviewableArtifact = (
-  artifact: RunArtifact
-): artifact is PreviewableArtifact =>
-  artifact.url !== null &&
-  (artifact.fileType.startsWith("image/") ||
-    artifact.fileType.startsWith("video/") ||
-    isMarkdownArtifact(artifact));
-
-const isVideoArtifact = (artifact: PreviewableArtifact): boolean =>
-  artifact.fileType.startsWith("video/");
-
-export const downloadArtifact = async (artifact: {
-  fileName: string;
-  url: string;
-}) => {
-  try {
-    const response = await fetch(artifact.url);
-    if (!response.ok) {
-      throw new Error(`Download failed with status ${response.status}`);
-    }
-    const blob = await response.blob();
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = objectUrl;
-    anchor.download = artifact.fileName;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
-  } catch {
-    toast.error("Could not download artifact");
-  }
-};
-
-export function ArtifactPreviewTile({
+export const ArtifactPreviewTile = ({
   artifact,
   onOpen,
 }: {
   artifact: PreviewableArtifact;
   onOpen: () => void;
-}) {
+}) => {
   const isMarkdown = isMarkdownArtifact(artifact);
 
   return (
     <button
-      className="group relative block size-24 shrink-0 cursor-pointer overflow-hidden rounded-md border bg-muted text-left"
+      className="group bg-muted relative block size-24 shrink-0 cursor-pointer overflow-hidden rounded-md border text-left"
       onClick={onOpen}
-      title={artifact.displayName}
+
       type="button"
     >
-      {isMarkdown ? (
-        <span className="flex h-full w-full items-center justify-center text-muted-foreground transition-colors group-hover:text-foreground">
+      {Boolean(isMarkdown) && (
+        <span className="text-muted-foreground group-hover:text-foreground flex h-full w-full items-center justify-center transition-colors">
           <FileMdIcon className="size-9" weight="thin" />
         </span>
-      ) : isVideoArtifact(artifact) ? (
+      )}
+      {!isMarkdown && Boolean(isVideoArtifact(artifact)) && (
         <>
           <video
             className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
@@ -113,7 +72,8 @@ export function ArtifactPreviewTile({
             </span>
           </span>
         </>
-      ) : (
+      )}
+      {!isMarkdown && !isVideoArtifact(artifact) && (
         <img
           alt={artifact.displayName}
           className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
@@ -122,9 +82,9 @@ export function ArtifactPreviewTile({
       )}
       <span
         className={cn(
-          "absolute inset-x-0 bottom-0 truncate px-1.5 pt-4 pb-1 text-[10px]",
+          "absolute inset-x-0 bottom-0 truncate px-1.5 pt-4 pb-1 text-xs",
           isMarkdown
-            ? "bg-gradient-to-t from-muted via-muted/90 to-transparent text-muted-foreground"
+            ? "from-muted via-muted/90 text-muted-foreground bg-gradient-to-t to-transparent"
             : "bg-gradient-to-t from-black/70 to-transparent text-white"
         )}
       >
@@ -132,44 +92,27 @@ export function ArtifactPreviewTile({
       </span>
     </button>
   );
-}
+};
 
-function MarkdownView({ artifact }: { artifact: PreviewableArtifact }) {
-  const [markdown, setMarkdown] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+const MarkdownView = ({ artifact }: { artifact: PreviewableArtifact }) => {
+  const { data: markdown, isError: failed } = useQuery({
+    queryKey: ["artifact-markdown", artifact.url],
+    queryFn: async ({ signal }) => {
+      const response = await fetch(artifact.url, { signal });
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setMarkdown(null);
-    setFailed(false);
-
-    const loadMarkdown = async () => {
-      try {
-        const response = await fetch(artifact.url, {
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error(`Preview failed with status ${response.status}`);
-        }
-        const content = await response.text();
-        if (!controller.signal.aborted) {
-          setMarkdown(content);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setFailed(true);
-        }
+      if (!response.ok) {
+        throw new Error(`Preview failed with status ${response.status}`);
       }
-    };
 
-    void loadMarkdown();
-    return () => controller.abort();
-  }, [artifact.url]);
+      return await response.text();
+    },
+    retry: false,
+  });
 
   if (failed) {
     return (
       <div
-        className="flex h-full items-center justify-center p-8 text-center text-muted-foreground text-sm"
+        className="text-muted-foreground flex h-full items-center justify-center p-8 text-center text-sm"
         role="alert"
       >
         This Markdown document could not be previewed. You can still open or
@@ -178,7 +121,7 @@ function MarkdownView({ artifact }: { artifact: PreviewableArtifact }) {
     );
   }
 
-  if (markdown === null) {
+  if (markdown === undefined) {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-4 p-6 sm:p-10">
         <Skeleton className="h-8 w-2/3" />
@@ -198,12 +141,12 @@ function MarkdownView({ artifact }: { artifact: PreviewableArtifact }) {
       <Response mode="static">{markdown}</Response>
     </article>
   );
-}
+};
 
-function ArtifactView({ artifact }: { artifact: PreviewableArtifact }) {
+const ArtifactView = ({ artifact }: { artifact: PreviewableArtifact }) => {
   if (isMarkdownArtifact(artifact)) {
     return (
-      <div className="h-full w-full overflow-y-auto bg-background">
+      <div className="bg-background h-full w-full overflow-y-auto">
         <MarkdownView artifact={artifact} />
       </div>
     );
@@ -221,6 +164,7 @@ function ArtifactView({ artifact }: { artifact: PreviewableArtifact }) {
       />
     );
   }
+
   return (
     <img
       alt={artifact.displayName}
@@ -229,9 +173,9 @@ function ArtifactView({ artifact }: { artifact: PreviewableArtifact }) {
       src={artifact.url}
     />
   );
-}
+};
 
-function SidebarRow({
+const SidebarRow = ({
   active,
   artifact,
   onSelect,
@@ -239,7 +183,7 @@ function SidebarRow({
   active: boolean;
   artifact: PreviewableArtifact;
   onSelect: () => void;
-}) {
+}) => {
   const isMarkdown = isMarkdownArtifact(artifact);
 
   return (
@@ -256,12 +200,13 @@ function SidebarRow({
             onClick={onSelect}
             type="button"
           >
-            <span className="relative size-9 shrink-0 overflow-hidden rounded border bg-muted">
-              {isMarkdown ? (
-                <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+            <span className="bg-muted relative size-9 shrink-0 overflow-hidden rounded border">
+              {Boolean(isMarkdown) && (
+                <span className="text-muted-foreground flex h-full w-full items-center justify-center">
                   <FileMdIcon className="size-5" weight="thin" />
                 </span>
-              ) : isVideoArtifact(artifact) ? (
+              )}
+              {!isMarkdown && Boolean(isVideoArtifact(artifact)) && (
                 <>
                   <video
                     className="h-full w-full object-cover"
@@ -274,7 +219,8 @@ function SidebarRow({
                     <PlayIcon className="size-3" weight="fill" />
                   </span>
                 </>
-              ) : (
+              )}
+              {!isMarkdown && !isVideoArtifact(artifact) && (
                 <img
                   alt=""
                   className="h-full w-full object-cover"
@@ -289,12 +235,12 @@ function SidebarRow({
       <TooltipContent side="left">{artifact.displayName}</TooltipContent>
     </Tooltip>
   );
-}
+};
 
 const pillArrow =
   "flex size-6 items-center justify-center rounded-full transition-colors hover:bg-white/20 disabled:pointer-events-none disabled:opacity-30";
 
-export function ArtifactLightbox({
+export const ArtifactLightbox = ({
   artifacts,
   index,
   onClose,
@@ -304,7 +250,7 @@ export function ArtifactLightbox({
   index: number | null;
   onClose: () => void;
   onIndexChange: (index: number) => void;
-}) {
+}) => {
   const current = index === null ? null : (artifacts[index] ?? null);
   const canPrev = index !== null && index > 0;
   const canNext = index !== null && index < artifacts.length - 1;
@@ -314,24 +260,31 @@ export function ArtifactLightbox({
     if (index === null) {
       return;
     }
+
     const onKeyDown = (event: KeyboardEvent) => {
       const isVideoTarget = event.target instanceof HTMLVideoElement;
+
       const goPrev =
         (event.key === "ArrowUp" && !currentIsMarkdown) ||
         (event.key === "ArrowLeft" && !isVideoTarget);
+
       const goNext =
         (event.key === "ArrowDown" && !currentIsMarkdown) ||
         (event.key === "ArrowRight" && !isVideoTarget);
+
       if (goPrev && index > 0) {
         event.preventDefault();
         onIndexChange(index - 1);
       }
+
       if (goNext && index < artifacts.length - 1) {
         event.preventDefault();
         onIndexChange(index + 1);
       }
     };
+
     window.addEventListener("keydown", onKeyDown, { capture: true });
+
     return () =>
       window.removeEventListener("keydown", onKeyDown, { capture: true });
   }, [artifacts.length, currentIsMarkdown, index, onIndexChange]);
@@ -346,7 +299,8 @@ export function ArtifactLightbox({
       open={current !== null}
     >
       <DialogContent
-        className="grid h-[85dvh] w-[calc(100%-2rem)] max-w-7xl grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 sm:h-[85vh] sm:max-w-7xl sm:grid-cols-[1fr_260px] sm:grid-rows-[minmax(0,1fr)]"
+        appearance="media"
+        className="grid h-[85dvh] w-[calc(100%-2rem)] max-w-7xl grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden sm:h-[85vh] sm:max-w-7xl sm:grid-cols-[1fr_260px] sm:grid-rows-[minmax(0,1fr)]"
         showCloseButton={false}
       >
         {current && index !== null && (
@@ -354,9 +308,7 @@ export function ArtifactLightbox({
             <div
               className={cn(
                 "relative flex min-w-0 items-center justify-center",
-                currentIsMarkdown
-                  ? "bg-background"
-                  : "bg-neutral-950 p-4 sm:p-6"
+                currentIsMarkdown ? "bg-background" : "bg-media p-4 sm:p-6"
               )}
             >
               <ArtifactView artifact={current} />
@@ -371,7 +323,7 @@ export function ArtifactLightbox({
                   >
                     <CaretUpIcon className="size-3.5" />
                   </button>
-                  <span className="min-w-10 select-none text-center text-xs">
+                  <span className="min-w-10 text-center text-xs select-none">
                     {index + 1} / {artifacts.length}
                   </span>
                   <button
@@ -389,10 +341,10 @@ export function ArtifactLightbox({
             <div className="flex min-h-0 flex-col">
               <div className="flex items-start justify-between gap-2 border-b px-4 py-3">
                 <div className="min-w-0">
-                  <DialogTitle className="truncate">
+                  <DialogTitle appearance="truncate">
                     {current.displayName}
                   </DialogTitle>
-                  <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+                  <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
                     {current.fileName}
                   </p>
                 </div>
@@ -450,4 +402,4 @@ export function ArtifactLightbox({
       </DialogContent>
     </Dialog>
   );
-}
+};

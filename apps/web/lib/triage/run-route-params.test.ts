@@ -38,6 +38,7 @@ test("accepts only verifier and triage transcript stages", () => {
       true
     );
   }
+
   assert.equal(
     runStageRouteParamsSchema.safeParse({
       ...validParams,

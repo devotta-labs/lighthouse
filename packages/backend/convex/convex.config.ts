@@ -13,6 +13,7 @@ const app = defineApp({
 });
 
 app.use(betterAuth);
+
 app.use(migrations);
 
 export default app;

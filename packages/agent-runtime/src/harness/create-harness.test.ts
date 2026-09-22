@@ -41,6 +41,7 @@ test("adds only the skills supplied by the consuming agent", () => {
     description: "A consumer-owned skill.",
     name: "consumer-skill",
   };
+
   const adapter = createExecutionHarnessAdapter(
     {
       provider: "codex",
@@ -63,8 +64,8 @@ test("rejects missing Claude credentials", () => {
         {},
         { environmentVariables }
       ),
-    (error: unknown) =>
-      error instanceof ExecutionHarnessConfigurationError &&
-      /CLAUDE_CODE_OAUTH_TOKEN/.test(error.message)
+    (cause: unknown) =>
+      cause instanceof ExecutionHarnessConfigurationError &&
+      /CLAUDE_CODE_OAUTH_TOKEN/u.test(cause.message)
   );
 });

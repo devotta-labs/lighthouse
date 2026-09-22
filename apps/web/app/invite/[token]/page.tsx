@@ -3,11 +3,11 @@ import Image from "next/image";
 import { AuthVisual } from "@/components/auth-visual";
 import { InviteRedemption } from "@/components/invite-redemption";
 
-export default async function InvitePage({
+const InvitePage = async ({
   params,
 }: {
   params: Promise<{ token: string }>;
-}) {
+}) => {
   const { token } = await params;
 
   return (
@@ -39,4 +39,6 @@ export default async function InvitePage({
       />
     </main>
   );
-}
+};
+
+export default InvitePage;

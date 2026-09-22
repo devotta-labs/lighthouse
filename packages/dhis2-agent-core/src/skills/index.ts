@@ -18,10 +18,11 @@ export const SkillCategory = {
   PlatformKnowledge: "Platform",
 } as const;
 
-export type SkillCategory = (typeof SkillCategory)[keyof typeof SkillCategory];
+export type SkillCategoryName =
+  (typeof SkillCategory)[keyof typeof SkillCategory];
 
 export interface SkillRegistryEntry {
-  category: SkillCategory;
+  category: SkillCategoryName;
   navigationLabel: string;
   skill: HarnessAgentSkill;
 }
@@ -85,9 +86,9 @@ export const SKILL_REGISTRY: readonly SkillRegistryEntry[] = [
 ];
 
 export const PLATFORM_SKILLS: readonly HarnessAgentSkill[] =
-  SKILL_REGISTRY.filter(
-    (entry) => entry.category === SkillCategory.PlatformKnowledge
-  ).map((entry) => entry.skill);
+  SKILL_REGISTRY.flatMap((entry) =>
+    entry.category === SkillCategory.PlatformKnowledge ? [entry.skill] : []
+  );
 
 export const TRIAGE_SKILLS: readonly HarnessAgentSkill[] = [
   screenRecordingSkill,

@@ -31,17 +31,14 @@ const community = {
   url: "https://community.dhis2.org/t/pivot-totals/12345",
 } as const;
 
-function verdict(relatedItems: unknown[]) {
-  return {
-    gate: "passed",
-    rationale:
-      "The ticket identifies the metrics, layout, and observed failure.",
-    relatedItems,
-    rubricVersion: 1,
-    sources: [duplicate, community].map(({ title, url }) => ({ title, url })),
-    summary: "The ticket contains enough information to attempt reproduction.",
-  };
-}
+const verdict = (relatedItems: unknown[]) => ({
+  gate: "passed",
+  rationale: "The ticket identifies the metrics, layout, and observed failure.",
+  relatedItems,
+  rubricVersion: 1,
+  sources: [duplicate, community].map(({ title, url }) => ({ title, url })),
+  summary: "The ticket contains enough information to attempt reproduction.",
+});
 
 test("an originating community post is accepted in Related, never as a duplicate", () => {
   assert.ok(gradedRelatedItemSchema.safeParse(community).success);
@@ -64,6 +61,7 @@ test("an originating community post is accepted in Related, never as a duplicate
 
 test("a duplicate must point to a canonical Jira issue, not a lookalike or search", () => {
   assert.ok(gradedRelatedItemSchema.safeParse(duplicate).success);
+
   for (const url of [
     "https://dhis2.atlassian.net.evil.example/browse/DHIS2-4681",
     "https://dhis2.atlassian.net@community.dhis2.org/browse/DHIS2-4681",
@@ -87,6 +85,7 @@ test("incomplete duplicate matches require explicit nonempty missing evidence", 
       false
     );
   }
+
   assert.ok(
     gradedRelatedItemSchema.safeParse({
       ...duplicate,
@@ -106,23 +105,25 @@ test("B accepts decisive missing information beyond reproduction steps", () => {
         "The earlier report does not establish whether its proposed fix was released.",
     },
   ]);
+
   assert.deepEqual(validateGradedVerifierVerdict(input, "DHIS2-22013"), input);
 });
 
 test("C accepts different symptoms or different claimed causes with explicit conflicting evidence", () => {
   const examples = [
     {
-      rationale: "Both reports identify the same failing subtotal calculation.",
       conflictingEvidence:
         "One report shows NaN totals; the other shows an error dialog. It is unresolved whether the same defect produces both outcomes.",
+      rationale: "Both reports identify the same failing subtotal calculation.",
     },
     {
-      rationale:
-        "Both reports show NaN for the same saved pivot table and metrics.",
       conflictingEvidence:
         "One report attributes the failure to parsing; the other attributes it to aggregation. Neither cause is verified, and the second report lacks a trace.",
+      rationale:
+        "Both reports show NaN for the same saved pivot table and metrics.",
     },
   ];
+
   for (const example of examples) {
     const input = verdict([{ ...duplicate, ...example, grade: "C" }]);
     assert.deepEqual(
@@ -138,17 +139,19 @@ test("C requires an explicit conflict and remains restricted to other Jira ticke
     assert.equal(
       gradedRelatedItemSchema.safeParse({
         ...duplicate,
-        grade: "C",
         conflictingEvidence,
+        grade: "C",
       }).success,
       false
     );
   }
+
   const candidate = {
     ...duplicate,
-    grade: "C",
     conflictingEvidence: "The reports claim different unverified causes.",
+    grade: "C",
   };
+
   assert.equal(
     gradedRelatedItemSchema.safeParse({
       ...candidate,
@@ -175,7 +178,7 @@ test("C requires an explicit conflict and remains restricted to other Jira ticke
         ]),
         "DHIS2-22013"
       ),
-    /current Jira ticket/
+    /current Jira ticket/u
   );
 });
 
@@ -183,18 +186,20 @@ test("documented CoP experience and specifically applicable guidance are accepte
   const analogue = {
     ...community,
     grade: "B",
-    relation: "related",
     rationale:
       "This CoP report also shows NaN reporting-rate totals. It demonstrates that excluding empty organisation units avoids the failure, a condition not described in the current ticket.",
+    relation: "related",
   };
+
   const context = {
     ...community,
     grade: "C",
-    source: "other",
     rationale:
       "The documentation defines the expected reporting-rate total. Compare that formula with the observed NaN.",
+    source: "other",
     url: "https://docs.dhis2.org/en/use/user-guides/dhis-core-version-243.html",
   };
+
   assert.ok(gradedRelatedItemSchema.safeParse(analogue).success);
   assert.ok(gradedRelatedItemSchema.safeParse(context).success);
   assert.equal(
@@ -221,7 +226,7 @@ test("the current ticket belongs only in Sources", () => {
           ]),
           "DHIS2-22013"
         ),
-      /current Jira ticket/
+      /current Jira ticket/u
     );
   }
 });
@@ -240,7 +245,7 @@ test("a Jira reference cannot occupy both widgets, even with different fragments
         ]),
         "DHIS2-22013"
       ),
-    /only once/
+    /only once/u
   );
 });
 
@@ -276,7 +281,7 @@ test("Jira URL variants cannot bypass identity checks under another source type"
     const item = { ...community, source: "other", url };
     assert.throws(
       () => validateGradedVerifierVerdict(verdict([item]), "DHIS2-4681"),
-      /current Jira ticket/,
+      /current Jira ticket/u,
       url
     );
     assert.throws(
@@ -285,7 +290,7 @@ test("Jira URL variants cannot bypass identity checks under another source type"
           verdict([duplicate, item]),
           "DHIS2-22013"
         ),
-      /only once/,
+      /only once/u,
       url
     );
   }
@@ -297,14 +302,14 @@ test("every widget reference must also appear in Sources", () => {
     input.sources = [];
     assert.throws(
       () => validateGradedVerifierVerdict(input, "DHIS2-22013"),
-      /Include the reference in Sources/
+      /Include the reference in Sources/u
     );
     input.sources = verdict([]).sources.filter(
       (source) => source.url !== item.url
     );
     assert.throws(
       () => validateGradedVerifierVerdict(input, "DHIS2-22013"),
-      /Include the reference in Sources/
+      /Include the reference in Sources/u
     );
   }
 });
@@ -329,6 +334,7 @@ test("Sources completeness compares normalized identities without rewriting URLs
         },
       ],
     };
+
     assert.deepEqual(
       validateGradedVerifierVerdict(input, "DHIS2-22013"),
       input
@@ -357,16 +363,17 @@ test("different hosts, issues, and non-Jira query parameters do not satisfy Sour
           },
           "DHIS2-22013"
         ),
-      /Include the reference in Sources/
+      /Include the reference in Sources/u
     );
   }
+
   assert.throws(
     () =>
       validateGradedVerifierVerdict(
         verdict([{ ...community, url: `${community.url}?page=2` }]),
         "DHIS2-22013"
       ),
-    /Include the reference in Sources/
+    /Include the reference in Sources/u
   );
 });
 
@@ -387,6 +394,7 @@ test("storage accepts historical verdicts without changing their confidence or p
     sources: [],
     summary: "Ready to test.",
   };
+
   const storageSchema = convexToZod(verifierVerdict);
   assert.deepEqual(storageSchema.parse(legacy), legacy);
   assert.equal(gradedVerifierVerdictSchema.safeParse(legacy).success, false);
@@ -395,10 +403,12 @@ test("storage accepts historical verdicts without changing their confidence or p
     verdict([duplicate, community])
   );
   assert.deepEqual(storageSchema.parse(verdict([])), verdict([]));
+
   // Convex rejects extra fields, while convexToZod strips them by default.
   const strictStorageSchema = z.union(
     storageSchema.options.map((option) => option.strict())
   );
+
   assert.equal(
     strictStorageSchema.safeParse({ ...legacy, rubricVersion: 1 }).success,
     false
@@ -409,8 +419,9 @@ test("the agent schema exports the required B and C evidence in JSON Schema", ()
   const schema = z.toJSONSchema(gradedVerifierVerdictSchema, {
     target: "draft-7",
   });
+
   const json = JSON.stringify(schema);
-  assert.match(json, /missingEvidence/);
-  assert.match(json, /conflictingEvidence/);
-  assert.doesNotMatch(json, /"confidence"/);
+  assert.match(json, /missingEvidence/u);
+  assert.match(json, /conflictingEvidence/u);
+  assert.doesNotMatch(json, /"confidence"/u);
 });

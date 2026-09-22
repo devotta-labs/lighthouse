@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { StepFooter, StepHeader, StepItem } from "./step-primitives";
 
-export function NameStep({
+export const NameStep = ({
   initialName,
   saving,
   onContinue,
@@ -13,7 +13,7 @@ export function NameStep({
   initialName: string;
   saving: boolean;
   onContinue: (name: string) => void;
-}) {
+}) => {
   const [name, setName] = useState(initialName);
   const trimmed = name.trim();
 
@@ -22,6 +22,7 @@ export function NameStep({
       className="flex flex-col gap-8"
       onSubmit={(event) => {
         event.preventDefault();
+
         if (trimmed) {
           onContinue(trimmed);
         }
@@ -35,7 +36,8 @@ export function NameStep({
         <Input
           autoComplete="name"
           autoFocus
-          className="h-10 text-center text-sm md:text-sm"
+          appearance="onboarding"
+          className="h-10 text-center"
           onChange={(event) => setName(event.target.value)}
           placeholder="Your name"
           value={name}
@@ -48,4 +50,4 @@ export function NameStep({
       />
     </form>
   );
-}
+};

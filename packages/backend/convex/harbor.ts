@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+
 import {
   harborAuthorizationSchema,
   harborStartRunSchema,
@@ -11,7 +12,6 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-
 import { createAuth, HARBOR_API_KEY_CONFIG_ID } from "./auth";
 import { requireHarnessEnabled } from "./harnessSettings";
 import { executionHarnessProvider, ticketSnapshot } from "./schema";
@@ -32,6 +32,7 @@ export const startRunInternal = internalMutation({
   },
   handler: async (ctx, args) => {
     await requireHarnessEnabled(ctx, args.harness);
+
     const existingTicket = await ctx.db
       .query("tickets")
       .withIndex("by_jiraKey", (query) =>
@@ -41,6 +42,7 @@ export const startRunInternal = internalMutation({
 
     let ticketId: Id<"tickets">;
     let participantUserIds: string[];
+
     if (existingTicket) {
       ticketId = existingTicket._id;
       participantUserIds = existingTicket.participantUserIds ?? [];
@@ -71,6 +73,7 @@ export const startRunInternal = internalMutation({
       ticketSnapshot: args.ticketSnapshot,
       workflowCapabilityHash: args.workflowCapabilityHash,
     });
+
     await ctx.db.patch(ticketId, {
       latestHarness: args.harness,
       latestRunId: runId,
@@ -88,6 +91,7 @@ export const getRunInternal = internalQuery({
   args: { runId: v.id("triageRuns") },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
+
     if (!run) {
       return null;
     }
@@ -96,6 +100,7 @@ export const getRunInternal = internalQuery({
       .query("artifacts")
       .withIndex("by_runId", (query) => query.eq("runId", args.runId))
       .collect();
+
     const safeRun = { ...run, workflowCapabilityHash: undefined };
 
     return {
@@ -112,11 +117,11 @@ export const getRunInternal = internalQuery({
 
 type HarborPermission = "start" | "read";
 
-async function isAuthorized(
+const isAuthorized = async (
   ctx: Parameters<typeof createAuth>[0],
   apiKey: string,
   permission: HarborPermission
-): Promise<boolean> {
+): Promise<boolean> => {
   const result = await createAuth(ctx).api.verifyApiKey({
     body: {
       configId: HARBOR_API_KEY_CONFIG_ID,
@@ -124,27 +129,36 @@ async function isAuthorized(
       permissions: { triage: [permission] },
     },
   });
+
   return result.valid === true;
-}
+};
 
-function apiKeyFrom(request: Request): string | null {
+const apiKeyFrom = (request: Request): string | null => {
   const apiKey = request.headers.get("x-api-key")?.trim();
-  return apiKey || null;
-}
 
-function unauthorized(message = "Invalid Harbor API key."): Response {
-  return Response.json({ error: message }, { status: 401 });
-}
+  return apiKey || null;
+};
+
+const unauthorized = (message = "Invalid Harbor API key."): Response =>
+  Response.json({ error: message }, { status: 401 });
 
 export const authorize = httpAction(async (ctx, request) => {
   const apiKey = apiKeyFrom(request);
+
   if (!apiKey) {
     return unauthorized("Missing Harbor API key.");
   }
 
   const parsed = harborAuthorizationSchema.safeParse(
-    await request.json().catch(() => null)
+    await (async () => {
+      try {
+        return await request.json();
+      } catch {
+        return null;
+      }
+    })()
   );
+
   if (!parsed.success) {
     return Response.json(
       {
@@ -156,12 +170,15 @@ export const authorize = httpAction(async (ctx, request) => {
       { status: 400 }
     );
   }
+
   const body = parsed.data;
+
   if (!(await isAuthorized(ctx, apiKey, body.permission))) {
     return unauthorized();
   }
+
   if (
-    typeof body.workflowRunId === "string" &&
+    body.workflowRunId !== undefined &&
     !(await ctx.runQuery(internal.runs.hasWorkflowInternal, {
       workflowRunId: body.workflowRunId,
     }))
@@ -171,21 +188,31 @@ export const authorize = httpAction(async (ctx, request) => {
       { status: 404 }
     );
   }
+
   return Response.json({ authorized: true });
 });
 
 export const startRun = httpAction(async (ctx, request) => {
   const apiKey = apiKeyFrom(request);
+
   if (!apiKey) {
     return unauthorized("Missing Harbor API key.");
   }
+
   if (!(await isAuthorized(ctx, apiKey, "start"))) {
     return unauthorized();
   }
 
   const parsed = harborStartRunSchema.safeParse(
-    await request.json().catch(() => null)
+    await (async () => {
+      try {
+        return await request.json();
+      } catch {
+        return null;
+      }
+    })()
   );
+
   if (!parsed.success) {
     return Response.json(
       { error: "Invalid triage run payload." },
@@ -197,19 +224,23 @@ export const startRun = httpAction(async (ctx, request) => {
     internal.harbor.startRunInternal,
     parsed.data
   );
+
   return Response.json(result, { status: 201 });
 });
 
 export const getRun = httpAction(async (ctx, request) => {
   const apiKey = apiKeyFrom(request);
+
   if (!apiKey) {
     return unauthorized("Missing Harbor API key.");
   }
+
   if (!(await isAuthorized(ctx, apiKey, "read"))) {
     return unauthorized();
   }
 
-  const runId = new URL(request.url).pathname.split("/").filter(Boolean).at(-1);
+  const runId = new URL(request.url).pathname.split("/").findLast(Boolean);
+
   if (!runId) {
     return Response.json({ error: "Missing run id." }, { status: 400 });
   }
@@ -218,6 +249,7 @@ export const getRun = httpAction(async (ctx, request) => {
     const result = await ctx.runQuery(internal.harbor.getRunInternal, {
       runId: idSchema("triageRuns").parse(runId),
     });
+
     return result
       ? Response.json(result)
       : Response.json({ error: "Run not found." }, { status: 404 });

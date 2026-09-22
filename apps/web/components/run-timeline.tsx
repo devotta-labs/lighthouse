@@ -4,16 +4,14 @@ import { CaretDownIcon } from "@phosphor-icons/react";
 import type { api } from "@workspace/backend/convex/_generated/api";
 import { cn } from "@workspace/ui/lib/utils";
 import type { FunctionReturnType } from "convex/server";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, m } from "motion/react";
 import Link from "next/link";
 import { useId, useState } from "react";
 
-import {
-  formatDateTime,
-  runDuration,
-  useTicker,
-} from "@/components/dashboard-atoms";
-import { HARNESS_LABELS, HarnessIcon } from "@/components/harness-icon";
+import { useTicker } from "@/components/dashboard-atoms";
+import { formatDateTime, runDuration } from "@/components/dashboard-format";
+import { HarnessIcon } from "@/components/harness-icon";
+import { HARNESS_LABELS } from "@/components/harness-labels";
 import { formatDuration } from "@/lib/format-duration";
 import {
   OVERALL_VERDICT_LABELS,
@@ -22,7 +20,9 @@ import {
 } from "@/lib/triage/status";
 
 type Dashboard = NonNullable<FunctionReturnType<typeof api.tickets.dashboard>>;
+
 type Run = Dashboard["runs"][number];
+
 type Stage = "verifier" | "triage";
 
 const DISCLOSURE_TRANSITION = {
@@ -30,22 +30,21 @@ const DISCLOSURE_TRANSITION = {
   ease: [0.32, 0.72, 0, 1] as const,
 };
 
-function Spinner() {
-  return (
-    <span className="size-2.5 animate-spin rounded-full border-2 border-muted-foreground/25 border-t-muted-foreground" />
-  );
-}
+const Spinner = () => (
+  <span className="border-muted-foreground/25 border-t-muted-foreground size-2.5 animate-spin rounded-full border-2" />
+);
 
-function RailDot({ status }: { status: Run["stages"][Stage]["status"] }) {
+const RailDot = ({ status }: { status: Run["stages"][Stage]["status"] }) => {
   if (status === "running") {
     return <Spinner />;
   }
+
   return (
     <span className={cn("size-1.5 rounded-full", STAGE_DOT_STYLES[status])} />
   );
-}
+};
 
-function RailRow({
+const RailRow = ({
   children,
   dot,
   last = false,
@@ -53,19 +52,17 @@ function RailRow({
   children: React.ReactNode;
   dot: React.ReactNode;
   last?: boolean;
-}) {
-  return (
-    <div className="flex gap-3">
-      <div className="flex w-2.5 flex-col items-center">
-        <div className="flex h-[30px] items-center">{dot}</div>
-        {!last && <div className="w-px flex-1 bg-border" />}
-      </div>
-      <div className="min-w-0 flex-1 pb-2">{children}</div>
+}) => (
+  <div className="flex gap-3">
+    <div className="flex w-2.5 flex-col items-center">
+      <div className="flex h-[30px] items-center">{dot}</div>
+      {!last && <div className="bg-border w-px flex-1" />}
     </div>
-  );
-}
+    <div className="min-w-0 flex-1 pb-2">{children}</div>
+  </div>
+);
 
-function StageRow({
+const StageRow = ({
   jiraKey,
   now,
   run,
@@ -75,24 +72,33 @@ function StageRow({
   now: number;
   run: Run;
   stage: Stage;
-}) {
+}) => {
   const state = run.stages[stage];
   const [open, setOpen] = useState(false);
   const contentId = useId();
+
   const duration =
     state.startedAt === undefined
       ? null
       : formatDuration((state.finishedAt ?? now) - state.startedAt);
-  const metadata =
-    state.status === "skipped"
-      ? "Skipped"
-      : state.status === "failed"
-        ? `Failed${duration ? ` · ${duration}` : ""}`
-        : (duration ?? "");
+
+  const metadata = (() => {
+    if (state.status === "skipped") {
+      return "Skipped" as const;
+    }
+
+    if (state.status === "failed") {
+      return `Failed${duration ? ` · ${duration}` : ""}`;
+    }
+
+    return duration ?? "";
+  })();
+
   const hasTranscript =
     state.status === "running" ||
     state.status === "succeeded" ||
     state.status === "failed";
+
   const transcriptHref = `/triage/${jiraKey}/runs/${run._id}/${stage}`;
 
   return (
@@ -107,14 +113,14 @@ function StageRow({
       >
         <span
           className={cn(
-            "font-medium text-xs",
+            "text-xs font-medium",
             (state.status === "pending" || state.status === "skipped") &&
               "text-muted-foreground"
           )}
         >
           {STAGE_TITLES[stage]}
         </span>
-        <span className="ml-auto flex items-center gap-1.5 text-muted-foreground/70 text-xs tabular-nums">
+        <span className="text-muted-foreground/70 ml-auto flex items-center gap-1.5 text-xs tabular-nums">
           {metadata}
           {hasTranscript && (
             <CaretDownIcon
@@ -128,32 +134,73 @@ function StageRow({
       </button>
       <AnimatePresence initial={false}>
         {hasTranscript && open && (
-          <motion.div
-            animate={{ height: "auto", opacity: 1 }}
+          <m.div
+            layout
+            animate={{ opacity: 1 }}
             className="overflow-hidden"
-            exit={{ height: 0, opacity: 0 }}
+            exit={{ opacity: 0 }}
             id={contentId}
-            initial={{ height: 0, opacity: 0 }}
+            initial={{ opacity: 0 }}
             transition={DISCLOSURE_TRANSITION}
           >
             <div className="pt-1 pb-2 text-xs leading-relaxed">
               <Link
-                className="text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground"
+                className="text-muted-foreground decoration-border hover:text-foreground underline underline-offset-2"
                 href={transcriptHref}
               >
                 View transcript
               </Link>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </RailRow>
   );
-}
+};
 
-function FinishedOutcomeRow({ run }: { run: Run }) {
+const finishedOutcome = (run: Run) => {
+  const gated =
+    run.verifierVerdict?.gate === "failed" &&
+    run.stages.triage.status === "skipped";
+
+  const label = (() => {
+    if (run.status === "failed") {
+      return "Something went wrong" as const;
+    }
+
+    if (gated) {
+      return "Needs more information" as const;
+    }
+
+    if (run.result) {
+      return OVERALL_VERDICT_LABELS[run.result.overallVerdict];
+    }
+
+    return "Run finished" as const;
+  })();
+
+  const summary =
+    run.error ?? run.verifierVerdict?.summary ?? run.result?.summary ?? "";
+
+  const tone = (() => {
+    if (run.status === "failed") {
+      return "red" as const;
+    }
+
+    if (gated || run.result?.overallVerdict === "needsHuman") {
+      return "amber" as const;
+    }
+
+    return "plain" as const;
+  })();
+
+  return { label, summary, tone };
+};
+
+const FinishedOutcomeRow = ({ run }: { run: Run }) => {
   const [open, setOpen] = useState(false);
   const contentId = useId();
+
   if (
     run.status === "queued" ||
     run.status === "running" ||
@@ -161,25 +208,8 @@ function FinishedOutcomeRow({ run }: { run: Run }) {
   ) {
     return null;
   }
-  const gated =
-    run.verifierVerdict?.gate === "failed" &&
-    run.stages.triage.status === "skipped";
-  const label =
-    run.status === "failed"
-      ? "Something went wrong"
-      : gated
-        ? "Needs more information"
-        : run.result
-          ? OVERALL_VERDICT_LABELS[run.result.overallVerdict]
-          : "Run finished";
-  const summary =
-    run.error ?? run.verifierVerdict?.summary ?? run.result?.summary ?? "";
-  const tone =
-    run.status === "failed"
-      ? "red"
-      : gated || run.result?.overallVerdict === "needsHuman"
-        ? "amber"
-        : "plain";
+
+  const { label, summary, tone } = finishedOutcome(run);
 
   return (
     <RailRow
@@ -187,8 +217,8 @@ function FinishedOutcomeRow({ run }: { run: Run }) {
         <span
           className={cn(
             "size-1.5 rounded-full",
-            tone === "red" && "bg-red-600",
-            tone === "amber" && "bg-amber-600",
+            tone === "red" && "bg-destructive",
+            tone === "amber" && "bg-warning",
             tone === "plain" && "bg-foreground"
           )}
         />
@@ -205,9 +235,9 @@ function FinishedOutcomeRow({ run }: { run: Run }) {
       >
         <span
           className={cn(
-            "font-medium text-xs",
-            tone === "red" && "text-red-700 dark:text-red-500",
-            tone === "amber" && "text-amber-700 dark:text-amber-500"
+            "text-xs font-medium",
+            tone === "red" && "text-destructive dark:text-destructive",
+            tone === "amber" && "text-warning dark:text-warning"
           )}
         >
           {label}
@@ -215,7 +245,7 @@ function FinishedOutcomeRow({ run }: { run: Run }) {
         {summary && (
           <CaretDownIcon
             className={cn(
-              "ml-auto size-3 text-muted-foreground/40 transition-transform group-hover:text-muted-foreground",
+              "text-muted-foreground/40 group-hover:text-muted-foreground ml-auto size-3 transition-transform",
               open && "rotate-180"
             )}
           />
@@ -223,30 +253,31 @@ function FinishedOutcomeRow({ run }: { run: Run }) {
       </button>
       <AnimatePresence initial={false}>
         {summary && open && (
-          <motion.div
-            animate={{ height: "auto", opacity: 1 }}
+          <m.div
+            layout
+            animate={{ opacity: 1 }}
             className="overflow-hidden"
-            exit={{ height: 0, opacity: 0 }}
+            exit={{ opacity: 0 }}
             id={contentId}
-            initial={{ height: 0, opacity: 0 }}
+            initial={{ opacity: 0 }}
             transition={DISCLOSURE_TRANSITION}
           >
             <p
               className={cn(
-                "max-w-xl pb-1 text-muted-foreground text-xs leading-relaxed",
-                tone === "red" && "break-words font-mono"
+                "text-muted-foreground max-w-xl pb-1 text-xs leading-relaxed",
+                tone === "red" && "font-mono break-words"
               )}
             >
               {summary}
             </p>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </RailRow>
   );
-}
+};
 
-function OutcomeRow({ run }: { run: Run }) {
+const OutcomeRow = ({ run }: { run: Run }) => {
   if (
     run.status === "queued" ||
     run.status === "running" ||
@@ -254,7 +285,7 @@ function OutcomeRow({ run }: { run: Run }) {
   ) {
     return (
       <RailRow
-        dot={<span className="size-1.5 rounded-full ring-1 ring-border" />}
+        dot={<span className="ring-border size-1.5 rounded-full ring-1" />}
         last
       >
         <span className="flex h-[30px] items-center gap-2">
@@ -267,9 +298,9 @@ function OutcomeRow({ run }: { run: Run }) {
   }
 
   return <FinishedOutcomeRow key={run._id} run={run} />;
-}
+};
 
-export function RunTimeline({
+export const RunTimeline = ({
   jiraKey,
   run,
   runNumber,
@@ -277,27 +308,36 @@ export function RunTimeline({
   jiraKey: string;
   run: Run;
   runNumber: number;
-}) {
+}) => {
   const live =
     run.status === "queued" ||
     run.status === "running" ||
     run.status === "cancelling";
+
   const now = useTicker(live);
   const queuedFor = (run.startedAt ?? now) - run._creationTime;
   const duration = runDuration(run, now);
-  const statusText =
-    run.status === "queued"
-      ? "Queued"
-      : run.status === "running" || run.status === "cancelling"
-        ? `Running${duration ? ` · ${duration}` : ""}`
-        : run.finishedAt
-          ? `${formatDateTime(run.finishedAt)}${duration ? ` · ${duration}` : ""}`
-          : "";
+
+  const statusText = (() => {
+    if (run.status === "queued") {
+      return "Queued" as const;
+    }
+
+    if (run.status === "running" || run.status === "cancelling") {
+      return `Running${duration ? ` · ${duration}` : ""}`;
+    }
+
+    if (run.finishedAt) {
+      return `${formatDateTime(run.finishedAt)}${duration ? ` · ${duration}` : ""}`;
+    }
+
+    return "" as const;
+  })();
 
   return (
     <MotionConfig reducedMotion="user">
-      <section className="rounded-none border bg-card shadow-xs">
-        <div className="flex items-baseline gap-2 px-4 pt-3 pb-2 text-muted-foreground text-xs">
+      <section className="bg-card rounded-none border shadow-xs">
+        <div className="text-muted-foreground flex items-baseline gap-2 px-4 pt-3 pb-2 text-xs">
           <span className="font-mono">Run #{runNumber}</span>
           <span>·</span>
           <span className="tabular-nums">{statusText}</span>
@@ -311,7 +351,7 @@ export function RunTimeline({
             </>
           )}
           <Link
-            className="ml-auto underline decoration-border underline-offset-2 hover:text-foreground"
+            className="decoration-border hover:text-foreground ml-auto underline underline-offset-2"
             href={`/triage/${jiraKey}/runs/${run._id}`}
           >
             View run
@@ -323,13 +363,13 @@ export function RunTimeline({
               run.status === "queued" ? (
                 <Spinner />
               ) : (
-                <span className="size-1.5 rounded-full bg-foreground" />
+                <span className="bg-foreground size-1.5 rounded-full" />
               )
             }
           >
             <div className="flex h-[30px] items-center gap-2">
-              <span className="font-medium text-xs">In queue</span>
-              <span className="ml-auto text-muted-foreground/70 text-xs tabular-nums">
+              <span className="text-xs font-medium">In queue</span>
+              <span className="text-muted-foreground/70 ml-auto text-xs tabular-nums">
                 {formatDuration(queuedFor)}
               </span>
             </div>
@@ -353,4 +393,4 @@ export function RunTimeline({
       </section>
     </MotionConfig>
   );
-}
+};

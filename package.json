@@ -1,18 +1,8 @@
 {
-  "dependencies": {
-    "ai": "^7.0.101",
-    "zod": "4.4.3"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "2.5.6",
-    "@workspace/typescript-config": "workspace:*",
-    "husky": "^9.1.7",
-    "portless": "^0.15.5",
-    "turbo": "^2.9.18",
-    "typescript": "^5",
-    "ultracite": "7.9.4"
-  },
   "name": "lighthouse",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
   "scripts": {
     "build": "turbo build",
     "check": "ultracite check",
@@ -28,10 +18,27 @@
     "dev:seed": "pnpm convex dev --once --run seed:development",
     "build:deploy": "pnpm convex deploy --cmd \"pnpm --dir ../.. build\""
   },
-  "version": "0.0.1",
-  "private": true,
-  "packageManager": "pnpm@10.33.4",
+  "dependencies": {
+    "ai": "^7.0.101",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "1.83.0",
+    "@shadcn/lint": "^0.1.0",
+    "@workspace/typescript-config": "workspace:*",
+    "eslint": "^10",
+    "eslint-plugin-github": "6.1.2",
+    "husky": "^9.1.7",
+    "oxfmt": "^0.68.0",
+    "oxlint": "1.83.0",
+    "oxlint-plugin-react-doctor": "^0.9.14",
+    "portless": "^0.15.5",
+    "turbo": "^2.9.18",
+    "typescript": "^5",
+    "ultracite": "7.12.0"
+  },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "packageManager": "pnpm@10.33.4"
 }

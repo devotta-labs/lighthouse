@@ -1,8 +1,8 @@
 {
   "name": "@workspace/harbor-evals",
   "version": "0.0.0",
-  "type": "module",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "tsx src/build-graders.ts",
     "graders:build": "tsx src/build-graders.ts",

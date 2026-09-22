@@ -3,12 +3,12 @@ import test from "node:test";
 
 import type { HarnessV1ContinueTurnState } from "@ai-sdk/harness";
 import type { HarnessAgentSession } from "@ai-sdk/harness/agent";
-import {
-  createHarnessWorkflowState,
-  type HarnessWorkflowAgent,
-  type HarnessWorkflowChunk,
-  type HarnessWorkflowStreamResult,
+import type {
+  HarnessWorkflowAgent,
+  HarnessWorkflowChunk,
+  HarnessWorkflowStreamResult,
 } from "@ai-sdk/workflow-harness";
+import { createHarnessWorkflowState } from "@ai-sdk/workflow-harness";
 
 import { runHarnessTimeSlice } from "./run-harness-time-slice.ts";
 
@@ -19,44 +19,44 @@ const continueFrom: HarnessV1ContinueTurnState = {
   type: "continue-turn",
 };
 
-function streamResult(
-  usage: unknown,
+const streamResult = (
+  usage: Awaited<HarnessWorkflowStreamResult["totalUsage"]>,
   chunks: HarnessWorkflowChunk[] = [{ type: "start" }, { type: "finish" }]
-): HarnessWorkflowStreamResult {
-  return {
-    finishReason: Promise.resolve({ unified: "stop" }),
-    totalUsage: Promise.resolve(usage),
-    toUIMessageStream: () =>
-      new ReadableStream<HarnessWorkflowChunk>({
-        start(controller) {
-          for (const chunk of chunks) {
-            controller.enqueue(chunk);
-          }
-          controller.close();
-        },
-      }),
-  };
-}
+): HarnessWorkflowStreamResult => ({
+  finishReason: Promise.resolve({ unified: "stop" }),
+  toUIMessageStream: () =>
+    new ReadableStream<HarnessWorkflowChunk>({
+      start(controller) {
+        for (const chunk of chunks) {
+          controller.enqueue(chunk);
+        }
 
-function session({
+        controller.close();
+      },
+    }),
+  totalUsage: Promise.resolve(usage),
+});
+
+const session = ({
   unfinished,
   onDestroy,
 }: {
   unfinished: boolean;
   onDestroy: () => void;
-}): HarnessAgentSession {
-  return {
+}): HarnessAgentSession =>
+  // SAFETY: This isolated SDK fixture is used only through the methods supplied below; no real session is created.
+  ({
     destroy: async () => onDestroy(),
     hasUnfinishedTurn: () => unfinished,
     suspendTurn: async () => continueFrom,
-  } as unknown as HarnessAgentSession;
-}
+  }) as HarnessAgentSession;
 
 test("continues an unfinished turn across time slices and destroys it on finish", async () => {
   let destroyed = 0;
   let streamed = 0;
   let continued = 0;
   const createOptions: unknown[] = [];
+
   const sessions = [
     session({
       onDestroy: () => {
@@ -71,24 +71,30 @@ test("continues an unfinished turn across time slices and destroys it on finish"
       unfinished: false,
     }),
   ];
+
   const agent: HarnessWorkflowAgent = {
     continueStream: async () => {
       continued += 1;
+
       return streamResult({ inputTokens: 120, outputTokens: 30 });
     },
     createSession: async (options) => {
       createOptions.push(options);
       const nextSession = sessions.at(createOptions.length - 1);
       assert.ok(nextSession);
+
       return nextSession;
     },
     stream: async () => {
       streamed += 1;
+
       return streamResult({ inputTokens: 20, outputTokens: 5 });
     },
   };
+
   const chunks: HarnessWorkflowChunk[] = [];
   let closed = 0;
+
   const writable = new WritableStream<HarnessWorkflowChunk>({
     close: () => {
       closed += 1;
@@ -102,6 +108,7 @@ test("continues an unfinished turn across time slices and destroys it on finish"
     prompt: "triage this issue",
     sessionId: "triage-1",
   });
+
   state = await runHarnessTimeSlice({
     agent,
     destroyOnFinish: true,
@@ -143,6 +150,7 @@ test("continues an unfinished turn across time slices and destroys it on finish"
 
 test("reports workflow usage through the upstream runner", async () => {
   let destroyed = 0;
+
   const agent: HarnessWorkflowAgent = {
     continueStream: async () => assert.fail("turn should not continue"),
     createSession: async () =>

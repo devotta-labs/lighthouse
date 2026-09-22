@@ -2,42 +2,41 @@ import { notFound } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { SKILL_CATEGORIES, SKILL_REGISTRY } from "@/lib/skills";
-import { SkillBrowser, type SkillView } from "../skill-browser";
+
+import type { SkillView } from "../skill-browser";
+import { SkillBrowser } from "../skill-browser";
 
 const FILE_EXCERPT_LINES = 30;
 
-function lineCount(content: string): number {
+const lineCount = (content: string): number => {
   const withoutTrailingNewline = content.endsWith("\n")
     ? content.slice(0, -1)
     : content;
-  return withoutTrailingNewline.split(/\r?\n/).length;
-}
 
-function toSkillView(entry: (typeof SKILL_REGISTRY)[number]): SkillView {
-  return {
-    category: entry.category,
-    content: entry.skill.content,
-    description: entry.skill.description,
-    files: (entry.skill.files ?? []).map((file) => {
-      const lines = file.content.split(/\r?\n/);
-      return {
-        excerpt: lines.slice(0, FILE_EXCERPT_LINES).join("\n"),
-        lineCount: lineCount(file.content),
-        path: file.path,
-        truncated: lines.length > FILE_EXCERPT_LINES,
-      };
-    }),
-    name: entry.skill.name,
-    navigationLabel: entry.navigationLabel,
-  };
-}
+  return withoutTrailingNewline.split(/\r?\n/u).length;
+};
 
-export default async function SkillPage({
-  params,
-}: {
-  params: Promise<{ name: string }>;
-}) {
+const toSkillView = (entry: (typeof SKILL_REGISTRY)[number]): SkillView => ({
+  category: entry.category,
+  content: entry.skill.content,
+  description: entry.skill.description,
+  files: (entry.skill.files ?? []).map((file) => {
+    const lines = file.content.split(/\r?\n/u);
+
+    return {
+      excerpt: lines.slice(0, FILE_EXCERPT_LINES).join("\n"),
+      lineCount: lineCount(file.content),
+      path: file.path,
+      truncated: lines.length > FILE_EXCERPT_LINES,
+    };
+  }),
+  name: entry.skill.name,
+  navigationLabel: entry.navigationLabel,
+});
+
+const SkillPage = async ({ params }: { params: Promise<{ name: string }> }) => {
   const { name } = await params;
+
   const selectedEntry = SKILL_REGISTRY.find(
     (entry) => entry.skill.name === name
   );
@@ -64,4 +63,6 @@ export default async function SkillPage({
       />
     </AppShell>
   );
-}
+};
+
+export default SkillPage;

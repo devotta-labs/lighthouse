@@ -6,29 +6,14 @@ import { WorkbenchLanding } from "@/components/workbench-landing";
 import { preloadAuthQuery } from "@/lib/auth-server";
 import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
 
-export default function WorkbenchPage() {
-  return (
-    <AppShell
-      breadcrumbs={[
-        { href: "/triage", label: "Lighthouse" },
-        { label: "Workbench" },
-      ]}
-      flush
-    >
-      <Suspense>
-        <WorkbenchLandingLoader />
-      </Suspense>
-    </AppShell>
-  );
-}
-
-async function WorkbenchLandingLoader() {
+const WorkbenchLandingLoader = async () => {
   const [preloadedRuns, preloadedDatabases, harnessAvailability] =
     await Promise.all([
       preloadAuthQuery(api.workbenchRuns.list, {}),
       preloadAuthQuery(api.databases.list, {}),
       getAllHarnessAvailability(),
     ]);
+
   return (
     <WorkbenchLanding
       harnessAvailability={harnessAvailability}
@@ -36,4 +21,20 @@ async function WorkbenchLandingLoader() {
       preloadedRuns={preloadedRuns}
     />
   );
-}
+};
+
+const WorkbenchPage = () => (
+  <AppShell
+    breadcrumbs={[
+      { href: "/triage", label: "Lighthouse" },
+      { label: "Workbench" },
+    ]}
+    flush
+  >
+    <Suspense>
+      <WorkbenchLandingLoader />
+    </Suspense>
+  </AppShell>
+);
+
+export default WorkbenchPage;

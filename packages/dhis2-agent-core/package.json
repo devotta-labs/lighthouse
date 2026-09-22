@@ -1,8 +1,8 @@
 {
   "name": "@workspace/dhis2-agent-core",
   "version": "0.0.0",
-  "type": "module",
   "private": true,
+  "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./skills": "./src/skills/index.ts"

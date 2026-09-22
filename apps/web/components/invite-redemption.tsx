@@ -6,13 +6,16 @@ import { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
 import { useAction, useQuery } from "convex/react";
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
+import { useState } from "react";
 import { z } from "zod";
 
 import { useAppForm } from "@/components/app-form";
+import { useTicker } from "@/components/dashboard-atoms";
 import { authClient } from "@/lib/auth-client";
 
 const dayMs = 24 * 60 * 60 * 1000;
+
 const redemptionSchema = z
   .object({
     confirmPassword: z.string(),
@@ -25,99 +28,98 @@ const redemptionSchema = z
     message: "Passwords must match.",
     path: ["confirmPassword"],
   });
+
 const defaultRedemptionValues: z.input<typeof redemptionSchema> = {
   confirmPassword: "",
   name: "",
   password: "",
 };
+
 interface ValidInvite {
   email: string;
   expiresAt: number;
   state: "valid";
 }
 
-function formErrorMessage(error: unknown): string | undefined {
-  if (typeof error === "string") {
-    return error;
-  }
-}
+const formSubmissionErrorSchema = z.string();
 
-function InvalidInvite({ state }: { state: "consumed" | "expired" }) {
-  return (
-    <div className="flex flex-col gap-2 text-center">
-      <h1 className="font-bold text-2xl">
-        {state === "expired" ? "Link expired" : "Link already used"}
-      </h1>
-      <p className="text-balance text-muted-foreground text-sm">
-        {state === "expired"
-          ? "Invite links are valid for 7 days. Ask an admin to send you a new one."
-          : "Invite links only work once. If this wasn’t you, ask an admin to send a new one."}
+const formErrorMessage = (cause: unknown): string | undefined => {
+  const parsed = formSubmissionErrorSchema.safeParse(cause);
+
+  return parsed.success ? parsed.data : undefined;
+};
+
+const InvalidInvite = ({ state }: { state: "consumed" | "expired" }) => (
+  <div className="flex flex-col gap-2 text-center">
+    <h1 className="text-2xl font-bold">
+      {state === "expired" ? "Link expired" : "Link already used"}
+    </h1>
+    <p className="text-muted-foreground text-sm text-balance">
+      {state === "expired"
+        ? "Invite links are valid for 7 days. Ask an admin to send you a new one."
+        : "Invite links only work once. If this wasn’t you, ask an admin to send a new one."}
+    </p>
+  </div>
+);
+
+const AccountCreationPending = () => (
+  <output
+    aria-live="polite"
+    className="flex flex-col items-center gap-4 text-center"
+  >
+    <CircleNotchIcon aria-hidden className="size-9 motion-safe:animate-spin" />
+    <div>
+      <h1 className="text-2xl font-bold">Creating your account</h1>
+      <p className="text-muted-foreground mt-1 text-sm">
+        This may take a moment.
       </p>
     </div>
-  );
-}
+  </output>
+);
 
-function AccountCreationPending() {
-  return (
-    <div
-      aria-live="polite"
-      className="flex flex-col items-center gap-4 text-center"
-      role="status"
+const AccountCreated = ({ requiresSignIn }: { requiresSignIn: boolean }) => (
+  <div className="flex flex-col items-center gap-4 text-center">
+    <CheckCircleIcon className="text-primary size-10" weight="fill" />
+    <div>
+      <h1 className="text-2xl font-bold">Account created</h1>
+      <p className="text-muted-foreground mt-1 text-sm">
+        {requiresSignIn
+          ? "We couldn’t sign you in automatically. Sign in to continue."
+          : "You’re all set."}
+      </p>
+    </div>
+    <Button
+      className="w-full"
+      nativeButton={false}
+      render={<Link href={requiresSignIn ? "/login" : "/"} />}
     >
-      <CircleNotchIcon
-        aria-hidden
-        className="size-9 motion-safe:animate-spin"
-      />
-      <div>
-        <h1 className="font-bold text-2xl">Creating your account</h1>
-        <p className="mt-1 text-muted-foreground text-sm">
-          This may take a moment.
-        </p>
-      </div>
-    </div>
-  );
-}
+      {requiresSignIn ? "Sign in" : "Continue"}
+    </Button>
+  </div>
+);
 
-function AccountCreated({ requiresSignIn }: { requiresSignIn: boolean }) {
-  return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <CheckCircleIcon className="size-10 text-primary" weight="fill" />
-      <div>
-        <h1 className="font-bold text-2xl">Account created</h1>
-        <p className="mt-1 text-muted-foreground text-sm">
-          {requiresSignIn
-            ? "We couldn’t sign you in automatically. Sign in to continue."
-            : "You’re all set."}
-        </p>
-      </div>
-      <Button
-        className="w-full"
-        nativeButton={false}
-        render={<Link href={requiresSignIn ? "/login" : "/"} />}
-      >
-        {requiresSignIn ? "Sign in" : "Continue"}
-      </Button>
-    </div>
-  );
-}
-
-export function InviteRedemption({ token }: { token: string }) {
+export const InviteRedemption = ({ token }: { token: string }) => {
+  const now = useTicker(true);
   const inviteStatus = useQuery(api.invites.status, { token });
   const redeem = useAction(api.invites.redeem);
   const [overrideState, setOverrideState] = useState<"consumed">();
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [submittedInvite, setSubmittedInvite] = useState<ValidInvite>();
+
   const form = useAppForm({
     defaultValues: defaultRedemptionValues,
     onSubmit: async ({ formApi, value }) => {
       setRequiresSignIn(false);
+
       if (inviteStatus?.state !== "valid") {
         if (inviteStatus?.state === "consumed") {
           setOverrideState("consumed");
           throw new Error("Invite already used");
         }
+
         const message =
           "This invite is no longer available. Refresh and try again.";
+
         formApi.setErrorMap({
           onSubmit: { fields: {}, form: message },
         });
@@ -125,17 +127,20 @@ export function InviteRedemption({ token }: { token: string }) {
       }
 
       setSubmittedInvite(inviteStatus);
+
       try {
         const result = await redeem({
           name: value.name.trim(),
           password: value.password,
           token,
         });
+
         const signInResult = await authClient.signIn.email({
           email: result.email,
           password: value.password,
           rememberMe: true,
         });
+
         if (signInResult.error) {
           setRequiresSignIn(true);
         }
@@ -144,11 +149,13 @@ export function InviteRedemption({ token }: { token: string }) {
           caughtError instanceof Error
             ? caughtError
             : new Error("Couldn’t create your account.");
+
         if (submissionError.message.toLowerCase().includes("already used")) {
           setSubmittedInvite(undefined);
           setOverrideState("consumed");
           throw submissionError;
         }
+
         formApi.setErrorMap({
           onSubmit: {
             fields: {},
@@ -161,36 +168,42 @@ export function InviteRedemption({ token }: { token: string }) {
     validationLogic: revalidateLogic(),
     validators: { onDynamic: redemptionSchema },
   });
+
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+
   const isSubmitSuccessful = useStore(
     form.store,
     (state) => state.isSubmitSuccessful
   );
+
   const submitError = useStore(form.store, (state) =>
     formErrorMessage(state.errorMap.onSubmit)
   );
 
-  async function handleRedemptionSubmit(
+  const handleRedemptionSubmit = async (
     event: FormEvent<HTMLFormElement>
-  ): Promise<void> {
+  ): Promise<void> => {
     event.preventDefault();
     event.stopPropagation();
+
     try {
       await form.handleSubmit();
     } catch {
       // The submit handler has already stored or rendered the failure state.
     }
-  }
+  };
 
   if (isSubmitSuccessful) {
     return <AccountCreated requiresSignIn={requiresSignIn} />;
   }
+
   if (isSubmitting) {
     return <AccountCreationPending />;
   }
+
   if (inviteStatus === undefined) {
     return (
-      <p className="text-center text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-center text-sm">
         Checking invite…
       </p>
     );
@@ -199,25 +212,30 @@ export function InviteRedemption({ token }: { token: string }) {
   if (overrideState === "consumed") {
     return <InvalidInvite state="consumed" />;
   }
+
   if (inviteStatus.state === "expired") {
     return <InvalidInvite state={inviteStatus.state} />;
   }
+
   const isRestoringInvite =
     submitError !== undefined && inviteStatus.state === "consumed";
+
   if (inviteStatus.state === "consumed" && !isRestoringInvite) {
     return <InvalidInvite state={inviteStatus.state} />;
   }
 
   const activeInvite =
     inviteStatus.state === "valid" ? inviteStatus : submittedInvite;
+
   if (!activeInvite) {
     return <InvalidInvite state="consumed" />;
   }
 
   const expiresInDays = Math.max(
     1,
-    Math.ceil((activeInvite.expiresAt - Date.now()) / dayMs)
+    Math.ceil((activeInvite.expiresAt - now) / dayMs)
   );
+
   return (
     <form
       className="flex flex-col gap-6"
@@ -226,8 +244,8 @@ export function InviteRedemption({ token }: { token: string }) {
     >
       <form.AppForm>
         <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="font-bold text-2xl">Create your account</h1>
-          <p className="text-balance text-muted-foreground text-sm">
+          <h1 className="text-2xl font-bold">Create your account</h1>
+          <p className="text-muted-foreground text-sm text-balance">
             You’ve been invited as <strong>{activeInvite.email}</strong>.
           </p>
         </div>
@@ -273,10 +291,10 @@ export function InviteRedemption({ token }: { token: string }) {
           label={isRestoringInvite ? "Preparing retry…" : "Create account"}
           submittingLabel="Creating account…"
         />
-        <p className="text-center text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-center text-xs">
           Expires in {expiresInDays} {expiresInDays === 1 ? "day" : "days"}
         </p>
       </form.AppForm>
     </form>
   );
-}
+};

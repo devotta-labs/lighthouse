@@ -34,20 +34,21 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+
 import { useCurrentUser } from "@/components/auth-boundary";
 import { authClient } from "@/lib/auth-client";
 
-export function AppSidebar() {
+export const AppSidebar = () => {
   const pathname = usePathname();
   const router = useRouter();
   const { isMobile } = useSidebar();
   const currentUser = useCurrentUser();
 
-  async function signOut() {
+  const signOut = async () => {
     await authClient.signOut();
     router.replace("/login");
     router.refresh();
-  }
+  };
 
   return (
     <Sidebar>
@@ -60,7 +61,7 @@ export function AppSidebar() {
             src="/dhis2-logo.svg"
             width={200}
           />
-          <span className="font-semibold text-sm">Lighthouse</span>
+          <span className="text-sm font-semibold">Lighthouse</span>
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -128,19 +129,25 @@ export function AppSidebar() {
           </SidebarGroup>
         )}
       </SidebarContent>
-      <SidebarFooter className="border-t">
+      <SidebarFooter appearance="divided">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<SidebarMenuButton className="h-auto py-2" size="lg" />}
+                render={
+                  <SidebarMenuButton
+                    appearance="profile"
+                    className="h-auto"
+                    size="lg"
+                  />
+                }
               >
-                <div className="flex size-6 items-center justify-center bg-sidebar-accent font-semibold text-[10px]">
+                <div className="bg-sidebar-accent flex size-6 items-center justify-center text-xs font-semibold">
                   {currentUser.name.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1 text-left">
                   <span className="block truncate">{currentUser.name}</span>
-                  <span className="block truncate text-[10px] text-muted-foreground">
+                  <span className="text-muted-foreground block truncate text-xs">
                     {currentUser.email}
                   </span>
                 </div>
@@ -154,10 +161,10 @@ export function AppSidebar() {
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>
                     <div className="flex flex-col">
-                      <span className="truncate font-medium text-foreground">
+                      <span className="text-foreground truncate font-medium">
                         {currentUser.name}
                       </span>
-                      <span className="truncate text-[10px]">
+                      <span className="truncate text-xs">
                         {currentUser.email}
                       </span>
                     </div>
@@ -175,4 +182,4 @@ export function AppSidebar() {
       </SidebarFooter>
     </Sidebar>
   );
-}
+};

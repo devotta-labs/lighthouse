@@ -1,12 +1,12 @@
-import {
-  HarnessAgent,
-  type HarnessAgentAdapter,
-  type HarnessDiagnostic,
+import type {
+  HarnessAgentAdapter,
+  HarnessDiagnostic,
 } from "@ai-sdk/harness/agent";
+import { HarnessAgent } from "@ai-sdk/harness/agent";
 import type { Sandbox } from "@vercel/sandbox";
+import type { ExecutionHarnessAdapter } from "@workspace/agent-runtime";
 import {
   createAgentSandboxProvider,
-  type ExecutionHarnessAdapter,
   withCodexAuthCheckpoint,
 } from "@workspace/agent-runtime";
 import { createCodexAuthSandboxConfig } from "@workspace/dhis2-agent-core";
@@ -31,10 +31,11 @@ interface VerifierAgentOptions<TOOLS extends ToolSet> {
 
 const VERIFIER_SANDBOX_PORTS = [4000] as const;
 
-export function createVerifierAgent<TOOLS extends ToolSet = ToolSet>(
+export const createVerifierAgent = <TOOLS extends ToolSet = ToolSet>(
   options: VerifierAgentOptions<TOOLS>
-) {
+) => {
   const { executionHarness, codexAuth, onLog, sandbox, tools } = options;
+
   const sandboxProvider = createAgentSandboxProvider({
     bridgePorts: VERIFIER_SANDBOX_PORTS,
     env: executionHarness.sandboxEnvironment,
@@ -57,9 +58,10 @@ export function createVerifierAgent<TOOLS extends ToolSet = ToolSet>(
     sandboxConfig: createCodexAuthSandboxConfig(codexAuth?.authJson),
     skills: [...VERIFIER_SKILLS, ...(executionHarness.additionalSkills ?? [])],
     tools,
-    ...(onLog ? { debug: { enabled: true, level: "warn" }, onLog } : {}),
+    debug: onLog ? { enabled: true, level: "warn" } : undefined,
+    onLog,
   });
-}
+};
 
 type SupportedHarnessBuiltinTools = Omit<
   CodexHarness["builtinTools"],
@@ -71,7 +73,9 @@ export type VerifierAgent = HarnessAgent<
   HarnessAgentAdapter<SupportedHarnessBuiltinTools>,
   ReturnType<typeof createVerifierTools>
 >;
+
 export type VerifierUITools = InferUITools<VerifierAgent["tools"]>;
+
 export type VerifierUIMessage = UIMessage<
   unknown,
   UIDataTypes,

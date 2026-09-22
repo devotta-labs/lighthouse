@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { join, posix, relative, sep } from "node:path";
+import nodePath from "node:path";
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
 
 import { PACKAGE_DIR } from "../package-dir.ts";
-import { type Dhis2Attachment, provisionAttachments } from "./attachments.ts";
+import type { Dhis2Attachment } from "./attachments.ts";
+import { provisionAttachments } from "./attachments.ts";
 import { createCodexAuthSandboxConfig } from "./codex-auth.ts";
+
+const { join, posix, relative, sep } = nodePath;
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
@@ -33,18 +36,22 @@ type BootstrapScript =
   | "start-dockerd"
   | "upgrade-agent-browser";
 
-function bootstrapScript(name: BootstrapScript): string {
-  return readFileSync(
+const bootstrapScript = (name: BootstrapScript): string =>
+  readFileSync(
     join(PACKAGE_DIR, "bootstrap", `${name}.sh`),
-    "utf8"
-  ).replace(/\r\n/g, "\n");
-}
+    "utf-8"
+  ).replaceAll("\r\n", "\n");
 
 const INSTALL_PACKAGES = bootstrapScript("install-packages");
+
 const INSTALL_COMPOSE = bootstrapScript("install-compose");
+
 const START_DOCKERD = bootstrapScript("start-dockerd");
+
 const INSTALL_AGENT_BROWSER = bootstrapScript("install-agent-browser");
+
 const UPGRADE_AGENT_BROWSER = bootstrapScript("upgrade-agent-browser");
+
 const ADD_SKILLS = bootstrapScript("add-skills");
 
 interface TemplateFile {
@@ -52,26 +59,33 @@ interface TemplateFile {
   readonly path: string;
 }
 
-async function readTemplate(): Promise<readonly TemplateFile[]> {
+const readTemplate = async (): Promise<readonly TemplateFile[]> => {
   const entries = await readdir(TEMPLATE_SOURCE_DIR, {
     recursive: true,
     withFileTypes: true,
   });
 
   return Promise.all(
-    entries
-      .filter((entry) => entry.isFile())
-      .map(async (entry) => {
-        const absolute = join(entry.parentPath, entry.name);
-        return {
-          content: await readFile(absolute, "utf8"),
-          path: relative(TEMPLATE_SOURCE_DIR, absolute).split(sep).join("/"),
-        };
-      })
-  );
-}
+    entries.flatMap((entry) => {
+      if (!entry.isFile()) {
+        return [];
+      }
 
-async function runOrThrow({
+      return [
+        (async () => {
+          const absolute = join(entry.parentPath, entry.name);
+
+          return {
+            content: await readFile(absolute, "utf-8"),
+            path: relative(TEMPLATE_SOURCE_DIR, absolute).split(sep).join("/"),
+          };
+        })(),
+      ];
+    })
+  );
+};
+
+const runOrThrow = async ({
   session,
   command,
   env,
@@ -81,20 +95,21 @@ async function runOrThrow({
   command: string;
   env?: Record<string, string>;
   what: string;
-}): Promise<void> {
+}): Promise<void> => {
   const result = await session.run({ abortSignal, command, env });
+
   if (result.exitCode !== 0) {
     throw new Error(
       `Failed to ${what} (exit ${result.exitCode}): ${result.stderr || result.stdout}`
     );
   }
-}
+};
 
-async function materializeTemplate({
+const materializeTemplate = async ({
   session,
   workDir,
   abortSignal,
-}: ProjectStep): Promise<void> {
+}: ProjectStep): Promise<void> => {
   const templateDir = posix.join(workDir, TEMPLATE_DIR_NAME);
   const files = await readTemplate();
 
@@ -115,13 +130,13 @@ async function materializeTemplate({
     session,
     what: "mark the DHIS2 initdb scripts executable",
   });
-}
+};
 
-async function provisionSkills({
+const provisionSkills = async ({
   session,
   workDir,
   abortSignal,
-}: ProjectStep): Promise<void> {
+}: ProjectStep): Promise<void> => {
   await runOrThrow({
     abortSignal,
     command: ADD_SKILLS,
@@ -130,9 +145,9 @@ async function provisionSkills({
     what: "install the agent-browser skill in the session project",
   });
   await session.run({ abortSignal, command: UPGRADE_AGENT_BROWSER });
-}
+};
 
-export function createDhis2SandboxConfig({
+export const createDhis2SandboxConfig = ({
   attachments = [],
   codexAuthJson,
   dumpUrl,
@@ -144,7 +159,7 @@ export function createDhis2SandboxConfig({
   dumpUrl?: string;
   image?: string;
   overwriteCodexAuth?: boolean;
-} = {}): HarnessAgentSandboxConfig {
+} = {}): HarnessAgentSandboxConfig => {
   const codexAuthConfig = createCodexAuthSandboxConfig(
     codexAuthJson,
     overwriteCodexAuth
@@ -190,6 +205,7 @@ export function createDhis2SandboxConfig({
         image ? `DHIS2_IMAGE=${image}` : null,
         dumpUrl ? `DHIS2_DB_DUMP_URL=${dumpUrl}` : null,
       ].filter((line): line is string => line !== null);
+
       if (environment.length > 0) {
         await session.writeTextFile({
           abortSignal,
@@ -216,4 +232,4 @@ export function createDhis2SandboxConfig({
       ]);
     },
   };
-}
+};

@@ -1,15 +1,16 @@
 import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { taskExpectationSchema } from "../expectation.ts";
+import nodePath from "node:path";
 
+import { taskExpectationSchema } from "../expectation.ts";
 import type { TaskExpectation } from "../graders/types.ts";
 
-const packageDir = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const { join } = nodePath;
 
-export async function readExpectation(
+const packageDir = join(import.meta.dirname, "../..");
+
+export const readExpectation = async (
   jiraKey: string
-): Promise<TaskExpectation> {
+): Promise<TaskExpectation> => {
   const path = join(
     packageDir,
     "triage",
@@ -17,5 +18,6 @@ export async function readExpectation(
     "tests",
     "expected.json"
   );
-  return taskExpectationSchema.parse(JSON.parse(await readFile(path, "utf8")));
-}
+
+  return taskExpectationSchema.parse(JSON.parse(await readFile(path, "utf-8")));
+};

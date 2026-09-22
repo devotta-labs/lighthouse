@@ -28,6 +28,7 @@ export const workbenchRunSink = (
     uploadUrl.searchParams.set("displayName", displayName);
     uploadUrl.searchParams.set("fileName", fileName);
     uploadUrl.searchParams.set("turnId", turnId);
+
     const response = await fetch(uploadUrl, {
       body: new Uint8Array(data),
       headers: {
@@ -36,12 +37,15 @@ export const workbenchRunSink = (
       },
       method: "POST",
     });
+
     if (!response.ok) {
       throw new Error(`Artifact upload failed with status ${response.status}`);
     }
+
     const { artifactId } = artifactUploadResponseSchema.parse(
       await response.json()
     );
+
     return artifactId;
   },
 });

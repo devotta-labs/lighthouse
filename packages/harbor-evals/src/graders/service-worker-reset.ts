@@ -2,9 +2,11 @@ import { evaluateServiceWorkerReset } from "../service-worker.ts";
 import { comparisonResult } from "./result.ts";
 import type { Grader } from "./types.ts";
 
-export function serviceWorkerReset(): Grader {
-  return ({ record, expected }) => {
+export const serviceWorkerReset =
+  (): Grader =>
+  ({ record, expected }) => {
     const expectation = expected.expectedProcess?.serviceWorker;
+
     if (!expectation) {
       return comparisonResult({
         failed: 0,
@@ -14,10 +16,12 @@ export function serviceWorkerReset(): Grader {
         total: 0,
       });
     }
+
     const comparison = evaluateServiceWorkerReset(
       expectation,
       record.transcript ?? []
     );
+
     return comparisonResult({
       failed: comparison.hardMismatches,
       id: "service_worker_reset",
@@ -25,4 +29,3 @@ export function serviceWorkerReset(): Grader {
       total: comparison.hardChecks,
     });
   };
-}

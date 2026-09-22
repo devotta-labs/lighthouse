@@ -9,6 +9,7 @@ export const WORKBENCH_LIMITS = {
 } as const;
 
 export const WORKBENCH_SANDBOX_STOP_TIMEOUT_MS = 60 * 1000;
+
 export const WORKBENCH_IDLE_STOP_LEASE_MS =
   WORKBENCH_SANDBOX_STOP_TIMEOUT_MS + 60 * 1000;
 
@@ -23,6 +24,7 @@ export const WORKBENCH_SHARE_TTL_MS = 4 * 60 * 60 * 1000;
 // WORKBENCH_SANDBOX_PORTS already consume part of that budget, so the rest
 // are available for on-demand sharing of whichever services the agent runs.
 export const WORKBENCH_SANDBOX_PORT_LIMIT = 4;
+
 export const WORKBENCH_MAX_SHARED_PORTS =
   WORKBENCH_SANDBOX_PORT_LIMIT - WORKBENCH_SANDBOX_PORTS.length;
 

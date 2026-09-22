@@ -1,13 +1,25 @@
 import { cn } from "@workspace/ui/lib/utils";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 
-function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("animate-pulse rounded-none bg-muted", className)}
-      data-slot="skeleton"
-      {...props}
-    />
-  );
-}
+const skeletonAppearance = cva("", {
+  variants: { appearance: { square: "rounded-none", rounded: "rounded-md" } },
+});
+
+const Skeleton = ({
+  appearance,
+  className,
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof skeletonAppearance>) => (
+  <div
+    className={cn(
+      "bg-muted animate-pulse rounded-none",
+      skeletonAppearance({ appearance }),
+      className
+    )}
+    data-slot="skeleton"
+    {...props}
+  />
+);
 
 export { Skeleton };

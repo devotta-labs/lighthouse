@@ -10,29 +10,34 @@ export interface DisplayParticipant {
 }
 
 export const MAX_VISIBLE_PARTICIPANTS = 2;
+
 export const UNKNOWN_PARTICIPANT_NAME = "Unknown user";
+
 const UNKNOWN_PARTICIPANT_INITIALS = "?";
 
-const WHITESPACE = /\s+/;
+const WHITESPACE = /\s+/u;
 
-function firstLetter(word: string | undefined): string {
-  return Array.from(word ?? "")[0] ?? "";
-}
+const firstLetter = (word: string | undefined): string =>
+  [...(word ?? "")][0] ?? "";
 
-export function participantInitials(name: string): string {
+export const participantInitials = (name: string): string => {
   const words = name.trim().split(WHITESPACE).filter(Boolean);
+
   if (words.length === 0) {
     return UNKNOWN_PARTICIPANT_INITIALS;
   }
+
   const last = words.length > 1 ? firstLetter(words.at(-1)) : "";
   const initials = `${firstLetter(words[0])}${last}`.toUpperCase();
-  return initials || UNKNOWN_PARTICIPANT_INITIALS;
-}
 
-export function toDisplayParticipant(
+  return initials || UNKNOWN_PARTICIPANT_INITIALS;
+};
+
+export const toDisplayParticipant = (
   participant: BoardParticipant
-): DisplayParticipant {
+): DisplayParticipant => {
   const name = participant.name?.trim();
+
   if (!name) {
     return {
       initials: UNKNOWN_PARTICIPANT_INITIALS,
@@ -40,20 +45,26 @@ export function toDisplayParticipant(
       userId: participant.userId,
     };
   }
+
   return {
     initials: participantInitials(name),
     name,
     userId: participant.userId,
   };
-}
+};
 
-export function splitParticipants(participants: BoardParticipant[]): {
-  hidden: DisplayParticipant[];
-  visible: DisplayParticipant[];
-} {
+export const splitParticipants = (
+  participants: BoardParticipant[]
+): SplitParticipantsResult => {
   const displayed = participants.map(toDisplayParticipant);
+
   return {
     hidden: displayed.slice(MAX_VISIBLE_PARTICIPANTS),
     visible: displayed.slice(0, MAX_VISIBLE_PARTICIPANTS),
   };
+};
+
+interface SplitParticipantsResult {
+  hidden: DisplayParticipant[];
+  visible: DisplayParticipant[];
 }

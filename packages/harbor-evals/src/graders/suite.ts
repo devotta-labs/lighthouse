@@ -7,11 +7,9 @@ import type {
   TaskExpectation,
 } from "./types.ts";
 
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
-}
+const round = (value: number): number => Math.round(value * 100) / 100;
 
-function validateResult(result: GraderResult): void {
+const validateResult = (result: GraderResult): void => {
   if (
     !Number.isFinite(result.score) ||
     result.score < 0 ||
@@ -19,20 +17,19 @@ function validateResult(result: GraderResult): void {
   ) {
     throw new Error(`${result.id}: grader score must be between 0 and 100`);
   }
+
   if (!Number.isFinite(result.weight) || result.weight < 0) {
     throw new Error(`${result.id}: grader weight must be non-negative`);
   }
-}
+};
 
-export function defineSuite(graders: Grader[]): GraderSuite {
-  return { graders };
-}
+export const defineSuite = (graders: Grader[]): GraderSuite => ({ graders });
 
-export function gradeSuite(
+export const gradeSuite = (
   record: WorkflowRunRecord,
   expected: TaskExpectation,
   suite: GraderSuite
-): SuiteGrade {
+): SuiteGrade => {
   if (record.jiraKey !== expected.jiraKey) {
     throw new Error(
       `Run record key ${record.jiraKey} does not match ${expected.jiraKey}`
@@ -40,13 +37,17 @@ export function gradeSuite(
   }
 
   const graders: GraderResult[] = [];
+
   for (const grader of suite.graders) {
     const result = grader({ expected, record });
     validateResult(result);
+
     if (graders.some((existing) => existing.id === result.id)) {
       throw new Error(`Duplicate grader id ${result.id}`);
     }
+
     graders.push(result);
+
     if (result.gate && result.score < 100) {
       break;
     }
@@ -56,12 +57,15 @@ export function gradeSuite(
   const workflowCompleted = workflow?.score === 100;
   const scored = graders.filter((grader) => !grader.gate && grader.weight > 0);
   const totalWeight = scored.reduce((sum, grader) => sum + grader.weight, 0);
+
   const weightedScore =
     totalWeight === 0
       ? 100
       : scored.reduce((sum, grader) => sum + grader.score * grader.weight, 0) /
         totalWeight;
+
   const hardScore = workflowCompleted ? round(weightedScore) : 0;
+
   const hardMismatches = workflowCompleted
     ? round(
         scored.reduce(
@@ -70,6 +74,7 @@ export function gradeSuite(
         )
       )
     : 1;
+
   const passed =
     workflowCompleted &&
     graders
@@ -86,4 +91,4 @@ export function gradeSuite(
     rows: graders.flatMap((grader) => grader.rows),
     workflowCompleted,
   };
-}
+};

@@ -1,10 +1,10 @@
+import { Analytics } from "@vercel/analytics/next";
+import { Toaster } from "@workspace/ui/components/sonner";
+import { cn } from "@workspace/ui/lib/utils";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import "@workspace/ui/globals.css";
-import { Analytics } from "@vercel/analytics/next";
-import { Toaster } from "@workspace/ui/components/sonner";
-import { cn } from "@workspace/ui/lib/utils";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { getToken } from "@/lib/auth-server";
@@ -29,11 +29,11 @@ const fontMono = Geist_Mono({
   variable: "--font-mono",
 });
 
-export default async function RootLayout({
+const RootLayout = async ({
   children,
 }: Readonly<{
   children: React.ReactNode;
-}>) {
+}>) => {
   const initialToken = await getToken();
 
   return (
@@ -58,4 +58,6 @@ export default async function RootLayout({
       </body>
     </html>
   );
-}
+};
+
+export default RootLayout;

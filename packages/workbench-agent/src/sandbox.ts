@@ -13,10 +13,11 @@ export const getWorkbenchSandbox = async (runId: string): Promise<Sandbox> =>
     name: workbenchSandboxName(runId),
   });
 
-const isMissingSandboxError = (error: unknown): boolean => {
+const isMissingSandboxError = (cause: unknown): boolean => {
   const message = (
-    error instanceof Error ? error.message : String(error)
+    cause instanceof Error ? cause.message : String(cause)
   ).toLowerCase();
+
   return message.includes("404") || message.includes("not found");
 };
 
@@ -48,14 +49,18 @@ export const readWorkbenchCodexAuth = async (
   try {
     const sandbox = await getWorkbenchSandbox(runId);
     const home = await sandbox.runCommand("sh", ["-lc", 'printf %s "$HOME"']);
-    const homePath = (await home.stdout()).trim();
+    const homeOutput = await home.stdout();
+    const homePath = homeOutput.trim();
+
     if (home.exitCode !== 0 || !homePath) {
       return;
     }
+
     const content = await sandbox.readFileToBuffer({
       path: `${homePath}/.codex/auth.json`,
     });
-    return content?.toString("utf8");
+
+    return content?.toString("utf-8");
   } catch (error) {
     if (!isMissingSandboxError(error)) {
       throw error;

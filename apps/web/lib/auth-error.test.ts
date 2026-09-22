@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+
 import { ConvexError } from "convex/values";
+
 import { isAuthError } from "./auth-error";
 
 it("recognizes application sign-out errors returned by Convex", () => {

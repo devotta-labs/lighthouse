@@ -9,13 +9,15 @@ type SandboxSessionOptions = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
 >[0];
 
-export async function provisionTriageResultSchema({
+export const provisionTriageResultSchema = async ({
   session,
   abortSignal,
-}: SandboxSessionOptions): Promise<void> {
+}: Omit<SandboxSessionOptions, "session"> & {
+  session: Pick<SandboxSessionOptions["session"], "writeTextFile">;
+}): Promise<void> => {
   await session.writeTextFile({
     abortSignal,
     content: TRIAGE_RESULT_JSON_SCHEMA,
     path: TRIAGE_RESULT_JSON_SCHEMA_PATH,
   });
-}
+};

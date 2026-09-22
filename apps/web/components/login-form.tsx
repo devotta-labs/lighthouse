@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { z } from "zod";
+
 import { useAppForm } from "@/components/app-form";
 import { authClient } from "@/lib/auth-client";
 
@@ -14,20 +15,23 @@ const loginSchema = z.object({
   email: z.email("Check the email address and try again."),
   password: z.string().min(1, "Enter your password to continue."),
 });
+
 const defaultLoginValues: z.input<typeof loginSchema> = {
   email: "",
   password: "",
 };
 
-export function LoginForm({
+export const LoginForm = ({
   className,
   ...props
-}: React.ComponentProps<"form">) {
+}: React.ComponentProps<"form">) => {
   const router = useRouter();
+
   const form = useAppForm({
     defaultValues: defaultLoginValues,
     onSubmit: async ({ formApi, value }) => {
       let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
+
       try {
         result = await authClient.signIn.email({
           email: value.email,
@@ -37,6 +41,7 @@ export function LoginForm({
       } catch (caughtError) {
         const message =
           "We couldn’t sign you in. Check your connection and try again.";
+
         formApi.setErrorMap({
           onSubmit: { fields: {}, form: message },
         });
@@ -44,12 +49,18 @@ export function LoginForm({
       }
 
       if (result.error) {
-        const message =
-          result.error.status === 401
-            ? "That email or password doesn’t look right."
-            : result.error.status === 429
-              ? "Too many attempts. Wait a moment and try again."
-              : "We couldn’t sign you in. Please try again.";
+        const message = (() => {
+          if (result.error.status === 401) {
+            return "That email or password doesn’t look right." as const;
+          }
+
+          if (result.error.status === 429) {
+            return "Too many attempts. Wait a moment and try again." as const;
+          }
+
+          return "We couldn’t sign you in. Please try again." as const;
+        })();
+
         formApi.setErrorMap({
           onSubmit: { fields: {}, form: message },
         });
@@ -65,17 +76,18 @@ export function LoginForm({
     },
   });
 
-  async function handleLoginSubmit(
+  const handleLoginSubmit = async (
     event: FormEvent<HTMLFormElement>
-  ): Promise<void> {
+  ): Promise<void> => {
     event.preventDefault();
     event.stopPropagation();
+
     try {
       await form.handleSubmit();
     } catch {
       // The submit handler has already stored the failure in the form error map.
     }
-  }
+  };
 
   return (
     <form
@@ -87,8 +99,8 @@ export function LoginForm({
       <form.AppForm>
         <FieldGroup>
           <div className="flex flex-col items-center gap-1 text-center">
-            <h1 className="font-bold text-2xl">Welcome back</h1>
-            <p className="text-balance text-muted-foreground text-sm">
+            <h1 className="text-2xl font-bold">Welcome back</h1>
+            <p className="text-muted-foreground text-sm text-balance">
               Sign in to start triaging DHIS2 issues.
             </p>
           </div>
@@ -115,10 +127,10 @@ export function LoginForm({
           <Field>
             <form.SubmitButton label="Continue" submittingLabel="Signing in…" />
           </Field>
-          <p className="text-center text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-center text-sm">
             New here?{" "}
             <Link
-              className="font-medium text-foreground underline-offset-4 hover:underline"
+              className="text-foreground font-medium underline-offset-4 hover:underline"
               href="/register"
             >
               Create an account
@@ -128,4 +140,4 @@ export function LoginForm({
       </form.AppForm>
     </form>
   );
-}
+};

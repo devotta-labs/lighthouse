@@ -5,7 +5,7 @@ import { AuthVisual } from "@/components/auth-visual";
 import { RegisterForm } from "@/components/register-form";
 import { getCurrentUser } from "@/lib/current-user-server";
 
-export default async function RegisterPage() {
+const RegisterPage = async () => {
   if (await getCurrentUser()) {
     redirect("/triage");
   }
@@ -39,4 +39,6 @@ export default async function RegisterPage() {
       </div>
     </main>
   );
-}
+};
+
+export default RegisterPage;

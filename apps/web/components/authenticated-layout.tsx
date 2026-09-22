@@ -4,13 +4,13 @@ import {
   requireCurrentUser,
 } from "@/lib/current-user-server";
 
-export async function AuthenticatedLayout({
+export const AuthenticatedLayout = async ({
   admin = false,
   children,
 }: {
   admin?: boolean;
   children: React.ReactNode;
-}) {
+}) => {
   await requireCurrentUser({ admin });
   const preloadedCurrentUser = await preloadCurrentUser();
 
@@ -19,4 +19,4 @@ export async function AuthenticatedLayout({
       {children}
     </AuthBoundary>
   );
-}
+};

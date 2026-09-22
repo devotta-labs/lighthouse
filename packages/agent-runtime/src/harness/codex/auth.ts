@@ -4,6 +4,7 @@ import type {
 } from "@ai-sdk/harness";
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
 import { resolveSandboxHomeDir } from "@ai-sdk/harness/utils";
+/* eslint-disable anti-slop/no-reflect-get, anti-slop/no-runtime-typeof -- The SDK proxy forwards overloaded methods with their original receiver and private state. */
 
 const AUTH_FILE = ".codex/auth.json";
 
@@ -11,18 +12,19 @@ type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
 >[0]["session"];
 
-async function authFilePath(
+const authFilePath = async (
   session: SandboxSession,
   abortSignal?: AbortSignal
-): Promise<string> {
+): Promise<string> => {
   const homeDir = await resolveSandboxHomeDir({
     abortSignal,
     sandbox: session,
   });
-  return `${homeDir}/${AUTH_FILE}`;
-}
 
-export async function provisionCodexAuth({
+  return `${homeDir}/${AUTH_FILE}`;
+};
+
+export const provisionCodexAuth = async ({
   session,
   authJson,
   abortSignal,
@@ -32,9 +34,10 @@ export async function provisionCodexAuth({
   authJson: string;
   abortSignal?: AbortSignal;
   overwrite?: boolean;
-}): Promise<void> {
+}): Promise<void> => {
   const path = await authFilePath(session, abortSignal);
   const existingAuth = await session.readTextFile({ abortSignal, path });
+
   if (!overwrite && existingAuth !== null && existingAuth !== undefined) {
     return;
   }
@@ -44,25 +47,27 @@ export async function provisionCodexAuth({
     abortSignal,
     command: `chmod 600 ${JSON.stringify(path)}`,
   });
-}
+};
 
-async function readCodexAuth(
+const readCodexAuth = async (
   session: HarnessV1NetworkSandboxSession
-): Promise<string> {
+): Promise<string> => {
   const path = await authFilePath(session);
   const authJson = await session.readTextFile({ path });
+
   if (authJson === null || authJson === undefined) {
     throw new Error("Codex auth.json is missing");
   }
-  return authJson;
-}
 
-function wrapSession(
+  return authJson;
+};
+
+const wrapSession = (
   session: HarnessV1NetworkSandboxSession,
   checkpoint: (authJson: string) => Promise<void>,
   preserveSandbox: boolean
-): HarnessV1NetworkSandboxSession {
-  return new Proxy(session, {
+): HarnessV1NetworkSandboxSession =>
+  new Proxy(session, {
     get(target, property) {
       if (property === "destroy") {
         return async () => {
@@ -70,10 +75,16 @@ function wrapSession(
             await checkpoint(await readCodexAuth(target));
           } catch (error) {
             if (!preserveSandbox) {
-              await Promise.resolve(target.stop()).catch(() => {});
+              try {
+                await Promise.resolve(target.stop());
+              } catch {
+                // Cleanup is best effort; the caller handles the primary failure.
+              }
             }
+
             throw error;
           }
+
           if (!preserveSandbox) {
             await Promise.resolve(target.destroy?.() ?? target.stop());
           }
@@ -81,36 +92,36 @@ function wrapSession(
       }
 
       const value = Reflect.get(target, property, target);
+
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
-}
 
-export function withCodexAuthCheckpoint(
+export const withCodexAuthCheckpoint = (
   provider: HarnessV1SandboxProvider,
   checkpoint: (authJson: string) => Promise<void>,
   { preserveSandbox = false }: { preserveSandbox?: boolean } = {}
-): HarnessV1SandboxProvider {
+): HarnessV1SandboxProvider => {
   const resumeSession = provider.resumeSession?.bind(provider);
 
-  return {
-    providerId: provider.providerId,
-    specificationVersion: provider.specificationVersion,
+  const wrappedProvider: HarnessV1SandboxProvider = {
     createSession: async (options) =>
       wrapSession(
         await provider.createSession(options),
         checkpoint,
         preserveSandbox
       ),
-    ...(resumeSession
-      ? {
-          resumeSession: async (options) =>
-            wrapSession(
-              await resumeSession(options),
-              checkpoint,
-              preserveSandbox
-            ),
-        }
-      : {}),
+    providerId: provider.providerId,
+    specificationVersion: provider.specificationVersion,
   };
-}
+
+  if (resumeSession) {
+    return {
+      ...wrappedProvider,
+      resumeSession: async (options) =>
+        wrapSession(await resumeSession(options), checkpoint, preserveSandbox),
+    };
+  }
+
+  return wrappedProvider;
+};

@@ -1,7 +1,5 @@
-import {
-  createDhis2SandboxConfig as createSharedDhis2SandboxConfig,
-  type Dhis2Attachment,
-} from "@workspace/dhis2-agent-core";
+import type { Dhis2Attachment } from "@workspace/dhis2-agent-core";
+import { createDhis2SandboxConfig as createSharedDhis2SandboxConfig } from "@workspace/dhis2-agent-core";
 
 import { provisionTriageResultSchema } from "./triage-result-schema.ts";
 
@@ -11,6 +9,7 @@ export const createDhis2SandboxConfig = (
   options: Parameters<typeof createSharedDhis2SandboxConfig>[0] = {}
 ): ReturnType<typeof createSharedDhis2SandboxConfig> => {
   const config = createSharedDhis2SandboxConfig(options);
+
   return {
     ...config,
     onSession: async (sessionOptions) => {

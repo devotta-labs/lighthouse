@@ -16,15 +16,18 @@ test("preserves workflow access checks in Harbor authorization requests", () => 
     permission: "read",
     workflowRunId: "triage-workflow",
   };
+
   assert.deepEqual(
     harborAuthorizationSchema.parse(workflowRequest),
     workflowRequest
   );
+
   for (const permission of ["start", "read"]) {
     assert.deepEqual(harborAuthorizationSchema.parse({ permission }), {
       permission,
     });
   }
+
   for (const invalid of [
     { ...workflowRequest, permission: "start" },
     { ...workflowRequest, workflowRunId: 42 },
@@ -37,11 +40,13 @@ test("preserves workflow access checks in Harbor authorization requests", () => 
 
 test("rejects malformed triage options before they reach a workflow", () => {
   const valid = {
-    jiraKey: "DHIS2-12345",
     harness: "codex",
+    jiraKey: "DHIS2-12345",
     skipVerifier: false,
   };
+
   assert.deepEqual(triageRunRequestSchema.parse(valid), valid);
+
   for (const invalid of [
     null,
     [],
@@ -57,19 +62,20 @@ test("rejects malformed triage options before they reach a workflow", () => {
 test("validates nested Harbor snapshots instead of trusting object casts", () => {
   const valid = {
     harness: "codex",
-    workflowCapabilityHash: "a".repeat(64),
     ticket: {
       jiraKey: "DHIS2-12345",
-      summary: "Ticket",
       jiraUrl: "https://example.test",
+      summary: "Ticket",
     },
     ticketSnapshot: {
-      summary: "Ticket",
-      description: "Description",
       affectedVersions: ["2.42"],
       comments: [{ author: "Member", body: "Comment" }],
+      description: "Description",
+      summary: "Ticket",
     },
+    workflowCapabilityHash: "a".repeat(64),
   };
+
   assert.deepEqual(harborStartRunSchema.parse(valid), valid);
   assert.equal(
     harborStartRunSchema.safeParse({
@@ -85,21 +91,22 @@ test("validates nested Harbor snapshots instead of trusting object casts", () =>
 
 test("accepts absent Jira fields and validates nested ADF and attachments", () => {
   const issue = {
-    key: "DHIS2-12345",
     fields: {
-      summary: "Ticket",
-      description: null,
-      versions: [],
       comment: null,
+      description: null,
+      summary: "Ticket",
+      versions: [],
     },
+    key: "DHIS2-12345",
   };
+
   assert.deepEqual(jiraAgentIssueSchema.parse(issue), issue);
   assert.equal(
     jiraAgentIssueSchema.safeParse({
       ...issue,
       fields: {
         ...issue.fields,
-        description: { content: [{ type: "paragraph", content: "invalid" }] },
+        description: { content: [{ content: "invalid", type: "paragraph" }] },
       },
     }).success,
     false
@@ -111,10 +118,10 @@ test("accepts absent Jira fields and validates nested ADF and attachments", () =
         ...issue.fields,
         attachment: [
           {
+            content: "https://example.test/file",
             filename: "file.txt",
             mimeType: "text/plain",
             size: "10",
-            content: "https://example.test/file",
           },
         ],
       },
@@ -123,8 +130,8 @@ test("accepts absent Jira fields and validates nested ADF and attachments", () =
   );
   assert.equal(
     jiraIssueDetailsSchema.safeParse({
+      fields: { created: "2026-09-05", reporter: null, summary: "Ticket" },
       key: issue.key,
-      fields: { summary: "Ticket", created: "2026-09-05", reporter: null },
       renderedFields: { description: null },
     }).success,
     true
@@ -135,20 +142,21 @@ test("validates HTTP run records with the database model and removes private fie
   const record = {
     artifacts: [],
     run: {
-      _id: "run-1",
       _creationTime: 1,
-      ticketId: "ticket-1",
-      ticketSnapshot: {
-        summary: "Ticket",
-        description: "",
-        affectedVersions: [],
-        comments: [],
-      },
+      _id: "run-1",
       harness: "codex",
       status: "queued",
+      ticketId: "ticket-1",
+      ticketSnapshot: {
+        affectedVersions: [],
+        comments: [],
+        description: "",
+        summary: "Ticket",
+      },
       workflowCapabilityHash: "private",
     },
   };
+
   const parsed = triageRunRecordSchema.parse(record);
   assert.equal("workflowCapabilityHash" in parsed.run, false);
   assert.equal(
@@ -169,6 +177,7 @@ test("rejects malformed upload responses and safely handles non-JSON errors", as
   for (const payload of [null, {}, { storageId: 42 }, { storageId: "" }]) {
     assert.equal(storageUploadResponseSchema.safeParse(payload).success, false);
   }
+
   assert.equal(
     await responseError(Response.json({ error: "Upload failed" }), "Fallback"),
     "Upload failed"
@@ -181,15 +190,9 @@ test("rejects malformed upload responses and safely handles non-JSON errors", as
 
 test("preserves opaque resume data while validating the SDK envelope", () => {
   const state = {
-    harnessId: "codex",
-    specificationVersion: "harness-v1",
-    type: "resume-session",
-    data: { session: "session-1", nested: [null, true, { value: 2 }] },
     continueFrom: {
-      harnessId: "codex",
-      specificationVersion: "harness-v1",
-      type: "continue-turn",
       data: {},
+      harnessId: "codex",
       pendingToolApprovals: [
         {
           approvalId: "approval-1",
@@ -199,9 +202,17 @@ test("preserves opaque resume data while validating the SDK envelope", () => {
           kind: "builtin",
         },
       ],
+      specificationVersion: "harness-v1",
+      type: "continue-turn",
     },
+    data: { nested: [null, true, { value: 2 }], session: "session-1" },
+    harnessId: "codex",
+    specificationVersion: "harness-v1",
+    type: "resume-session",
   };
+
   assert.deepEqual(resumeSessionStateSchema.parse(state), state);
+
   for (const invalid of [
     { ...state, specificationVersion: "harness-v2" },
     { ...state, data: undefined },

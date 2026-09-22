@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+
 import type { Grader } from "../graders/index.ts";
 import {
   defineSuite,
@@ -15,6 +16,24 @@ const suite = defineSuite([
   overallVerdict(),
   versionMatrix(),
 ]);
+
+const perfect: Grader = () => ({
+  gate: false,
+  id: "perfect_boolean",
+  requiredForPass: true,
+  rows: [],
+  score: 100,
+  weight: 1,
+});
+
+const partial: Grader = () => ({
+  gate: false,
+  id: "partial_matrix",
+  requiredForPass: true,
+  rows: [],
+  score: 75,
+  weight: 4,
+});
 
 test("passes a completed run matching a strict dataset case", async () => {
   const grade = gradeSuite(
@@ -140,27 +159,11 @@ test("rejects a run record for another task", async () => {
         expected,
         suite
       ),
-    /does not match/
+    /does not match/u
   );
 });
 
 test("combines component percentages using explicit weights", async () => {
-  const perfect: Grader = () => ({
-    gate: false,
-    id: "perfect_boolean",
-    requiredForPass: true,
-    rows: [],
-    score: 100,
-    weight: 1,
-  });
-  const partial: Grader = () => ({
-    gate: false,
-    id: "partial_matrix",
-    requiredForPass: true,
-    rows: [],
-    score: 75,
-    weight: 4,
-  });
   const grade = gradeSuite(
     {
       jiraKey: "DHIS2-21870",

@@ -63,7 +63,6 @@ export const gradedRelatedItemSchema = z.union([
   }),
   z.object({
     ...duplicateFields,
-    grade: z.literal("C"),
     conflictingEvidence: z
       .string()
       .trim()
@@ -71,6 +70,7 @@ export const gradedRelatedItemSchema = z.union([
       .describe(
         "The material differences or conflicting claims that prevent an A conclusion. Explain what remains unresolved, including missing information when relevant. A confirmed separate defect belongs in Related."
       ),
+    grade: z.literal("C"),
   }),
   z.object({
     ...relatedFields,
@@ -83,16 +83,10 @@ export const gradedRelatedItemSchema = z.union([
 ]);
 
 export const gradedVerifierVerdictSchema = z.object({
-  rubricVersion: z.literal(VERIFIER_RUBRIC_VERSION),
   gate: z
     .enum(["passed", "failed"])
     .describe(
       "Pass unless the ticket is clearly too incomplete to attempt. When in doubt, pass."
-    ),
-  summary: z
-    .string()
-    .describe(
-      "One direct ASD-STE100 Simplified Technical English sentence of at most 25 words that explains the gate."
     ),
   rationale: z
     .string()
@@ -100,45 +94,62 @@ export const gradedVerifierVerdictSchema = z.object({
       "Two or three short ASD-STE100 sentences of at most 60 words total. Give the decisive evidence and only missing information that materially limits reproduction."
     ),
   relatedItems: z.array(gradedRelatedItemSchema),
+  rubricVersion: z.literal(VERIFIER_RUBRIC_VERSION),
   sources: z
     .array(z.object({ title: z.string(), url: z.url() }))
     .describe(
       "Every reference that materially informed the assessment, including references also listed in relatedItems. Not every visited page or search result."
     ),
+  summary: z
+    .string()
+    .describe(
+      "One direct ASD-STE100 Simplified Technical English sentence of at most 25 words that explains the gate."
+    ),
 });
 
-function referenceIdentity(value: string): string {
+const referenceIdentity = (value: string): string => {
   const url = new URL(value);
   url.hash = "";
-  return jiraIssueKey(value) ?? url.href;
-}
 
-export function validateGradedVerifierVerdict(
+  return jiraIssueKey(value) ?? url.href;
+};
+
+export const validateGradedVerifierVerdict = (
+  // eslint-disable-next-line anti-slop/no-unknown-parameters -- This validator is the I/O boundary and parses the input before accessing it.
   value: unknown,
   currentJiraKey: string
-) {
+) => {
   const verdict = gradedVerifierVerdictSchema.parse(value);
+
   const sources = new Set(
     verdict.sources.map((source) => referenceIdentity(source.url))
   );
+
   const seen = new Set<string>();
+
   for (const item of verdict.relatedItems) {
     const issueKey = jiraIssueKey(item.url);
+
     if (issueKey === currentJiraKey) {
       throw new Error("The current Jira ticket belongs only in Sources.");
     }
+
     const reference = referenceIdentity(item.url);
+
     if (seen.has(reference)) {
       throw new Error(
         "List each reference only once across Potential duplicates and Related."
       );
     }
+
     seen.add(reference);
   }
+
   for (const item of verdict.relatedItems) {
     if (!sources.has(referenceIdentity(item.url))) {
       throw new Error(`Include the reference in Sources: ${item.url}`);
     }
   }
+
   return verdict;
-}
+};

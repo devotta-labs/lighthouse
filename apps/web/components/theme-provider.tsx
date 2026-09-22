@@ -1,27 +1,16 @@
 "use client";
 
+import { LazyMotion } from "motion/react";
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
 import * as React from "react";
 
-function ThemeProvider({
-  children,
-  ...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
-  return (
-    <NextThemesProvider
-      attribute="class"
-      defaultTheme="system"
-      disableTransitionOnChange
-      enableSystem
-      {...props}
-    >
-      <ThemeHotkey />
-      {children}
-    </NextThemesProvider>
-  );
-}
+const loadMotionFeatures = async () => {
+  const features = await import("./motion-features");
 
-function isTypingTarget(target: EventTarget | null) {
+  return features.default;
+};
+
+const isTypingTarget = (target: EventTarget | null) => {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
@@ -32,13 +21,13 @@ function isTypingTarget(target: EventTarget | null) {
     target.tagName === "TEXTAREA" ||
     target.tagName === "SELECT"
   );
-}
+};
 
-function ThemeHotkey() {
+const ThemeHotkey = () => {
   const { resolvedTheme, setTheme } = useTheme();
 
   React.useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) {
         return;
       }
@@ -56,7 +45,7 @@ function ThemeHotkey() {
       }
 
       setTheme(resolvedTheme === "dark" ? "light" : "dark");
-    }
+    };
 
     window.addEventListener("keydown", onKeyDown);
 
@@ -66,6 +55,24 @@ function ThemeHotkey() {
   }, [resolvedTheme, setTheme]);
 
   return null;
-}
+};
+
+const ThemeProvider = ({
+  children,
+  ...props
+}: React.ComponentProps<typeof NextThemesProvider>) => (
+  <NextThemesProvider
+    attribute="class"
+    defaultTheme="system"
+    disableTransitionOnChange
+    enableSystem
+    {...props}
+  >
+    <ThemeHotkey />
+    <LazyMotion features={loadMotionFeatures} strict>
+      {children}
+    </LazyMotion>
+  </NextThemesProvider>
+);
 
 export { ThemeProvider };

@@ -13,20 +13,18 @@ import {
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { startTriage } from "@/app/triage/actions";
-import {
-  type HarnessAvailability,
-  HarnessPicker,
-} from "@/components/harness-picker";
+import type { HarnessAvailability } from "@/components/harness-options";
+import { HarnessPicker } from "@/components/harness-picker";
 
 export interface RerunRequest {
   skipVerifier: boolean;
 }
 
-export function RerunDialog({
+const OpenRerunDialog = ({
   defaultHarness,
   harnessAvailability,
   jiraKey,
@@ -37,21 +35,13 @@ export function RerunDialog({
   harnessAvailability: HarnessAvailability;
   jiraKey: string;
   onClose: () => void;
-  request: RerunRequest | null;
-}) {
+  request: RerunRequest;
+}) => {
   const router = useRouter();
   const [harness, setHarness] = useState(defaultHarness);
   const [note, setNote] = useState("");
-  const [skipVerifier, setSkipVerifier] = useState(false);
+  const [skipVerifier, setSkipVerifier] = useState(request.skipVerifier);
   const [isPending, startTransition] = useTransition();
-
-  useEffect(() => {
-    if (request) {
-      setHarness(defaultHarness);
-      setNote("");
-      setSkipVerifier(request.skipVerifier);
-    }
-  }, [request, defaultHarness]);
 
   const start = () => {
     const trimmedNote = note.trim();
@@ -60,10 +50,13 @@ export function RerunDialog({
         rerunNote: trimmedNote.length > 0 ? trimmedNote : undefined,
         skipVerifier,
       });
+
       if (!result.ok) {
         toast.error(result.error);
+
         return;
       }
+
       onClose();
       router.push(`/triage/${jiraKey}/runs/${result.runId}`);
     });
@@ -104,22 +97,23 @@ export function RerunDialog({
             </p>
           </div>
           <label
+            aria-label="Skip the quality check"
             className="flex cursor-pointer items-start gap-2.5"
             htmlFor="rerun-skip-verifier"
           >
             <input
               checked={skipVerifier}
-              className="mt-0.5 size-3.5 accent-foreground"
+              className="accent-foreground mt-0.5 size-3.5"
               disabled={isPending}
               id="rerun-skip-verifier"
               onChange={(event) => setSkipVerifier(event.target.checked)}
               type="checkbox"
             />
             <span className="space-y-0.5">
-              <span className="block font-medium text-sm">
+              <span className="block text-sm font-medium">
                 Skip the quality check
               </span>
-              <span className="block text-muted-foreground text-xs leading-relaxed">
+              <span className="text-muted-foreground block text-xs leading-relaxed">
                 Go straight to reproduction. The new run will not have a
                 verifier verdict.
               </span>
@@ -140,4 +134,16 @@ export function RerunDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};
+
+export const RerunDialog = (
+  props: Omit<React.ComponentProps<typeof OpenRerunDialog>, "request"> & {
+    request: RerunRequest | null;
+  }
+) => {
+  if (!props.request) {
+    return null;
+  }
+
+  return <OpenRerunDialog {...props} request={props.request} />;
+};

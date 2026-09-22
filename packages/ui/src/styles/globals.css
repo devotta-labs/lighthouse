@@ -48,6 +48,11 @@
 }
 
 @theme inline {
+  --color-success: var(--color-emerald-600);
+  --color-warning: var(--color-amber-600);
+  --color-info: var(--color-blue-500);
+  --color-media: var(--color-neutral-950);
+  --color-brand-claude: #d97757;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -166,4 +171,25 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+@utility pb-safe-3 {
+  padding-bottom: max(--spacing(3), env(safe-area-inset-bottom));
+}
+@utility pb-safe-4 {
+  padding-bottom: max(--spacing(4), env(safe-area-inset-bottom));
+}
+
+.pixel-loader__pixel {
+  animation: pixel-on 1000ms ease-in-out var(--pixel-delay) infinite;
+  opacity: 0.15;
+}
+.pixel-loader__label {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted-foreground) 35%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 65%
+  );
+  background-size: 200% 100%;
 }

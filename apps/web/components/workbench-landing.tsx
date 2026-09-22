@@ -57,17 +57,17 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import { type Preloaded, useMutation } from "convex/react";
+import type { Preloaded } from "convex/react";
+import { useMutation } from "convex/react";
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import type { HarnessAvailability } from "@/components/harness-picker";
+import type { HarnessAvailability } from "@/components/harness-options";
 import { WorkbenchComposer } from "@/components/workbench-composer";
-import {
-  type WorkbenchRunStatus,
-  WorkbenchStatusDot,
-} from "@/components/workbench-status";
+import type { WorkbenchRunStatus } from "@/components/workbench-status";
+import { WorkbenchStatusDot } from "@/components/workbench-status";
 
 const initialsOf = (name: string): string =>
   name
@@ -79,13 +79,17 @@ const initialsOf = (name: string): string =>
 
 const relativeTime = (timestamp: number): string => {
   const minutes = Math.max(1, Math.round((Date.now() - timestamp) / 60_000));
+
   if (minutes < 60) {
     return `${minutes}m ago`;
   }
+
   const hours = Math.round(minutes / 60);
+
   if (hours < 24) {
     return `${hours}h ago`;
   }
+
   return `${Math.round(hours / 24)}d ago`;
 };
 
@@ -94,7 +98,7 @@ interface RunTarget {
   name: string;
 }
 
-function RunStatusIndicator({ status }: { status: WorkbenchRunStatus }) {
+const RunStatusIndicator = ({ status }: { status: WorkbenchRunStatus }) => {
   if (status !== "queued") {
     return <WorkbenchStatusDot status={status} />;
   }
@@ -103,12 +107,9 @@ function RunStatusIndicator({ status }: { status: WorkbenchRunStatus }) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <span
-            aria-label="Queued"
-            className="inline-flex shrink-0 text-muted-foreground"
-            role="img"
-          >
-            <ClockIcon className="size-3.5" />
+          <span className="text-muted-foreground inline-flex shrink-0">
+            <ClockIcon aria-hidden className="size-3.5" />
+            <span className="sr-only">Queued</span>
           </span>
         }
       />
@@ -117,9 +118,9 @@ function RunStatusIndicator({ status }: { status: WorkbenchRunStatus }) {
       </TooltipContent>
     </Tooltip>
   );
-}
+};
 
-export function WorkbenchLanding({
+const useWorkbenchLanding = ({
   harnessAvailability,
   preloadedDatabases,
   preloadedRuns,
@@ -127,7 +128,7 @@ export function WorkbenchLanding({
   harnessAvailability: HarnessAvailability;
   preloadedDatabases: Preloaded<typeof api.databases.list>;
   preloadedRuns: Preloaded<typeof api.workbenchRuns.list>;
-}) {
+}) => {
   const databases = usePreloadedAuthQuery(preloadedDatabases) ?? [];
   const runsData = usePreloadedAuthQuery(preloadedRuns);
   const renameRun = useMutation(api.workbenchRuns.rename);
@@ -140,8 +141,10 @@ export function WorkbenchLanding({
   const [isDeleting, setIsDeleting] = useState(false);
   const needle = query.trim().toLowerCase();
   const currentUserId = runsData?.currentUserId;
+
   const visible = (runsData?.runs ?? []).filter((run) => {
     const title = run.name ?? run.prompt;
+
     return (
       (!mine || run.startedByUserId === currentUserId) &&
       (needle.length === 0 ||
@@ -152,10 +155,13 @@ export function WorkbenchLanding({
 
   const submitRename = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     if (!(renameTarget && renameValue.trim())) {
       return;
     }
+
     setIsRenaming(true);
+
     try {
       await renameRun({ name: renameValue, runId: renameTarget.id });
       setRenameTarget(null);
@@ -171,15 +177,19 @@ export function WorkbenchLanding({
     if (!deleteTarget) {
       return;
     }
+
     setIsDeleting(true);
+
     try {
       const response = await fetch(
         `/api/workbench/runs/${deleteTarget.id}/actions`,
         { method: "DELETE" }
       );
+
       if (!response.ok) {
         throw new Error(await responseError(response, "Could not delete run"));
       }
+
       setDeleteTarget(null);
       toast.success("Run deleted");
     } catch (error) {
@@ -189,13 +199,57 @@ export function WorkbenchLanding({
     }
   };
 
+  return {
+    harnessAvailability,
+    databases,
+    query,
+    setQuery,
+    mine,
+    setMine,
+    renameTarget,
+    setRenameTarget,
+    renameValue,
+    setRenameValue,
+    deleteTarget,
+    setDeleteTarget,
+    isRenaming,
+    isDeleting,
+    visible,
+    submitRename,
+    deleteRun,
+  };
+};
+
+export const WorkbenchLanding = (
+  props: Parameters<typeof useWorkbenchLanding>[0]
+) => {
+  const {
+    harnessAvailability,
+    databases,
+    query,
+    setQuery,
+    mine,
+    setMine,
+    renameTarget,
+    setRenameTarget,
+    renameValue,
+    setRenameValue,
+    deleteTarget,
+    setDeleteTarget,
+    isRenaming,
+    isDeleting,
+    visible,
+    submitRename,
+    deleteRun,
+  } = useWorkbenchLanding(props);
+
   return (
     <>
       <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <section className="flex min-w-0 shrink-0 flex-col lg:order-last lg:flex-1">
           <div className="flex min-h-0 flex-col items-center justify-center gap-3 px-4 py-8 text-center lg:flex-1 lg:p-6">
             <TerminalWindowIcon
-              className="size-9 text-muted-foreground/40"
+              className="text-muted-foreground/40 size-9"
               weight="duotone"
             />
             <p className="text-muted-foreground text-sm">
@@ -213,7 +267,7 @@ export function WorkbenchLanding({
         </section>
         <aside className="flex min-h-64 min-w-0 flex-1 flex-col border-t lg:order-first lg:min-h-0 lg:w-72 lg:flex-none lg:border-t-0 lg:border-r">
           <div className="flex min-h-11 shrink-0 items-center justify-between border-b px-3">
-            <span className="font-medium text-sm">Runs</span>
+            <span className="text-sm font-medium">Runs</span>
             <div className="flex text-xs">
               <button
                 aria-pressed={!mine}
@@ -250,7 +304,7 @@ export function WorkbenchLanding({
               </InputGroupAddon>
               <InputGroupInput
                 aria-label="Search runs"
-                className="text-base md:text-sm"
+                appearance="comfortable"
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 placeholder="Search"
                 value={query}
@@ -260,28 +314,30 @@ export function WorkbenchLanding({
           <TooltipProvider>
             <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
               {visible.length === 0 ? (
-                <li className="px-4 py-10 text-center text-muted-foreground text-xs">
+                <li className="text-muted-foreground px-4 py-10 text-center text-xs">
                   No runs yet
                 </li>
               ) : (
                 visible.map((run) => {
                   const title = run.name ?? run.prompt;
                   const isPending = run._id.startsWith("optimistic:");
+
                   const runContent = (
                     <>
                       <div className="flex items-center gap-2">
                         <RunStatusIndicator status={run.status} />
                         <span className="truncate text-sm">{title}</span>
                       </div>
-                      <div className="mt-0.5 truncate pl-3.5 text-[11px] text-muted-foreground">
+                      <div className="text-muted-foreground mt-0.5 truncate pl-3.5 text-xs">
                         {initialsOf(run.startedByName)} ·{" "}
                         {relativeTime(run._creationTime)}
                       </div>
                     </>
                   );
+
                   const runLink = (
                     <Link
-                      className="block min-w-0 flex-1 px-3 py-2.5 transition-colors hover:bg-accent/40"
+                      className="hover:bg-accent/40 block min-w-0 flex-1 px-3 py-2.5 transition-colors"
                       href={`/workbench/runs/${run._id}`}
                     >
                       {runContent}
@@ -392,10 +448,11 @@ export function WorkbenchLanding({
               </DialogDescription>
             </DialogHeader>
             <label className="grid gap-1.5" htmlFor="workbench-run-name">
-              <span className="font-medium text-xs">Name</span>
+              <span className="text-xs font-medium">Name</span>
               <Input
                 autoFocus
-                className="h-11 text-base md:h-8 md:text-xs"
+                appearance="responsive"
+                className="h-11 md:h-8"
                 disabled={isRenaming}
                 id="workbench-run-name"
                 maxLength={120}
@@ -456,4 +513,4 @@ export function WorkbenchLanding({
       </AlertDialog>
     </>
   );
-}
+};

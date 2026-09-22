@@ -1,6 +1,8 @@
-import { posix } from "node:path";
+import nodePath from "node:path";
 
 import type { HarnessAgentSandboxConfig } from "@ai-sdk/harness/agent";
+
+const { posix } = nodePath;
 
 type SandboxSession = Parameters<
   NonNullable<HarnessAgentSandboxConfig["onSession"]>
@@ -19,29 +21,34 @@ const PROVISIONED_MARKER = ".provisioned";
 
 export type PlannedAttachment = Dhis2Attachment & { path: string };
 
-function sanitizeFilename(filename: string): string {
+const sanitizeFilename = (filename: string): string => {
   const base = posix
-    .basename(filename.replace(/\\/g, "/"))
-    .replace(/[^A-Za-z0-9._-]/g, "_");
-  return base.replace(/^\.+/, "") || "attachment";
-}
+    .basename(filename.replaceAll("\\", "/"))
+    .replaceAll(/[^A-Za-z0-9._-]/gu, "_");
 
-export function planAttachmentFiles(
+  return base.replace(/^\.+/u, "") || "attachment";
+};
+
+export const planAttachmentFiles = (
   attachments: readonly Dhis2Attachment[]
-): PlannedAttachment[] {
+): PlannedAttachment[] => {
   const used = new Set<string>();
+
   return attachments.map((attachment) => {
     const base = sanitizeFilename(attachment.filename);
     let name = base;
+
     for (let counter = 1; used.has(name); counter += 1) {
       name = `${counter}-${base}`;
     }
+
     used.add(name);
+
     return { ...attachment, path: posix.join(ATTACHMENTS_DIR, name) };
   });
-}
+};
 
-export async function provisionAttachments({
+export const provisionAttachments = async ({
   session,
   sessionWorkDir,
   attachments,
@@ -51,7 +58,7 @@ export async function provisionAttachments({
   sessionWorkDir: string;
   attachments: readonly Dhis2Attachment[];
   abortSignal?: AbortSignal;
-}): Promise<void> {
+}): Promise<void> => {
   if (attachments.length === 0) {
     return;
   }
@@ -61,11 +68,14 @@ export async function provisionAttachments({
     ATTACHMENTS_DIR,
     PROVISIONED_MARKER
   );
+
   const marker = await session.readTextFile({ abortSignal, path: markerPath });
   let provisioned = new Set<string>();
+
   if (marker) {
     try {
       const paths: unknown = JSON.parse(marker);
+
       if (Array.isArray(paths)) {
         provisioned = new Set(
           paths.filter((path): path is string => typeof path === "string")
@@ -77,6 +87,7 @@ export async function provisionAttachments({
   }
 
   const planned = planAttachmentFiles(attachments);
+
   const pending = planned.filter(
     (attachment) => !provisioned.has(attachment.path)
   );
@@ -84,11 +95,13 @@ export async function provisionAttachments({
   await Promise.all(
     pending.map(async (attachment) => {
       const response = await fetch(attachment.url, { signal: abortSignal });
+
       if (!response.ok) {
         throw new Error(
           `Downloading attachment ${attachment.filename} failed: ${response.status}`
         );
       }
+
       await session.writeBinaryFile({
         abortSignal,
         content: new Uint8Array(await response.arrayBuffer()),
@@ -105,4 +118,4 @@ export async function provisionAttachments({
     ]),
     path: markerPath,
   });
-}
+};

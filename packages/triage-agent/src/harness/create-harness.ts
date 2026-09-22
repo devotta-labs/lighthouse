@@ -1,12 +1,14 @@
+import type {
+  Environment,
+  ExecutionHarnessAdapter,
+  ExecutionHarnessByProvider,
+  ExecutionHarnessConfigByProvider,
+  ExecutionHarnessIdentity,
+  ExecutionHarnessProvider,
+} from "@workspace/agent-runtime";
 import {
   createExecutionHarness as createSharedExecutionHarness,
   createExecutionHarnessAdapter as createSharedExecutionHarnessAdapter,
-  type Environment,
-  type ExecutionHarnessAdapter,
-  type ExecutionHarnessByProvider,
-  type ExecutionHarnessConfigByProvider,
-  type ExecutionHarnessIdentity,
-  type ExecutionHarnessProvider,
   resolveExecutionHarnessConfig as resolveSharedExecutionHarnessConfig,
   resolveExecutionHarnessIdentity as resolveSharedExecutionHarnessIdentity,
 } from "@workspace/agent-runtime";
@@ -20,50 +22,39 @@ const TRIAGE_HARNESS_OPTIONS = {
   },
 } as const;
 
-export function resolveExecutionHarnessConfig<
+export const resolveExecutionHarnessConfig = <
   Provider extends ExecutionHarnessProvider,
 >(
   provider: Provider,
   environment: Environment = process.env
-): ExecutionHarnessConfigByProvider[Provider] {
-  return resolveSharedExecutionHarnessConfig(
+): ExecutionHarnessConfigByProvider[Provider] =>
+  resolveSharedExecutionHarnessConfig(
     provider,
     environment,
     TRIAGE_HARNESS_OPTIONS
   );
-}
 
-export function createExecutionHarnessAdapter<
+export const createExecutionHarnessAdapter = <
   Provider extends ExecutionHarnessProvider,
 >(
   config: ExecutionHarnessConfigByProvider[Provider] & { provider: Provider }
-): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
-  return createSharedExecutionHarnessAdapter<Provider>(
-    config,
-    TRIAGE_HARNESS_OPTIONS
-  );
-}
+): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> =>
+  createSharedExecutionHarnessAdapter<Provider>(config, TRIAGE_HARNESS_OPTIONS);
 
-export function createExecutionHarness<
+export const createExecutionHarness = <
   Provider extends ExecutionHarnessProvider,
 >(
   provider: Provider,
   environment: Environment = process.env
-): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> {
-  return createSharedExecutionHarness(
-    provider,
-    environment,
-    TRIAGE_HARNESS_OPTIONS
-  );
-}
+): ExecutionHarnessAdapter<ExecutionHarnessByProvider[Provider]> =>
+  createSharedExecutionHarness(provider, environment, TRIAGE_HARNESS_OPTIONS);
 
-export function resolveExecutionHarnessIdentity(
+export const resolveExecutionHarnessIdentity = (
   provider: ExecutionHarnessProvider,
   environment: Environment = process.env
-): ExecutionHarnessIdentity {
-  return resolveSharedExecutionHarnessIdentity(
+): ExecutionHarnessIdentity =>
+  resolveSharedExecutionHarnessIdentity(
     provider,
     environment,
     TRIAGE_HARNESS_OPTIONS
   );
-}

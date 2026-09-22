@@ -9,6 +9,7 @@ import {
   FieldLabel,
 } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
+import { z } from "zod";
 
 const { fieldContext, formContext, useFieldContext, useFormContext } =
   createFormHookContexts();
@@ -18,23 +19,24 @@ type TextFieldProps = Omit<
   "id" | "name" | "onBlur" | "onChange" | "value"
 > & {
   description?: React.ReactNode;
-  fieldClassName?: string;
+  grow?: boolean;
   label: React.ReactNode;
-  labelClassName?: string;
+  hideLabel?: boolean;
 };
 
-function TextField({
+const TextField = ({
   "aria-describedby": ariaDescribedBy,
   description,
-  fieldClassName,
+  grow,
   label,
-  labelClassName,
+  hideLabel,
   ...inputProps
-}: TextFieldProps) {
+}: TextFieldProps) => {
   const field = useFieldContext<string>();
   const isInvalid = field.state.meta.errors.length > 0;
   const descriptionId = `${field.name}-description`;
   const errorId = `${field.name}-error`;
+
   const describedBy = [
     ariaDescribedBy,
     description ? descriptionId : undefined,
@@ -44,8 +46,11 @@ function TextField({
     .join(" ");
 
   return (
-    <Field className={fieldClassName} data-invalid={isInvalid}>
-      <FieldLabel className={labelClassName} htmlFor={field.name}>
+    <Field className={grow ? "flex-1" : undefined} data-invalid={isInvalid}>
+      <FieldLabel
+        className={hideLabel ? "sr-only" : undefined}
+        htmlFor={field.name}
+      >
         {label}
       </FieldLabel>
       <Input
@@ -66,25 +71,22 @@ function TextField({
       )}
     </Field>
   );
-}
+};
 
-function formErrorMessage(error: unknown): string | undefined {
-  if (typeof error === "string") {
-    return error;
-  }
-  if (
-    error &&
-    typeof error === "object" &&
-    "form" in error &&
-    typeof error.form === "string"
-  ) {
-    return error.form;
-  }
-}
+const formSubmissionErrorSchema = z.union([
+  z.string(),
+  z.object({ form: z.string() }).transform((value) => value.form),
+]);
 
-function SubmitError({
+const formErrorMessage = (cause: unknown): string | undefined => {
+  const parsed = formSubmissionErrorSchema.safeParse(cause);
+
+  return parsed.success ? parsed.data : undefined;
+};
+
+const SubmitError = ({
   className,
-}: Pick<React.ComponentProps<typeof FieldError>, "className">) {
+}: Pick<React.ComponentProps<typeof FieldError>, "className">) => {
   const form = useFormContext();
 
   return (
@@ -98,7 +100,7 @@ function SubmitError({
       }
     </form.Subscribe>
   );
-}
+};
 
 type SubmitButtonProps = Omit<
   React.ComponentProps<typeof Button>,
@@ -108,12 +110,12 @@ type SubmitButtonProps = Omit<
   submittingLabel: React.ReactNode;
 };
 
-function SubmitButton({
+const SubmitButton = ({
   disabled,
   label,
   submittingLabel,
   ...buttonProps
-}: SubmitButtonProps) {
+}: SubmitButtonProps) => {
   const form = useFormContext();
 
   return (
@@ -131,7 +133,7 @@ function SubmitButton({
       )}
     </form.Subscribe>
   );
-}
+};
 
 export const { useAppForm } = createFormHook({
   fieldComponents: { TextField },

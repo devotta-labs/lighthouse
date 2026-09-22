@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import test from "node:test";
 
 import {
@@ -13,6 +13,8 @@ import {
 import { runTaskGrader } from "../task-grader.ts";
 import { readExpectation } from "./fixtures.ts";
 
+const { join } = nodePath;
+
 const suite = defineSuite([
   workflowCompleted(),
   overallVerdict(),
@@ -21,6 +23,7 @@ const suite = defineSuite([
 
 test("writes normalized rewards with partial hard-grader credit", async () => {
   const directory = await mkdtemp(join(tmpdir(), "harbor-task-grader-"));
+
   const paths = {
     comparison: join(directory, "comparison.json"),
     expected: join(directory, "expected.json"),
@@ -73,7 +76,7 @@ test("writes normalized rewards with partial hard-grader credit", async () => {
 
     await runTaskGrader(paths, suite);
 
-    const rewards = JSON.parse(await readFile(paths.reward, "utf8"));
+    const rewards = JSON.parse(await readFile(paths.reward, "utf-8"));
     assert.deepEqual(rewards, {
       hard_grader: 0.8,
       reward: 0.8,
@@ -86,6 +89,7 @@ test("writes normalized rewards with partial hard-grader credit", async () => {
 
 test("rejects malformed run records before writing a reward", async () => {
   const directory = await mkdtemp(join(tmpdir(), "harbor-task-grader-"));
+
   const paths = {
     comparison: join(directory, "comparison.json"),
     expected: join(directory, "expected.json"),

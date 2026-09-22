@@ -7,6 +7,7 @@ export const status = query({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
+
     if (!identity) {
       return null;
     }
@@ -39,6 +40,7 @@ export const complete = mutation({
       if (profile.onboardingCompletedAt === undefined) {
         await ctx.db.patch(profile._id, { onboardingCompletedAt: Date.now() });
       }
+
       return null;
     }
 
@@ -46,6 +48,7 @@ export const complete = mutation({
       onboardingCompletedAt: Date.now(),
       tokenIdentifier: identity.tokenIdentifier,
     });
+
     return null;
   },
   returns: v.null(),

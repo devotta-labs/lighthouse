@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 
 import type { HarnessAgentSkill } from "@ai-sdk/harness/agent";
 
 import { PACKAGE_DIR } from "../package-dir.ts";
+
+const { join } = nodePath;
 
 const PROCESS_RECORDING_SCRIPT = readFileSync(
   join(
@@ -13,7 +15,7 @@ const PROCESS_RECORDING_SCRIPT = readFileSync(
     "screen-recording",
     "process-recording.mjs"
   ),
-  "utf8"
+  "utf-8"
 );
 
 const CONTENT = `# Screen recording
@@ -106,13 +108,13 @@ via report_harness_feedback.`;
 
 export const screenRecordingSkill: HarnessAgentSkill = {
   content: CONTENT,
+  description:
+    "Capture and publish a screen recording of something happening in a browser — reproducing a bug in an app UI, walking through a workflow, producing video evidence to attach as an artifact. Read this before your first take: it covers the recording tool and viewport, the action timeline to log while recording, and the chaptered render that gets uploaded in place of the raw file.",
   files: [
     {
       content: PROCESS_RECORDING_SCRIPT,
       path: "references/process-recording.mjs",
     },
   ],
-  description:
-    "Capture and publish a screen recording of something happening in a browser — reproducing a bug in an app UI, walking through a workflow, producing video evidence to attach as an artifact. Read this before your first take: it covers the recording tool and viewport, the action timeline to log while recording, and the chaptered render that gets uploaded in place of the raw file.",
   name: "screen-recording",
 };

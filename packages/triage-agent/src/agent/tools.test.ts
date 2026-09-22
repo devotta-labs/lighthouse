@@ -3,13 +3,11 @@ import test from "node:test";
 
 import type { Experimental_SandboxSession } from "ai";
 
-import {
-  createTriageTools,
-  type TriageResult,
-  type TriageRunSink,
-} from "./tools.ts";
+import type { TriageResult, TriageRunSink } from "./tools.ts";
+import { createTriageTools } from "./tools.ts";
 
 const RESULT_PATH = "/tmp/triage-result.json";
+
 const VALID_RESULT: TriageResult = {
   checks: [
     {
@@ -25,45 +23,46 @@ const VALID_RESULT: TriageResult = {
     "**The issue did not reproduce.**\n\nThe check passed.\n\n### Steps to reproduce\n\n1. Send the request.",
 };
 
-function createSink(onResult: (result: TriageResult) => void): TriageRunSink {
-  return {
-    async reportFailure() {},
-    async reportHarnessFeedback() {},
-    async reportResult(result) {
-      onResult(result);
-    },
-    async uploadArtifact() {
-      return "artifact-id";
-    },
-  };
-}
+const createSink = (
+  onResult: (result: TriageResult) => void
+): TriageRunSink => ({
+  async reportFailure() {},
+  async reportHarnessFeedback() {},
+  async reportResult(result) {
+    onResult(result);
+  },
+  async uploadArtifact() {
+    return "artifact-id";
+  },
+});
 
-function createSandbox(
+const createSandbox = (
   readBinaryFile: Experimental_SandboxSession["readBinaryFile"]
-): Experimental_SandboxSession {
-  return {
+): Experimental_SandboxSession =>
+  // SAFETY: This isolated SDK fixture is used only through the methods supplied below; no real session is created.
+  ({
     description: "Test sandbox",
     readBinaryFile,
-  } as Experimental_SandboxSession;
-}
+  }) as Experimental_SandboxSession;
 
-function executionOptions(sandbox?: Experimental_SandboxSession) {
-  return {
-    context: {},
-    experimental_sandbox: sandbox,
-    messages: [],
-    toolCallId: "report-result-test",
-  };
-}
+const executionOptions = (sandbox?: Experimental_SandboxSession) => ({
+  context: {},
+  experimental_sandbox: sandbox,
+  messages: [],
+  toolCallId: "report-result-test",
+});
 
 test("report_result reads and validates a sandbox file before recording it", async () => {
   const events: string[] = [];
   let recordedResult: TriageResult | undefined;
+
   const sandbox = createSandbox(async ({ path }) => {
     assert.equal(path, RESULT_PATH);
     events.push("file-read");
+
     return Buffer.from(JSON.stringify(VALID_RESULT));
   });
+
   const reportResultTool = createTriageTools(
     createSink((result) => {
       events.push("result-recorded");
@@ -72,6 +71,7 @@ test("report_result reads and validates a sandbox file before recording it", asy
   ).report_result;
 
   assert.ok(reportResultTool.execute);
+
   const output = await reportResultTool.execute(
     { path: RESULT_PATH },
     executionOptions(sandbox)
@@ -84,6 +84,7 @@ test("report_result reads and validates a sandbox file before recording it", asy
 
 test("report_result fails safely without a sandbox session", async () => {
   let reportCount = 0;
+
   const reportResultTool = createTriageTools(
     createSink(() => {
       reportCount += 1;
@@ -95,21 +96,22 @@ test("report_result fails safely without a sandbox session", async () => {
     Promise.resolve(
       reportResultTool.execute({ path: RESULT_PATH }, executionOptions())
     ),
-    /requires an active sandbox session/
+    /requires an active sandbox session/u
   );
   assert.equal(reportCount, 0);
 });
 
 test("report_result does not record a missing or invalid result file", async () => {
   let reportCount = 0;
+
   const sink = createSink(() => {
     reportCount += 1;
   });
 
   for (const [content, expectedError] of [
-    [null, /not found or empty/],
-    [Buffer.from("not JSON"), /not valid UTF-8 JSON/],
-    [Buffer.from('{"overallVerdict":"reproduced"}'), /required schema/],
+    [null, /not found or empty/u],
+    [Buffer.from("not JSON"), /not valid UTF-8 JSON/u],
+    [Buffer.from('{"overallVerdict":"reproduced"}'), /required schema/u],
   ] as const) {
     const reportResultTool = createTriageTools(sink).report_result;
     assert.ok(reportResultTool.execute);

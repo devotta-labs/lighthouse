@@ -1,31 +1,33 @@
-import { convexClient } from "@/lib/convex";
-import "server-only";
-
 import { api } from "@workspace/backend/convex/_generated/api";
+import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import {
   EXECUTION_HARNESS_PROVIDERS,
   ExecutionHarnessConfigurationError,
-  type ExecutionHarnessProvider,
   resolveExecutionHarnessConfig,
 } from "@workspace/triage-agent";
+
+import { convexClient } from "@/lib/convex";
+import "server-only";
 
 export type ExecutionHarnessAvailability =
   | { available: true }
   | { available: false; error: string };
 
-export async function getExecutionHarnessAvailability(
+export const getExecutionHarnessAvailability = async (
   harness: ExecutionHarnessProvider
-): Promise<ExecutionHarnessAvailability> {
+): Promise<ExecutionHarnessAvailability> => {
   try {
     resolveExecutionHarnessConfig(harness);
   } catch (error) {
     if (error instanceof ExecutionHarnessConfigurationError) {
       return { available: false, error: error.message };
     }
+
     throw error;
   }
 
   let setting: { disabled: boolean; reason?: string } | null;
+
   try {
     setting = await convexClient().query(api.harnessSettings.get, {
       provider: harness,
@@ -36,6 +38,7 @@ export async function getExecutionHarnessAvailability(
       error: error instanceof Error ? error.message : String(error),
     };
   }
+
   if (setting?.disabled) {
     return {
       available: false,
@@ -48,6 +51,7 @@ export async function getExecutionHarnessAvailability(
   }
 
   const secret = process.env.CODEX_CREDENTIAL_POOL_SECRET;
+
   if (!secret) {
     return {
       available: false,
@@ -60,6 +64,7 @@ export async function getExecutionHarnessAvailability(
       api.codexCredentials.isConfigured,
       { secret }
     );
+
     return configured
       ? { available: true }
       : { available: false, error: "No Codex credentials are configured." };
@@ -69,18 +74,22 @@ export async function getExecutionHarnessAvailability(
       error: error instanceof Error ? error.message : String(error),
     };
   }
-}
+};
 
-export async function getAllHarnessAvailability(): Promise<
+export const getAllHarnessAvailability = async (): Promise<
   Record<ExecutionHarnessProvider, boolean>
-> {
-  const availability = {} as Record<ExecutionHarnessProvider, boolean>;
+> => {
+  const availability: Record<ExecutionHarnessProvider, boolean> = {
+    "claude-code": false,
+    codex: false,
+  };
+
   await Promise.all(
     EXECUTION_HARNESS_PROVIDERS.map(async (provider) => {
-      availability[provider] = (
-        await getExecutionHarnessAvailability(provider)
-      ).available;
+      const status = await getExecutionHarnessAvailability(provider);
+      availability[provider] = status.available;
     })
   );
+
   return availability;
-}
+};

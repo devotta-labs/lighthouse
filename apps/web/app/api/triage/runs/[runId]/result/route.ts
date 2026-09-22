@@ -3,16 +3,18 @@ import { getRun } from "workflow/api";
 
 import { authorizeTriageWorkflowRequest } from "@/lib/triage/auth";
 
-export async function GET(
+export const GET = async (
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
-) {
+) => {
   const { runId } = await params;
+
   if (!(await authorizeTriageWorkflowRequest(request, runId))) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
   const run = getRun<HarnessWorkflowFinalResult>(runId);
+
   if (!(await run.exists)) {
     return Response.json(
       { error: `Unknown workflow run: ${runId}` },
@@ -27,6 +29,7 @@ export async function GET(
       run.startedAt,
       run.completedAt,
     ]);
+
     return Response.json({
       completedAt: completedAt?.toISOString(),
       createdAt: createdAt.toISOString(),
@@ -39,4 +42,4 @@ export async function GET(
       { status: 500 }
     );
   }
-}
+};

@@ -27,32 +27,35 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table";
-import { cn } from "@workspace/ui/lib/utils";
 import { useAction, useConvexAuth } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
 import { IssueDialog } from "@/components/issue-dialog";
 
-function useDebounced(value: string, delayMs: number) {
+const useDebounced = (value: string, delayMs: number) => {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const timeout = setTimeout(() => setDebounced(value), delayMs);
+
     return () => clearTimeout(timeout);
   }, [value, delayMs]);
-  return debounced;
-}
 
-function useInfiniteScroll(
+  return debounced;
+};
+
+const useInfiniteScroll = (
   hasNextPage: boolean,
   isFetchingNextPage: boolean,
   fetchNextPage: () => void
-) {
+) => {
   const sentinelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const sentinel = sentinelRef.current;
+
     if (!(sentinel && hasNextPage) || isFetchingNextPage) {
       return;
     }
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -61,31 +64,40 @@ function useInfiniteScroll(
       },
       { rootMargin: "200px" }
     );
+
     observer.observe(sentinel);
+
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  return sentinelRef;
-}
 
-function FilterSelect({
+  return sentinelRef;
+};
+
+const FilterSelect = ({
   label,
   values,
   onChange,
   options,
-  contentClassName,
+  wide,
 }: {
   label: string;
   values: string[];
   onChange: (values: string[]) => void;
   options: string[] | undefined;
-  contentClassName?: string;
-}) {
-  const selection =
-    values.length === 0
-      ? "All"
-      : values.length <= 2
-        ? values.join(", ")
-        : `${values.length} selected`;
+  wide?: boolean;
+}) => {
+  const selection = (() => {
+    if (values.length === 0) {
+      return "All" as const;
+    }
+
+    if (values.length <= 2) {
+      return values.join(", ");
+    }
+
+    return `${values.length} selected`;
+  })();
+
   return (
     <Combobox
       items={options ?? []}
@@ -93,12 +105,15 @@ function FilterSelect({
       onValueChange={onChange}
       value={values}
     >
-      <ComboboxTrigger className="flex h-7 w-fit select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-none border border-input bg-transparent py-2 pr-2 pl-2.5 text-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50">
+      <ComboboxTrigger
+        appearance="filter"
+        className="flex h-7 w-fit items-center justify-between whitespace-nowrap select-none"
+      >
         <span className="line-clamp-1 max-w-56 text-left">
           <span className="text-muted-foreground">{label}:</span> {selection}
         </span>
       </ComboboxTrigger>
-      <ComboboxContent className={cn("min-w-52", contentClassName)}>
+      <ComboboxContent className={wide ? "w-80 min-w-52" : "min-w-52"}>
         <ComboboxInput placeholder="Search…" showTrigger={false} />
         <ComboboxEmpty>No matches.</ComboboxEmpty>
         <ComboboxList>
@@ -111,9 +126,9 @@ function FilterSelect({
       </ComboboxContent>
     </Combobox>
   );
-}
+};
 
-export function ImportTable() {
+export const ImportTable = () => {
   const { isAuthenticated } = useConvexAuth();
   const [searchText, setSearchText] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -127,16 +142,12 @@ export function ImportTable() {
   );
 
   const searchIssues = useAction(api.jira.searchIssues);
+
   const { data, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery({
       enabled: isAuthenticated,
-      queryKey: [
-        "jiraIssues",
-        debouncedSearch,
-        issueTypes,
-        statuses,
-        components,
-      ],
+      getNextPageParam: (lastPage) => lastPage.nextPageToken,
+      initialPageParam: undefined,
       queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
         searchIssues({
           components: components.length ? components : undefined,
@@ -145,9 +156,15 @@ export function ImportTable() {
           searchText: debouncedSearch || undefined,
           statuses: statuses.length ? statuses : undefined,
         }),
-      initialPageParam: undefined,
-      getNextPageParam: (lastPage) => lastPage.nextPageToken,
+      queryKey: [
+        "jiraIssues",
+        debouncedSearch,
+        issueTypes,
+        statuses,
+        components,
+      ],
     });
+
   const issues = data?.pages.flatMap((page) => page.issues) ?? [];
 
   const sentinelRef = useInfiniteScroll(
@@ -159,6 +176,7 @@ export function ImportTable() {
   const { data: tickets } = useQuery(
     convexQuery(api.tickets.board, isAuthenticated ? {} : "skip")
   );
+
   const importedKeys = new Set(tickets?.map((ticket) => ticket.jiraKey));
 
   const importTicket = useMutation({
@@ -188,7 +206,7 @@ export function ImportTable() {
             values={statuses}
           />
           <FilterSelect
-            contentClassName="w-80"
+            wide
             label="Component"
             onChange={setComponents}
             options={filterOptions?.components}
@@ -209,25 +227,28 @@ export function ImportTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isPending ? (
+            {Boolean(isPending) &&
               Array.from({ length: 8 }, (_, index) => (
                 <TableRow key={index}>
                   <TableCell colSpan={6}>
                     <Skeleton className="h-5" />
                   </TableCell>
                 </TableRow>
-              ))
-            ) : issues.length ? (
+              ))}
+            {!isPending &&
+              Boolean(issues.length) &&
               issues.map((issue) => {
                 const imported = importedKeys.has(issue.jiraKey);
+
                 const importing =
                   importTicket.isPending &&
                   importTicket.variables?.jiraKey === issue.jiraKey;
+
                 return (
                   <TableRow key={issue.jiraKey}>
                     <TableCell>
                       <button
-                        className="cursor-pointer font-mono text-muted-foreground text-xs hover:text-foreground"
+                        className="text-muted-foreground hover:text-foreground cursor-pointer font-mono text-xs"
                         onClick={() => setActiveKey(issue.jiraKey)}
                         type="button"
                       >
@@ -236,20 +257,20 @@ export function ImportTable() {
                     </TableCell>
                     <TableCell className="max-w-md">
                       <button
-                        className="block w-full cursor-pointer truncate text-left font-medium text-sm hover:underline"
+                        className="block w-full cursor-pointer truncate text-left text-sm font-medium hover:underline"
                         onClick={() => setActiveKey(issue.jiraKey)}
                         type="button"
                       >
                         {issue.summary}
                       </button>
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell appearance="muted">
                       {issue.status ?? "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell appearance="muted">
                       {issue.affectedVersions.join(", ") || "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-xs tabular-nums">
+                    <TableCell appearance="numeric">
                       {new Date(issue.createdAt).toLocaleDateString("en-GB", {
                         day: "numeric",
                         month: "short",
@@ -281,11 +302,12 @@ export function ImportTable() {
                     </TableCell>
                   </TableRow>
                 );
-              })
-            ) : (
+              })}
+            {!isPending && !issues.length && (
               <TableRow>
                 <TableCell
-                  className="py-8 text-center text-muted-foreground text-sm"
+                  appearance="empty"
+                  className="text-center"
                   colSpan={6}
                 >
                   No issues match your filters.
@@ -296,7 +318,7 @@ export function ImportTable() {
         </Table>
         {hasNextPage && (
           <div
-            className="flex justify-center p-3 text-muted-foreground text-xs"
+            className="text-muted-foreground flex justify-center p-3 text-xs"
             ref={sentinelRef}
           >
             {isFetchingNextPage ? "Loading more…" : ""}
@@ -312,6 +334,7 @@ export function ImportTable() {
         jiraKey={activeKey}
         onImport={() => {
           const issue = issues.find((entry) => entry.jiraKey === activeKey);
+
           if (issue) {
             importTicket.mutate({
               issueType: issue.issueType,
@@ -329,4 +352,4 @@ export function ImportTable() {
       />
     </div>
   );
-}
+};

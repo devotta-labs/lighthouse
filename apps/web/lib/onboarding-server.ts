@@ -1,7 +1,8 @@
+import { getCurrentUser } from "@/lib/current-user-server";
 import "server-only";
 
-import { getCurrentUser } from "@/lib/current-user-server";
+export const onboardingCompleted = async (): Promise<boolean | null> => {
+  const user = await getCurrentUser();
 
-export async function onboardingCompleted(): Promise<boolean | null> {
-  return (await getCurrentUser())?.onboardingCompleted ?? null;
-}
+  return user?.onboardingCompleted ?? null;
+};

@@ -1,31 +1,24 @@
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { idSchema } from "@workspace/backend/validation";
+import type { TriageRunSink } from "@workspace/triage-agent";
 import {
   createConvexRunSink,
   createConvexVerifierRunSink,
-  type TriageRunSink,
 } from "@workspace/triage-agent";
+
 import { convexClient } from "@/lib/convex";
 
-export function triageRunId(convexRunId: string): Id<"triageRuns"> {
-  return idSchema("triageRuns").parse(convexRunId);
-}
+export const triageRunId = (convexRunId: string): Id<"triageRuns"> =>
+  idSchema("triageRuns").parse(convexRunId);
 
-export function triageRunSink(
+export const triageRunSink = (
   convexRunId: Id<"triageRuns">,
   workflowToken: string,
   stage: "verifier" | "triage" = "triage"
-): TriageRunSink {
-  return createConvexRunSink(convexClient(), convexRunId, workflowToken, stage);
-}
+): TriageRunSink =>
+  createConvexRunSink(convexClient(), convexRunId, workflowToken, stage);
 
-export function verifierRunSink(
+export const verifierRunSink = (
   convexRunId: Id<"triageRuns">,
   workflowToken: string
-) {
-  return createConvexVerifierRunSink(
-    convexClient(),
-    convexRunId,
-    workflowToken
-  );
-}
+) => createConvexVerifierRunSink(convexClient(), convexRunId, workflowToken);
