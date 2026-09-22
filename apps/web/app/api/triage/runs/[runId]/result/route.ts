@@ -1,5 +1,6 @@
 import type { HarnessWorkflowFinalResult } from "@ai-sdk/workflow-harness";
 import { getRun } from "workflow/api";
+import { captureAppError } from "@/lib/telemetry/client";
 
 import { authorizeTriageWorkflowRequest } from "@/lib/triage/auth";
 
@@ -34,6 +35,7 @@ export async function GET(
       startedAt: startedAt?.toISOString(),
     });
   } catch (error) {
+    captureAppError(error);
     return Response.json(
       { error: error instanceof Error ? error.message : String(error) },
       { status: 500 }

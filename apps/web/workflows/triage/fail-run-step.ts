@@ -2,6 +2,7 @@ import type { HarnessWorkflowChunk } from "@ai-sdk/workflow-harness";
 import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { getWritable } from "workflow";
 
+import { captureTerminalFailure } from "@/lib/telemetry/harness";
 import { triageRunSink } from "@/lib/triage/convex";
 import type { TriageStage } from "@/workflows/triage/control-plane-step";
 
@@ -39,6 +40,11 @@ export async function failTriageRun({
   stage: TriageStage;
 }): Promise<void> {
   "use step";
+
+  await captureTerminalFailure(
+    { target: convexRunId, workflowToken, stage },
+    error
+  );
 
   let reportError: unknown;
   try {

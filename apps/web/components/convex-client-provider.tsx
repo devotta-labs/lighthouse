@@ -2,19 +2,30 @@
 
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { ConvexQueryClient } from "@convex-dev/react-query";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ConvexReactClient } from "convex/react";
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-
 import { authClient, convexBetterAuthClient } from "@/lib/auth-client";
 import { getConvexUrl } from "@/lib/convex-url";
+import { captureAppError, captureConvexError } from "@/lib/telemetry/client";
+import { ObservedConvexClient } from "@/lib/telemetry/convex-client";
 
 function makeClients() {
-  const convex = new ConvexReactClient(getConvexUrl(), {
-    initialAuthTokenReuse: true,
-  });
+  const convex = new ObservedConvexClient(
+    getConvexUrl(),
+    {
+      initialAuthTokenReuse: true,
+    },
+    captureConvexError
+  );
   const convexQueryClient = new ConvexQueryClient(convex);
   const queryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: captureAppError }),
+    mutationCache: new MutationCache({ onError: captureAppError }),
     defaultOptions: {
       queries: {
         queryFn: convexQueryClient.queryFn(),
