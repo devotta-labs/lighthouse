@@ -1,6 +1,6 @@
 # Error monitoring and run diagnostics
 
-Lighthouse uses the Devotta Sentry organization with EU storage and the `lighthouse` Next.js project. Error capture is unsampled; request, navigation and Harness attempt traces are sampled at 10%. Harness diagnostics use their real severity and Sentry Logs. Session replay and model input/output capture are not enabled.
+Lighthouse uses the Devotta Sentry organization with EU storage and the `lighthouse` Next.js project. Error capture is unsampled; request, navigation and Harness attempt traces are sampled at 10%. Harness diagnostics use their real severity in runtime logs and Sentry Logs. Runtime logs remain available when Sentry is disabled or unavailable. Session replay and model input/output capture are not enabled.
 
 ## Deployment
 

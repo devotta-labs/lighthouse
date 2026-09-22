@@ -82,13 +82,16 @@ export async function observeHarnessAttempt(
         subsystem: event.subsystem,
       };
       if (level === "error") {
+        console.error(message, attributes);
         logger.error(message, attributes);
         captureException(new Error(message), {
           tags: { subsystem: event.subsystem },
         });
       } else if (level === "warning") {
+        console.warn(message, attributes);
         logger.warn(message, attributes);
       } else {
+        console.info(message, attributes);
         logger.info(message, attributes);
       }
     };
