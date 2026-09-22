@@ -1,10 +1,10 @@
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import type { StoredVerifierVerdict } from "@workspace/backend/schemas";
 import {
   DUPLICATE_CATEGORIES,
   RELATED_CATEGORIES,
 } from "@workspace/backend/verifier-rubric";
 
-type Verdict = NonNullable<Doc<"triageRuns">["verifierVerdict"]>;
+type Verdict = StoredVerifierVerdict;
 
 export type RelatedItem = Verdict["relatedItems"][number];
 

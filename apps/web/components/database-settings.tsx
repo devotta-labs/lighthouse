@@ -1,13 +1,12 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   DatabaseIcon,
   DotsThreeIcon,
   LinkSimpleIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
-import { api } from "@workspace/backend/convex/_generated/api";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -34,13 +33,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
-import type { Preloaded } from "convex/react";
-import { useMutation } from "convex/react";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { SettingsNav } from "@/components/settings-nav";
+import { useTRPC } from "@/lib/trpc/client";
 
 const LEADING_SLASH = /^\//u;
 
@@ -146,14 +144,15 @@ const AddDatabaseDialog = ({
   );
 };
 
-export const DatabaseSettings = ({
-  preloadedDatabases,
-}: {
-  preloadedDatabases: Preloaded<typeof api.databases.list>;
-}) => {
-  const databases = usePreloadedAuthQuery(preloadedDatabases) ?? [];
-  const addDatabase = useMutation(api.databases.add);
-  const removeDatabase = useMutation(api.databases.remove);
+export const DatabaseSettings = () => {
+  const trpc = useTRPC();
+
+  const { data: databases } = useSuspenseQuery(
+    trpc.databases.list.queryOptions()
+  );
+
+  const addDatabase = useMutation(trpc.databases.add.mutationOptions());
+  const removeDatabase = useMutation(trpc.databases.remove.mutationOptions());
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-4">
@@ -171,7 +170,7 @@ export const DatabaseSettings = ({
               {databases.map((database) => (
                 <div
                   className="flex flex-col gap-2.5 border p-4"
-                  key={database._id}
+                  key={database.id}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
@@ -216,8 +215,8 @@ export const DatabaseSettings = ({
                           onClick={() => {
                             (async () => {
                               try {
-                                return await removeDatabase({
-                                  databaseId: database._id,
+                                return await removeDatabase.mutateAsync({
+                                  databaseId: database.id,
                                 });
                               } catch (error) {
                                 return toast.error(
@@ -260,7 +259,7 @@ export const DatabaseSettings = ({
               ))}
               <AddDatabaseDialog
                 onAdd={async (database) => {
-                  await addDatabase(database);
+                  await addDatabase.mutateAsync(database);
                   toast.success("Database added");
                 }}
               />

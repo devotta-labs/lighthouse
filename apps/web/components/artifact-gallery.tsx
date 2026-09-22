@@ -36,7 +36,7 @@ export const ArtifactGallery = ({
             const artifactUrl = artifact.url;
 
             const previewIndex = previewableArtifacts.findIndex(
-              (entry) => entry._id === artifact._id
+              (entry) => entry.id === artifact.id
             );
 
             const previewableArtifact =
@@ -45,14 +45,14 @@ export const ArtifactGallery = ({
             return previewableArtifact ? (
               <ArtifactPreviewTile
                 artifact={previewableArtifact}
-                key={artifact._id}
+                key={artifact.id}
                 onOpen={() => setOpenIndex(previewIndex)}
               />
             ) : (
               <button
                 aria-label={`Download ${artifact.displayName}`}
                 className="hover:bg-muted/40 flex size-24 shrink-0 flex-col items-center justify-center gap-2 rounded-md border px-2 transition-colors"
-                key={artifact._id}
+                key={artifact.id}
                 onClick={() => {
                   void downloadArtifact({
                     fileName: artifact.fileName,

@@ -1,26 +1,23 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 
-import { convexClient } from "@/lib/convex";
 import { reserveExecution } from "@/lib/reserve-execution";
+import { serviceCaller } from "@/lib/service-caller";
 
 export const reserveExecutionCredential = async (
-  convexRunId: Id<"triageRuns">,
+  convexRunId: string,
   harness: ExecutionHarnessProvider,
   workflowToken: string
 ): Promise<boolean> => {
   "use step";
 
-  const client = convexClient();
+  const caller = serviceCaller();
   const runId = convexRunId;
 
   return await reserveExecution({
-    claim: async () =>
-      await client.mutation(api.runs.claim, { runId, workflowToken }),
+    claim: async () => await caller.runs.claim({ runId, workflowToken }),
     inactiveMessage: `Triage run ${convexRunId} is no longer queued and cannot start.`,
     isActive: async () => {
-      const run = await client.query(api.runs.getWorkflowStatus, {
+      const run = await caller.runs.getWorkflowStatus({
         runId,
         workflowToken,
       });

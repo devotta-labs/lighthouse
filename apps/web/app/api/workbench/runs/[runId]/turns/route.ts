@@ -1,6 +1,7 @@
 import { idSchema } from "@workspace/backend/validation";
 
-import { getToken } from "@/lib/auth-server";
+import { getSession } from "@/lib/auth-server";
+import { serverCaller } from "@/lib/trpc/server";
 import {
   readJsonRequest,
   workbenchTurnLaunchSchema,
@@ -11,9 +12,7 @@ export const POST = async (
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) => {
-  const token = await getToken();
-
-  if (!token) {
+  if (!(await getSession())) {
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
 
@@ -29,10 +28,18 @@ export const POST = async (
   }
 
   const { runId } = await params;
+  const parsedRunId = idSchema("workbenchRuns").safeParse(runId);
+
+  if (!parsedRunId.success) {
+    return Response.json(
+      { error: "Invalid Workbench run", ok: false },
+      { status: 400 }
+    );
+  }
 
   const result = await launchWorkbenchTurn({
-    authToken: token,
-    runId: idSchema("workbenchRuns").parse(runId),
+    client: await serverCaller(),
+    runId: parsedRunId.data,
     turnId: parsed.data.turnId,
     workflowToken: parsed.data.workflowToken,
   });

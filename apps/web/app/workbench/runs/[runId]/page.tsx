@@ -1,23 +1,21 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { WorkbenchRun } from "@/components/workbench-run";
-import { preloadAuthQuery } from "@/lib/auth-server";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const WorkbenchRunLoader = async ({ runId }: { runId: string }) => {
-  const [preloadedRun, preloadedArtifacts] = await Promise.all([
-    preloadAuthQuery(api.workbenchRuns.get, { runId }),
-    preloadAuthQuery(api.workbenchRuns.artifactsForRun, { runId }),
+  await Promise.all([
+    prefetch(trpc.workbenchRuns.get.queryOptions({ runId })),
+    prefetch(trpc.workbenchRuns.artifactsForRun.queryOptions({ runId })),
   ]);
 
   return (
-    <WorkbenchRun
-      preloadedArtifacts={preloadedArtifacts}
-      preloadedRun={preloadedRun}
-      runId={runId}
-    />
+    <HydrateClient>
+      <WorkbenchRun runId={runId} />
+    </HydrateClient>
   );
 };
 

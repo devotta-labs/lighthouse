@@ -1,14 +1,12 @@
 "use client";
 
-import { convexQuery } from "@convex-dev/react-query";
 import {
   CheckCircleIcon,
   PaperclipIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import type { TriageUIMessage } from "@workspace/triage-agent";
 import {
   Marker,
   MarkerContent,
@@ -16,7 +14,6 @@ import {
 } from "@workspace/ui/components/marker";
 import { PixelLoader } from "@workspace/ui/components/pixel-loader";
 import { Response } from "@workspace/ui/components/response";
-import { useConvexAuth } from "convex/react";
 import { useMemo, useState } from "react";
 
 import {
@@ -27,15 +24,21 @@ import {
 import { findFinalResponse } from "@/components/transcript/parts";
 import { useTranscript } from "@/components/transcript/use-transcript";
 import { formatDuration } from "@/lib/format-duration";
+import { useTRPC } from "@/lib/trpc/client";
 
-const SnapshotTranscript = ({ turnId }: { turnId: Id<"workbenchTurns"> }) => {
-  const { isAuthenticated } = useConvexAuth();
+const isTranscriptMessage = (value: unknown): value is TriageUIMessage =>
+  typeof value === "object" &&
+  value !== null &&
+  "id" in value &&
+  "role" in value &&
+  "parts" in value &&
+  Array.isArray(value.parts);
+
+const SnapshotTranscript = ({ turnId }: { turnId: string }) => {
+  const trpc = useTRPC();
 
   const { data, isError, isPending } = useQuery(
-    convexQuery(
-      api.workbenchRuns.transcript,
-      isAuthenticated ? { turnId } : "skip"
-    )
+    trpc.workbenchRuns.transcript.queryOptions({ turnId })
   );
 
   if (isPending) {
@@ -61,7 +64,7 @@ const SnapshotTranscript = ({ turnId }: { turnId: Id<"workbenchTurns"> }) => {
     return null;
   }
 
-  const messages = data;
+  const messages = data.filter(isTranscriptMessage);
 
   return (
     <>
@@ -90,7 +93,7 @@ const ExpandedLegacyTurn = ({
   turnId,
   workflowRunId,
 }: {
-  turnId: Id<"workbenchTurns">;
+  turnId: string;
   workflowRunId: string;
 }) => {
   const { messages, error, isStreaming } = useTranscript(
@@ -136,7 +139,7 @@ const SnapshotTurn = ({
   finishedAt?: number;
   hasTranscript: boolean;
   startedAt: number;
-  turnId: Id<"workbenchTurns">;
+  turnId: string;
   workflowRunId?: string;
 }) => {
   const [workOpen, setWorkOpen] = useState(false);
@@ -243,7 +246,7 @@ const StreamedTurn = ({
   status: "running" | "finished" | "cancelled" | "failed";
   startedAt: number;
   turnError?: string;
-  turnId: Id<"workbenchTurns">;
+  turnId: string;
   workflowRunId: string;
 }) => {
   const [workOpen, setWorkOpen] = useState(false);
@@ -308,7 +311,7 @@ const StreamedTurn = ({
 
 interface TurnAttachment {
   fileName: string;
-  uploadId?: Id<"workbenchUploads">;
+  uploadId?: string;
 }
 
 const NO_ATTACHMENTS: readonly TurnAttachment[] = [];
@@ -333,7 +336,7 @@ export const WorkbenchTurnTranscript = ({
   prompt: string;
   startedAt: number;
   status: "running" | "finished" | "cancelled" | "failed";
-  turnId: Id<"workbenchTurns">;
+  turnId: string;
   workflowRunId?: string;
 }) => (
   <div className="flex min-w-0 flex-col gap-6 wrap-anywhere">

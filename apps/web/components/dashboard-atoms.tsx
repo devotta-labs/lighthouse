@@ -1,6 +1,6 @@
 "use client";
 
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import type { RunStatus } from "@workspace/backend/schemas";
 import { cn } from "@workspace/ui/lib/utils";
 import { useEffect, useState } from "react";
 
@@ -48,7 +48,7 @@ export const RunStatusPill = ({
   status,
   className,
 }: {
-  status: Doc<"triageRuns">["status"];
+  status: RunStatus;
   className?: string;
 }) => {
   const isPulsing = status === "running" || status === "cancelling";

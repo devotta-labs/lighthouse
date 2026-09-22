@@ -1,4 +1,3 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import {
   EXECUTION_HARNESS_PROVIDERS,
@@ -6,7 +5,7 @@ import {
   resolveExecutionHarnessConfig,
 } from "@workspace/triage-agent";
 
-import { convexClient } from "@/lib/convex";
+import { serviceCaller } from "@/lib/service-caller";
 import "server-only";
 
 export type ExecutionHarnessAvailability =
@@ -29,9 +28,7 @@ export const getExecutionHarnessAvailability = async (
   let setting: { disabled: boolean; reason?: string } | null;
 
   try {
-    setting = await convexClient().query(api.harnessSettings.get, {
-      provider: harness,
-    });
+    setting = await serviceCaller().harnessSettings.get({ provider: harness });
   } catch (error) {
     return {
       available: false,
@@ -60,10 +57,9 @@ export const getExecutionHarnessAvailability = async (
   }
 
   try {
-    const configured = await convexClient().query(
-      api.codexCredentials.isConfigured,
-      { secret }
-    );
+    const configured = await serviceCaller().codexCredentials.isConfigured({
+      secret,
+    });
 
     return configured
       ? { available: true }

@@ -1,7 +1,6 @@
 /* eslint-disable no-await-in-loop -- Stream reads, polling, and state transitions must complete in order before the next iteration. */
 "use server";
 
-import { api } from "@workspace/backend/convex/_generated/api";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import {
   destroyTriageSandbox,
@@ -9,11 +8,10 @@ import {
 } from "@workspace/triage-agent";
 import { getRun } from "workflow/api";
 
-import { getToken } from "@/lib/auth-server";
-import { convexClient } from "@/lib/convex";
+import { isAuthenticated } from "@/lib/auth-server";
 import { teardownTriageRun } from "@/lib/triage/cancel-run";
-import { triageRunId } from "@/lib/triage/convex";
 import { startTriageRun } from "@/lib/triage/start-run";
+import { serverCaller } from "@/lib/trpc/server";
 
 export type StartTriageResult =
   | { ok: true; runId: string; workflowRunId: string }
@@ -45,18 +43,14 @@ export const cancelTriage = async (
   convexRunId: string
 ): Promise<CancelTriageResult> => {
   try {
-    const authToken = await getToken();
-
-    if (!authToken) {
+    if (!(await isAuthenticated())) {
       return { error: "Not authenticated", ok: false };
     }
 
-    const client = convexClient(authToken);
-    const runId = triageRunId(convexRunId);
+    const caller = await serverCaller();
+    const runId = convexRunId;
 
-    const claim = await client.mutation(api.runs.requestCancellation, {
-      runId,
-    });
+    const claim = await caller.runs.requestCancellation({ runId });
 
     if (claim.status === "already_deleted") {
       return { ok: true };
@@ -75,9 +69,7 @@ export const cancelTriage = async (
     });
 
     for (let attempt = 0; attempt < MAX_FINALIZATION_BATCHES; attempt += 1) {
-      const result = await client.mutation(api.runs.finalizeCancellation, {
-        runId,
-      });
+      const result = await caller.runs.finalizeCancellation({ runId });
 
       if (result.done) {
         return { ok: true };

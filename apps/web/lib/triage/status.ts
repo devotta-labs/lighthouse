@@ -1,6 +1,13 @@
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import type {
+  RunResult as StoredRunResult,
+  RunStages,
+  RunStatus,
+  TicketStatus,
+} from "@workspace/backend/schemas";
 
-export const TICKET_STATUS_LABELS: Record<Doc<"tickets">["status"], string> = {
+import type { RouterOutputs } from "@/lib/trpc/types";
+
+export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   closed: "Closed",
   failed: "Failed",
   needsHuman: "Needs human",
@@ -11,7 +18,7 @@ export const TICKET_STATUS_LABELS: Record<Doc<"tickets">["status"], string> = {
   triaging: "Triaging",
 };
 
-export const RUN_STATUS_LABELS: Record<Doc<"triageRuns">["status"], string> = {
+export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
   cancelling: "Cancelling",
   failed: "Failed",
   queued: "Queued",
@@ -19,7 +26,7 @@ export const RUN_STATUS_LABELS: Record<Doc<"triageRuns">["status"], string> = {
   succeeded: "Succeeded",
 };
 
-export const RUN_STATUS_STYLES: Record<Doc<"triageRuns">["status"], string> = {
+export const RUN_STATUS_STYLES: Record<RunStatus, string> = {
   cancelling: "bg-muted text-muted-foreground",
   failed: "bg-red-500/10 text-red-600",
   queued: "bg-muted text-muted-foreground",
@@ -27,7 +34,26 @@ export const RUN_STATUS_STYLES: Record<Doc<"triageRuns">["status"], string> = {
   succeeded: "bg-emerald-500/10 text-emerald-600",
 };
 
-export type RunResult = NonNullable<Doc<"triageRuns">["result"]>;
+export const isFinishedRunStatus = (status: RunStatus): boolean =>
+  status === "succeeded" || status === "failed";
+
+type WatchedRun = NonNullable<RouterOutputs["runs"]["watch"]>["run"];
+
+export const stageStreamSignalApi = (
+  run: WatchedRun | undefined,
+  stage: "triage" | "verifier"
+): string | null => {
+  const stageStatus = run?.stages[stage].status;
+  const stageActive = stageStatus === "pending" || stageStatus === "running";
+
+  if (!(run?.workflowRunId && stageActive) || isFinishedRunStatus(run.status)) {
+    return null;
+  }
+
+  return `/api/triage/stages/${stage}/${run.workflowRunId}/stream`;
+};
+
+export type RunResult = StoredRunResult;
 
 export type OverallVerdict = RunResult["overallVerdict"];
 
@@ -70,10 +96,7 @@ export const STAGE_TITLES = {
   verifier: "Checking ticket quality",
 } as const;
 
-export const STAGE_DOT_STYLES: Record<
-  NonNullable<Doc<"triageRuns">["stages"]>["triage"]["status"],
-  string
-> = {
+export const STAGE_DOT_STYLES: Record<RunStages["triage"]["status"], string> = {
   failed: "bg-red-600",
   pending: "ring-1 ring-border",
   running: "ring-1 ring-border",

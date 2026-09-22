@@ -2,20 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { CodexCredentialLease } from "@workspace/backend/client";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { FatalError } from "workflow";
 
 import { reserveExecution } from "./reserve-execution";
 
 type Reservation = Parameters<typeof reserveExecution>[0];
 
-// SAFETY: This synthetic ID stays inside the test double and is never sent to Convex.
-const runId = "run-1" as Id<"triageRuns">;
+const runId = "run-1";
 
 const lease: CodexCredentialLease = {
   authJson: "{}",
-  // SAFETY: This synthetic ID stays inside the test double and is never sent to Convex.
-  credentialId: "credential-1" as Id<"codexCredentials">,
+  credentialId: "credential-1",
 };
 
 const setup = (overrides: Partial<Reservation> = {}) => {

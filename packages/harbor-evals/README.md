@@ -71,7 +71,7 @@ Requirements:
 
 - Node 20+ and pnpm 10.33.4
 - Python 3.12–3.14 and `uv`
-- the web and Convex environment described in
+- the web and database environment described in
   `packages/triage-agent/README.md`, normally started with `pnpm dev`
 
 Install both dependency sets:
@@ -93,10 +93,10 @@ TRIAGE_HARBOR_API_KEY=sf_harbor_<returned-once-by-better-auth>
 Create the key as the operator with the `harbor` configuration; the server
 grants its fixed `{"triage":["start","read"]}` permissions. Better Auth returns
 the raw key only when it is created. The Harbor driver sends it as `x-api-key`
-to production web APIs; it never connects to Convex directly. The API rejects
+to production web APIs; it never connects to the database directly. The API rejects
 sandbox attachment, run starts, status polling, streams, and results without
 the matching permission. Keep the key, Vercel credentials, model credentials,
-and Convex credentials in the existing secret stores; do not commit them to
+and database credentials in the existing secret stores; do not commit them to
 this package.
 
 ## Run

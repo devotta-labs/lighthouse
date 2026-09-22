@@ -1,7 +1,5 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
-import { convexAction, useConvexMutation } from "@convex-dev/react-query";
 import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
@@ -15,8 +13,12 @@ import {
   TrendUpIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import {
   AlertDialog,
@@ -43,9 +45,6 @@ import {
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { cn } from "@workspace/ui/lib/utils";
-import type { Preloaded } from "convex/react";
-import { useConvexAuth } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -82,14 +81,15 @@ import {
   TICKET_STATUS_LABELS,
   VERDICT_TEXT_STYLES,
 } from "@/lib/triage/status";
+import { useTRPC } from "@/lib/trpc/client";
+import { EXTERNAL_QUERY_META } from "@/lib/trpc/query-client";
+import type { RouterOutputs } from "@/lib/trpc/types";
 
-type DashboardData = NonNullable<
-  FunctionReturnType<typeof api.tickets.dashboard>
->;
+type DashboardData = NonNullable<RouterOutputs["tickets"]["dashboard"]>;
 
 type DashboardRun = DashboardData["runs"][number];
 
-type JiraMetadata = FunctionReturnType<typeof api.jira.issueMetadata>;
+type JiraMetadata = RouterOutputs["jira"]["issueMetadata"];
 
 const JIRA_METADATA_STALE_TIME = 5 * 60 * 1000;
 
@@ -144,8 +144,8 @@ const RunsCard = ({
           return (
             <Link
               className="hover:bg-muted/40 flex items-center gap-2.5 border-t px-4 py-2.5 transition-colors"
-              href={`/triage/${jiraKey}/runs/${run._id}`}
-              key={run._id}
+              href={`/triage/${jiraKey}/runs/${run.id}`}
+              key={run.id}
             >
               <span className="text-muted-foreground w-7 font-mono text-xs leading-none tabular-nums">
                 #{total - index}
@@ -192,7 +192,7 @@ const RunsCard = ({
                 {runDuration(run, now) ?? "—"}
               </span>
               <span className="text-muted-foreground hidden w-28 text-right text-xs leading-none tabular-nums sm:block">
-                {formatDateTime(run.startedAt ?? run._creationTime)}
+                {formatDateTime(run.startedAt ?? run.createdAt)}
               </span>
               <CaretRightIcon className="text-muted-foreground/60 size-3 shrink-0" />
             </Link>
@@ -221,6 +221,7 @@ const TriageRunDialog = ({
   );
 
   const [isStarting, startTransition] = useTransition();
+  const queryClient = useQueryClient();
   const harness = selected ?? defaultHarness;
 
   const handleOpenChange = (next: boolean) => {
@@ -236,6 +237,7 @@ const TriageRunDialog = ({
       const result = await startTriage(jiraKey, harness);
 
       if (result.ok) {
+        await queryClient.invalidateQueries();
         toast.success("Triage started");
         handleOpenChange(false);
       } else {
@@ -332,27 +334,28 @@ const ActionsCard = ({
   const [rerunRequest, setRerunRequest] = useState<RerunRequest | null>(null);
   const router = useRouter();
   const isAdmin = useCurrentUser().role === "admin";
+  const trpc = useTRPC();
 
   const cancel = useCancelTriage(
-    latest?._id ?? "",
+    latest?.id ?? "",
     () => setIsConfirmingCancel(false),
     null
   );
 
   const moveToDone = useMutation({
-    mutationFn: useConvexMutation(api.tickets.close),
+    ...trpc.tickets.close.mutationOptions(),
     onError: (error) => toast.error(error.message),
     onSuccess: () => toast.success("Moved to done"),
   });
 
   const reopenTicket = useMutation({
-    mutationFn: useConvexMutation(api.tickets.reopen),
+    ...trpc.tickets.reopen.mutationOptions(),
     onError: (error) => toast.error(error.message),
     onSuccess: () => toast.success("Ticket reopened"),
   });
 
   const deleteTicket = useMutation({
-    mutationFn: useConvexMutation(api.tickets.remove),
+    ...trpc.tickets.remove.mutationOptions(),
     onError: (error) => toast.error(error.message),
     onSuccess: () => {
       toast.success("Ticket deleted");
@@ -396,7 +399,7 @@ const ActionsCard = ({
                 )}
                 <DropdownMenuItem
                   onClick={() =>
-                    moveToDone.mutate({ ticketId: data.ticket._id })
+                    moveToDone.mutate({ ticketId: data.ticket.id })
                   }
                 >
                   <CheckIcon />
@@ -407,7 +410,7 @@ const ActionsCard = ({
             {isClosed && (
               <DropdownMenuItem
                 onClick={() =>
-                  reopenTicket.mutate({ ticketId: data.ticket._id })
+                  reopenTicket.mutate({ ticketId: data.ticket.id })
                 }
               >
                 <ArrowCounterClockwiseIcon />
@@ -440,9 +443,7 @@ const ActionsCard = ({
             className="w-full justify-start"
             nativeButton={false}
             render={
-              <Link
-                href={`/triage/${data.ticket.jiraKey}/runs/${latest._id}`}
-              />
+              <Link href={`/triage/${data.ticket.jiraKey}/runs/${latest.id}`} />
             }
             variant="outline"
           >
@@ -500,7 +501,7 @@ const ActionsCard = ({
             </AlertDialogCancel>
             <Button
               disabled={deleteTicket.isPending}
-              onClick={() => deleteTicket.mutate({ ticketId: data.ticket._id })}
+              onClick={() => deleteTicket.mutate({ ticketId: data.ticket.id })}
               variant="destructive"
             >
               <TrashIcon />
@@ -593,7 +594,7 @@ const FeedbackCard = ({ run }: { run: DashboardRun | undefined }) => {
     <DashboardCard title="Harness feedback">
       <div className="pb-1">
         {entries.map((entry) => (
-          <FeedbackRow entry={entry} key={entry._id} />
+          <FeedbackRow entry={entry} key={entry.id} />
         ))}
       </div>
     </DashboardCard>
@@ -667,20 +668,26 @@ const TicketDashboardContent = ({
 export const TicketDashboard = ({
   jiraKey,
   harnessAvailability,
-  preloadedDashboard,
 }: {
   jiraKey: string;
   harnessAvailability: HarnessAvailability;
-  preloadedDashboard: Preloaded<typeof api.tickets.dashboard>;
 }) => {
-  const data = usePreloadedAuthQuery(preloadedDashboard);
-  const { isAuthenticated } = useConvexAuth();
+  const trpc = useTRPC();
 
-  const { data: jiraMetadata } = useQuery({
-    ...convexAction(api.jira.issueMetadata, { jiraKey }),
-    enabled: isAuthenticated && data !== undefined && data !== null,
-    staleTime: JIRA_METADATA_STALE_TIME,
-  });
+  const { data } = useSuspenseQuery(
+    trpc.tickets.dashboard.queryOptions({ jiraKey })
+  );
+
+  const { data: jiraMetadata } = useQuery(
+    trpc.jira.issueMetadata.queryOptions(
+      { jiraKey },
+      {
+        enabled: data !== null,
+        meta: EXTERNAL_QUERY_META,
+        staleTime: JIRA_METADATA_STALE_TIME,
+      }
+    )
+  );
 
   if (!data) {
     return (

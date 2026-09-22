@@ -8,8 +8,8 @@ import {
   PlusIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isTRPCClientError } from "@trpc/client";
 import { executionHarnessProviderSchema } from "@workspace/backend/triage-schemas";
 import { storageUploadResponseSchema } from "@workspace/backend/validation";
 import { WORKBENCH_LIMITS } from "@workspace/backend/workbench";
@@ -24,27 +24,24 @@ import {
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { Textarea } from "@workspace/ui/components/textarea";
-import type { OptimisticLocalStore } from "convex/browser";
-import { useConvex, useMutation } from "convex/react";
-import type { FunctionArgs } from "convex/server";
-import { ConvexError } from "convex/values";
 import { useRouter } from "next/navigation";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
 
 import { HarnessIcon } from "@/components/harness-icon";
 import { HARNESS_LABELS } from "@/components/harness-labels";
 import type { HarnessAvailability } from "@/components/harness-options";
 import { firstAvailableHarness } from "@/components/harness-options";
 import { authClient } from "@/lib/auth-client";
+import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
+import type { RouterInputs, RouterOutputs } from "@/lib/trpc/types";
 import { createWorkflowCapability } from "@/lib/workbench/capability";
 
 /* eslint-disable no-await-in-loop -- Stream reads, polling, and state transitions must complete in order before the next iteration. */
 
 export interface WorkbenchDatabase {
-  _id: Id<"databases">;
+  id: string;
   name: string;
 }
 
@@ -56,15 +53,19 @@ const NO_DATABASE_VALUE = "none";
 
 const OPTIMISTIC_ID_PREFIX = "optimistic:";
 
-// SAFETY: These branded IDs are temporary optimistic cache keys, recognized by their prefix and never persisted.
-const optimisticId = <T extends string>(): T =>
-  `${OPTIMISTIC_ID_PREFIX}${crypto.randomUUID()}` as T;
-
-const harnessDisabledSchema = z.object({ code: z.literal("harness_disabled") });
+const optimisticId = (): string =>
+  `${OPTIMISTIC_ID_PREFIX}${crypto.randomUUID()}`;
 
 const isHarnessDisabledError = (cause: unknown): boolean =>
-  cause instanceof ConvexError &&
-  harnessDisabledSchema.safeParse(cause.data).success;
+  isTRPCClientError(cause) && cause.data?.appCode === "harness_disabled";
+
+type RunList = RouterOutputs["workbenchRuns"]["list"];
+
+type RunData = RouterOutputs["workbenchRuns"]["get"];
+
+type CreateRunInput = RouterInputs["workbenchRuns"]["create"];
+
+type EnqueueTurnInput = RouterInputs["workbenchRuns"]["enqueue"];
 
 const uploadAttachments = async (
   files: readonly File[],
@@ -73,13 +74,13 @@ const uploadAttachments = async (
     fileName: string;
     size: number;
   }) => Promise<{
-    uploadId: Id<"workbenchUploads">;
+    uploadId: string;
     uploadUrl: string;
   }>,
   finalizeUpload: (input: {
-    storageId: Id<"_storage">;
-    uploadId: Id<"workbenchUploads">;
-  }) => Promise<{ uploadId: Id<"workbenchUploads"> }>
+    storageId: string;
+    uploadId: string;
+  }) => Promise<{ uploadId: string }>
 ) =>
   await Promise.all(
     files.map(async (file) => {
@@ -109,84 +110,70 @@ const uploadAttachments = async (
     })
   );
 
-const optimisticallyCreateRun = (
-  localStore: OptimisticLocalStore,
-  args: FunctionArgs<typeof api.workbenchRuns.create>,
+const withOptimisticRun = (
+  list: RunList | undefined,
+  args: CreateRunInput,
   databaseName: string | undefined,
   userName: string,
   userId: string
-) => {
-  const list = localStore.getQuery(api.workbenchRuns.list);
-
+): RunList | undefined => {
   if (list === undefined) {
-    return;
+    return list;
   }
 
-  const now = Date.now();
-  localStore.setQuery(
-    api.workbenchRuns.list,
-    {},
-    {
-      ...list,
-      runs: [
-        {
-          _creationTime: now,
-          _id: optimisticId<Id<"workbenchRuns">>(),
-          databaseId: args.databaseId,
-          databaseName,
-          harness: args.harness,
-          lastTurnFinishedAt: undefined,
-          name: undefined,
-          prompt: args.prompt,
-          sharedInstances: [],
-          startedByName: userName,
-          startedByUserId: userId,
-          status: "queued",
-        },
-        ...list.runs,
-      ],
-    }
-  );
+  return {
+    ...list,
+    runs: [
+      {
+        createdAt: Date.now(),
+        databaseId: args.databaseId,
+        databaseName,
+        harness: args.harness,
+        id: optimisticId(),
+        lastTurnFinishedAt: undefined,
+        name: undefined,
+        prompt: args.prompt,
+        sharedInstances: [],
+        startedByName: userName,
+        startedByUserId: userId,
+        status: "queued",
+      },
+      ...list.runs,
+    ],
+  };
 };
 
-const optimisticallyEnqueueTurn = (
-  localStore: OptimisticLocalStore,
-  args: FunctionArgs<typeof api.workbenchRuns.enqueue>
-) => {
-  const data = localStore.getQuery(api.workbenchRuns.get, {
-    runId: args.runId,
-  });
-
+const withOptimisticTurn = (
+  data: RunData | undefined,
+  args: EnqueueTurnInput
+): RunData | undefined => {
   if (data === undefined || data === null) {
-    return;
+    return data;
   }
 
   const now = Date.now();
-  localStore.setQuery(
-    api.workbenchRuns.get,
-    { runId: args.runId },
-    {
-      ...data,
-      turns: [
-        ...data.turns,
-        {
-          _creationTime: now,
-          _id: optimisticId<Id<"workbenchTurns">>(),
-          attachments: [],
-          error: undefined,
-          finalResponse: undefined,
-          finishedAt: undefined,
-          hasTranscript: false,
-          index: (data.turns.at(-1)?.index ?? 0) + 1,
-          prompt: args.prompt,
-          runId: args.runId,
-          startedAt: now,
-          status: "queued",
-          workflowRunId: undefined,
-        },
-      ],
-    }
-  );
+
+  return {
+    ...data,
+    turns: [
+      ...data.turns,
+      {
+        attachments: [],
+        createdAt: now,
+        error: undefined,
+        finalResponse: undefined,
+        finishedAt: undefined,
+        hasTranscript: false,
+        id: optimisticId(),
+        index: (data.turns.at(-1)?.index ?? 0) + 1,
+        prompt: args.prompt,
+        runId: args.runId,
+        startedAt: now,
+        status: "queued",
+        workflowRunId: undefined,
+      },
+    ],
+  };
 };
 
 const useWorkbenchComposer = ({
@@ -196,44 +183,64 @@ const useWorkbenchComposer = ({
   harnessAvailability = DEFAULT_HARNESS_AVAILABILITY,
 }: {
   databases?: readonly WorkbenchDatabase[];
-  runId?: Id<"workbenchRuns">;
+  runId?: string;
   disabled?: boolean;
   harnessAvailability?: HarnessAvailability;
 }) => {
   const router = useRouter();
-  const convex = useConvex();
+  const trpc = useTRPC();
+  const trpcClient = useTRPCClient();
+  const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
 
-  const generateUploadUrl = useMutation(
-    api.workbenchRuns.generateAttachmentUploadUrl
+  const { mutateAsync: generateUploadUrl } = useMutation(
+    trpc.workbenchRuns.generateAttachmentUploadUrl.mutationOptions()
   );
 
-  const finalizeUpload = useMutation(
-    api.workbenchRuns.finalizeAttachmentUpload
+  const { mutateAsync: finalizeUpload } = useMutation(
+    trpc.workbenchRuns.finalizeAttachmentUpload.mutationOptions()
   );
 
-  const [databaseId, setDatabaseId] = useState<Id<"databases"> | undefined>();
+  const [databaseId, setDatabaseId] = useState<string | undefined>();
 
   const selectedDatabase = databases?.find(
-    (database) => database._id === databaseId
+    (database) => database.id === databaseId
   );
 
-  const createRun = useMutation(api.workbenchRuns.create).withOptimisticUpdate(
-    (localStore, args) =>
-      optimisticallyCreateRun(
-        localStore,
-        args,
-        selectedDatabase?.name,
-        session?.user.name ?? "You",
-        session?.user.id ?? ""
-      )
+  const { mutateAsync: createRun } = useMutation(
+    trpc.workbenchRuns.create.mutationOptions({
+      onMutate: async (args) => {
+        const listKey = trpc.workbenchRuns.list.queryKey();
+        await queryClient.cancelQueries({ queryKey: listKey });
+        queryClient.setQueryData(listKey, (list) =>
+          withOptimisticRun(
+            list,
+            args,
+            selectedDatabase?.name,
+            session?.user.name ?? "You",
+            session?.user.id ?? ""
+          )
+        );
+      },
+    })
   );
 
-  const enqueueTurn = useMutation(
-    api.workbenchRuns.enqueue
-  ).withOptimisticUpdate(optimisticallyEnqueueTurn);
+  const { mutateAsync: enqueueTurn } = useMutation(
+    trpc.workbenchRuns.enqueue.mutationOptions({
+      onMutate: async (args) => {
+        const runKey = trpc.workbenchRuns.get.queryKey({ runId: args.runId });
+        await queryClient.cancelQueries({ queryKey: runKey });
+        queryClient.setQueryData(runKey, (data) =>
+          withOptimisticTurn(data, args)
+        );
+      },
+    })
+  );
 
-  const failTurn = useMutation(api.workbenchRuns.failTurn);
+  const { mutateAsync: failTurn } = useMutation(
+    trpc.workbenchRuns.failTurn.mutationOptions()
+  );
+
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -254,8 +261,8 @@ const useWorkbenchComposer = ({
     (runId !== undefined || harnessAvailability[harness] === true);
 
   const launchTurn = async (
-    launchedRunId: Id<"workbenchRuns">,
-    turnId: Id<"workbenchTurns">,
+    launchedRunId: string,
+    turnId: string,
     workflowToken: string
   ): Promise<void> => {
     const request = async () => {
@@ -282,6 +289,8 @@ const useWorkbenchComposer = ({
           }
         })()
       ) {
+        await queryClient.invalidateQueries();
+
         return;
       }
 
@@ -293,7 +302,7 @@ const useWorkbenchComposer = ({
 
     const state = await (async () => {
       try {
-        return await convex.query(api.workbenchRuns.turnLaunchState, {
+        return await trpcClient.workbenchRuns.turnLaunchState.query({
           turnId,
           workflowToken,
         });
@@ -392,7 +401,7 @@ const useWorkbenchComposer = ({
       } else {
         const { runId: createdRunId, turnId } = await createRun({
           attachmentUploadIds,
-          databaseId: selectedDatabase?._id,
+          databaseId: selectedDatabase?.id,
           harness,
           prompt,
           workflowCapabilityHash: capability.hash,
@@ -543,14 +552,14 @@ export const WorkbenchComposer = (
                   }
 
                   const next = databases?.find(
-                    (database) => database._id === value
+                    (database) => database.id === value
                   );
 
                   if (!next) {
                     return;
                   }
 
-                  setDatabaseId(next._id);
+                  setDatabaseId(next.id);
                 }}
                 value={databaseId ?? NO_DATABASE_VALUE}
               >
@@ -560,8 +569,8 @@ export const WorkbenchComposer = (
                 {databases?.map((database) => (
                   <DropdownMenuRadioItem
                     closeOnClick
-                    key={database._id}
-                    value={database._id}
+                    key={database.id}
+                    value={database.id}
                   >
                     <span className="min-w-0 wrap-anywhere">
                       {database.name}

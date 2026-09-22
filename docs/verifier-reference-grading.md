@@ -105,7 +105,7 @@ verdicts are neither rewritten nor regraded: their confidence labels, filtering,
 widget names, and reference placement stay unchanged. Legacy in-flight agents
 can still finish. No data migration or backfill is needed.
 
-Deploy the widened Convex schema and validation before deploying the updated
+Deploy the widened schema and validation before deploying the updated
 verifier writer. Then deploy the app and agent together. The prompt and tooltip
 definitions share `packages/backend/src/verifier-rubric.ts`; validation also checks
 canonical Jira URLs in both widgets, required B missing evidence, required C

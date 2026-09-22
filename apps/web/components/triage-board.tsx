@@ -1,10 +1,8 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { CircleNotchIcon, ClockIcon } from "@phosphor-icons/react";
-import type { api } from "@workspace/backend/convex/_generated/api";
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
-import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import type { Ticket } from "@workspace/backend/db/schema";
 import {
   Avatar,
   AvatarFallback,
@@ -19,7 +17,6 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import type { Preloaded } from "convex/react";
 import Link from "next/link";
 import { useMemo } from "react";
 
@@ -31,13 +28,12 @@ import type {
 } from "@/lib/triage/participants";
 import { splitParticipants } from "@/lib/triage/participants";
 import { TICKET_STATUS_LABELS } from "@/lib/triage/status";
+import { useTRPC } from "@/lib/trpc/client";
+import type { RouterOutputs } from "@/lib/trpc/types";
 
-type TicketStatus = Doc<"tickets">["status"];
+type TicketStatus = Ticket["status"];
 
-type BoardTicket = Doc<"tickets"> & {
-  harness: ExecutionHarnessProvider | null;
-  participants: BoardParticipant[];
-};
+type BoardTicket = RouterOutputs["tickets"]["board"][number];
 
 interface Column {
   dot: string;
@@ -81,8 +77,7 @@ const STATUS_BADGE_STYLES: Partial<Record<TicketStatus, string>> = {
 };
 
 const byNewestStatusChange = (a: BoardTicket, b: BoardTicket) =>
-  (b.statusChangedAt ?? b._creationTime) -
-  (a.statusChangedAt ?? a._creationTime);
+  (b.statusChangedAt ?? b.createdAt) - (a.statusChangedAt ?? a.createdAt);
 
 const byActiveRunThenNewestStatusChange = (a: BoardTicket, b: BoardTicket) => {
   const activeRunOrder =
@@ -279,7 +274,7 @@ const BoardColumn = ({
       ) : (
         tickets.map((ticket) => (
           <TicketCard
-            key={ticket._id}
+            key={ticket.id}
             showProgressIcon={column.key === "inProgress"}
             showStatusBadge={column.key === "needsReview"}
             ticket={ticket}
@@ -329,12 +324,10 @@ const Board = ({ tickets }: { tickets: BoardTicket[] | null }) => {
   );
 };
 
-export const TriageBoard = ({
-  preloadedTickets,
-}: {
-  preloadedTickets: Preloaded<typeof api.tickets.board>;
-}) => {
-  const tickets = usePreloadedAuthQuery(preloadedTickets);
+export const TriageBoard = () => {
+  const trpc = useTRPC();
+
+  const { data: tickets } = useSuspenseQuery(trpc.tickets.board.queryOptions());
 
   return <Board tickets={tickets} />;
 };

@@ -1,9 +1,7 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-
-import { convexClient } from "@/lib/convex";
 import { getTriagePrincipal } from "@/lib/triage/auth";
-import { triageRunId } from "@/lib/triage/convex";
 import { getHarborTriageRun, HarborRequestError } from "@/lib/triage/harbor";
+import { triageRunId } from "@/lib/triage/run-sinks";
+import { serverCaller } from "@/lib/trpc/server";
 
 export const GET = async (
   request: Request,
@@ -27,11 +25,11 @@ export const GET = async (
     }
 
     const convexRunId = triageRunId(runId);
-    const client = convexClient(principal.authToken);
+    const caller = await serverCaller();
 
     const [run, artifacts] = await Promise.all([
-      client.query(api.runs.get, { runId: convexRunId }),
-      client.query(api.runs.artifactsForRun, { runId: convexRunId }),
+      caller.runs.get({ runId: convexRunId }),
+      caller.runs.artifactsForRun({ runId: convexRunId }),
     ]);
 
     return run

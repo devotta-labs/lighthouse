@@ -2,9 +2,12 @@
 
 import { useChat } from "@ai-sdk/react";
 import { WorkflowChatTransport } from "@ai-sdk/workflow";
+import { useQueryClient } from "@tanstack/react-query";
 import type { TriageUIMessage } from "@workspace/triage-agent";
 import type { ChatTransport } from "ai";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+
+import { invalidateAppQueries } from "@/lib/trpc/query-client";
 
 export const createTranscriptStreamConnection = (api: string) => {
   let controller: AbortController | null = null;
@@ -48,6 +51,24 @@ export const useTranscript = (workflowRunId: string, api: string) => {
     throttle: 100,
     transport: connection.transport,
   });
+
+  const queryClient = useQueryClient();
+  const previousStatus = useRef(status);
+
+  useEffect(() => {
+    const previous = previousStatus.current;
+    previousStatus.current = status;
+
+    const started = status === "streaming" && previous !== "streaming";
+
+    const ended =
+      (previous === "streaming" || previous === "submitted") &&
+      (status === "ready" || status === "error");
+
+    if (started || ended) {
+      void invalidateAppQueries(queryClient);
+    }
+  }, [queryClient, status]);
 
   return {
     error,

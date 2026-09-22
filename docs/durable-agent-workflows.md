@@ -91,9 +91,9 @@ The package does not insert or initiate `"use workflow"` on our behalf. The
 Workflow DevKit compiler transforms our directive-bearing function and attaches
 the metadata that `start()` needs.
 
-### Convex
+### Postgres
 
-Convex stores product-facing state such as tickets, triage runs, statuses,
+Postgres stores product-facing state such as tickets, triage runs, statuses,
 results, artifacts, and credential leases. This is separate from Workflow
 DevKit's execution log and persistent output stream.
 

@@ -1,14 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import {
   assertVercelAuth,
   buildTriagePrompt,
   buildVerifierPrompt,
-  createConvexRunSink,
   createRun,
+  createTriageRunSink,
   fetchIssue,
   issueAttachments,
   ticketFields,
@@ -18,13 +16,13 @@ import {
 } from "@workspace/triage-agent";
 import { start } from "workflow/api";
 
-import { getToken } from "@/lib/auth-server";
-import { convexClient } from "@/lib/convex";
+import { serviceCaller } from "@/lib/service-caller";
 import {
   authorizeHarborApiKey,
   startHarborTriageRun,
 } from "@/lib/triage/harbor";
 import { getExecutionHarnessAvailability } from "@/lib/triage/harness-availability";
+import { serverCaller } from "@/lib/trpc/server";
 import { triageWorkflow } from "@/workflows/triage/workflow";
 
 const JIRA_KEY_PATTERN = /^DHIS2-\d+$/u;
@@ -32,7 +30,7 @@ const JIRA_KEY_PATTERN = /^DHIS2-\d+$/u;
 export type StartTriageRunResult =
   | {
       ok: true;
-      convexRunId: Id<"triageRuns">;
+      convexRunId: string;
       workflowRunId: string;
     }
   | { ok: false; error: string };
@@ -45,29 +43,20 @@ export const startTriageRun = async (
     rerunNote?: string;
     sandboxName?: string;
     skipVerifier?: boolean;
-  } = {},
-  requestAuthToken?: string
+  } = {}
 ): Promise<StartTriageRunResult> => {
   if (!JIRA_KEY_PATTERN.test(jiraKey)) {
     return { error: `Invalid ticket key: ${jiraKey}`, ok: false };
   }
 
   try {
-    const authToken = options.harborApiKey
-      ? undefined
-      : (requestAuthToken ?? (await getToken()));
+    const caller = options.harborApiKey
+      ? serviceCaller()
+      : await serverCaller();
 
-    if (!(authToken || options.harborApiKey)) {
-      return { error: "Not authenticated", ok: false };
-    }
-
-    const client = convexClient(authToken);
-
-    // Check before credential-pool access, Jira requests, or workflow startup.
-    // The later Convex mutation still enforces its own access boundary.
     const authorized = options.harborApiKey
       ? await authorizeHarborApiKey(options.harborApiKey, "start")
-      : await client.query(api.users.currentUser, {});
+      : await caller.users.currentUser();
 
     if (!authorized) {
       return { error: "Not authenticated", ok: false };
@@ -101,7 +90,7 @@ export const startTriageRun = async (
           workflowCapabilityHash,
         })
       : await createRun(
-          client,
+          caller,
           ticketFields(issue),
           ticketSnapshot(issue),
           harness,
@@ -129,7 +118,7 @@ export const startTriageRun = async (
         },
       ]);
 
-      await client.mutation(api.runs.attachWorkflow, {
+      await caller.runs.attachWorkflow({
         runId,
         workflowRunId: run.runId,
         workflowToken,
@@ -145,8 +134,8 @@ export const startTriageRun = async (
       const message = error instanceof Error ? error.message : String(error);
 
       try {
-        await createConvexRunSink(
-          client,
+        await createTriageRunSink(
+          caller,
           runId,
           workflowToken,
           skipVerifier ? "triage" : "verifier"

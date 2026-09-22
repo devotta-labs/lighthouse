@@ -1,6 +1,7 @@
 "use client";
 
 import { XCircleIcon } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -24,12 +25,14 @@ export const useCancelTriage = (
 ): UseCancelTriageResult => {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const requestCancel = () => {
     startTransition(async () => {
       const result = await cancelTriage(runId);
 
       if (result.ok) {
+        await queryClient.invalidateQueries();
         toast.success("Run canceled");
         onSuccess?.();
 

@@ -71,7 +71,7 @@ test("Harbor sends its Better Auth key without a bearer fallback", async () => {
 
     if (String(input).endsWith("/api/triage/runs")) {
       return Response.json({
-        convexRunId: "run-1",
+        convexRunId: "4b9f2c1e-8a3d-4f6b-9c2e-1d7a5b3c9e0f",
         workflowRunId: "workflow-1",
       });
     }
@@ -79,11 +79,16 @@ test("Harbor sends its Better Auth key without a bearer fallback", async () => {
     return Response.json({
       artifacts: [],
       run: {
-        _creationTime: 1,
-        _id: "run-1",
+        createdAt: 1,
         harness: "claude-code",
+        id: "4b9f2c1e-8a3d-4f6b-9c2e-1d7a5b3c9e0f",
+        skipVerifier: true,
+        stages: {
+          triage: { status: "pending" },
+          verifier: { status: "skipped" },
+        },
         status: "queued",
-        ticketId: "ticket-1",
+        ticketId: "7c1e3a5b-2d4f-4e8a-b6c9-0f1a2b3c4d5e",
         ticketSnapshot: {
           affectedVersions: [],
           comments: [],
@@ -104,7 +109,7 @@ test("Harbor sends its Better Auth key without a bearer fallback", async () => {
     await fetchTriageRunRecord({
       apiKey: "sf_harbor_test",
       appUrl: "https://example.test",
-      convexRunId: "run-1",
+      convexRunId: "4b9f2c1e-8a3d-4f6b-9c2e-1d7a5b3c9e0f",
     });
 
     assert.equal(requests.length, 2);

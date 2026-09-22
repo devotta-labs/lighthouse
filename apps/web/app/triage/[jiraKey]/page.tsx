@@ -1,9 +1,8 @@
-import { api } from "@workspace/backend/convex/_generated/api";
-
 import { AppShell } from "@/components/app-shell";
 import { TicketDashboard } from "@/components/ticket-dashboard";
-import { preloadAuthQuery } from "@/lib/auth-server";
 import { getAllHarnessAvailability } from "@/lib/triage/harness-availability";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const TicketDashboardPage = async ({
   params,
@@ -12,9 +11,9 @@ const TicketDashboardPage = async ({
 }) => {
   const { jiraKey } = await params;
 
-  const [harnessAvailability, preloadedDashboard] = await Promise.all([
+  const [harnessAvailability] = await Promise.all([
     getAllHarnessAvailability(),
-    preloadAuthQuery(api.tickets.dashboard, { jiraKey }),
+    prefetch(trpc.tickets.dashboard.queryOptions({ jiraKey })),
   ]);
 
   return (
@@ -26,11 +25,12 @@ const TicketDashboardPage = async ({
       ]}
       flush
     >
-      <TicketDashboard
-        harnessAvailability={harnessAvailability}
-        jiraKey={jiraKey}
-        preloadedDashboard={preloadedDashboard}
-      />
+      <HydrateClient>
+        <TicketDashboard
+          harnessAvailability={harnessAvailability}
+          jiraKey={jiraKey}
+        />
+      </HydrateClient>
     </AppShell>
   );
 };

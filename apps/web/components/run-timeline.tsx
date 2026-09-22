@@ -1,9 +1,7 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react";
-import type { api } from "@workspace/backend/convex/_generated/api";
 import { cn } from "@workspace/ui/lib/utils";
-import type { FunctionReturnType } from "convex/server";
 import { AnimatePresence, MotionConfig, m } from "motion/react";
 import Link from "next/link";
 import { useId, useState } from "react";
@@ -18,8 +16,9 @@ import {
   STAGE_DOT_STYLES,
   STAGE_TITLES,
 } from "@/lib/triage/status";
+import type { RouterOutputs } from "@/lib/trpc/types";
 
-type Dashboard = NonNullable<FunctionReturnType<typeof api.tickets.dashboard>>;
+type Dashboard = NonNullable<RouterOutputs["tickets"]["dashboard"]>;
 
 type Run = Dashboard["runs"][number];
 
@@ -99,7 +98,7 @@ const StageRow = ({
     state.status === "succeeded" ||
     state.status === "failed";
 
-  const transcriptHref = `/triage/${jiraKey}/runs/${run._id}/${stage}`;
+  const transcriptHref = `/triage/${jiraKey}/runs/${run.id}/${stage}`;
 
   return (
     <RailRow dot={<RailDot status={state.status} />}>
@@ -297,7 +296,7 @@ const OutcomeRow = ({ run }: { run: Run }) => {
     );
   }
 
-  return <FinishedOutcomeRow key={run._id} run={run} />;
+  return <FinishedOutcomeRow key={run.id} run={run} />;
 };
 
 export const RunTimeline = ({
@@ -315,7 +314,7 @@ export const RunTimeline = ({
     run.status === "cancelling";
 
   const now = useTicker(live);
-  const queuedFor = (run.startedAt ?? now) - run._creationTime;
+  const queuedFor = (run.startedAt ?? now) - run.createdAt;
   const duration = runDuration(run, now);
 
   const statusText = (() => {
@@ -352,7 +351,7 @@ export const RunTimeline = ({
           )}
           <Link
             className="decoration-border hover:text-foreground ml-auto underline underline-offset-2"
-            href={`/triage/${jiraKey}/runs/${run._id}`}
+            href={`/triage/${jiraKey}/runs/${run.id}`}
           >
             View run
           </Link>
@@ -376,14 +375,14 @@ export const RunTimeline = ({
           </RailRow>
           <StageRow
             jiraKey={jiraKey}
-            key={`${run._id}-verifier-${run.stages.verifier.status}`}
+            key={`${run.id}-verifier-${run.stages.verifier.status}`}
             now={now}
             run={run}
             stage="verifier"
           />
           <StageRow
             jiraKey={jiraKey}
-            key={`${run._id}-triage-${run.stages.triage.status}`}
+            key={`${run.id}-triage-${run.stages.triage.status}`}
             now={now}
             run={run}
             stage="triage"

@@ -2,9 +2,8 @@
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
   "globalEnv": [
-    "CONVEX_URL",
-    "NEXT_PUBLIC_CONVEX_URL",
-    "NEXT_PUBLIC_CONVEX_SITE_URL",
+    "DATABASE_URL",
+    "CRON_SECRET",
     "SITE_URL",
     "BETTER_AUTH_SECRET",
     "CLAUDE_CODE_OAUTH_TOKEN",

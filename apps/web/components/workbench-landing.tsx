@@ -1,6 +1,5 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ClockIcon,
   DotsThreeIcon,
@@ -9,8 +8,11 @@ import {
   TerminalWindowIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import {
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { responseError } from "@workspace/backend/validation";
 import {
   AlertDialog,
@@ -57,8 +59,6 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import type { Preloaded } from "convex/react";
-import { useMutation } from "convex/react";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useState } from "react";
@@ -68,6 +68,7 @@ import type { HarnessAvailability } from "@/components/harness-options";
 import { WorkbenchComposer } from "@/components/workbench-composer";
 import type { WorkbenchRunStatus } from "@/components/workbench-status";
 import { WorkbenchStatusDot } from "@/components/workbench-status";
+import { useTRPC } from "@/lib/trpc/client";
 
 const initialsOf = (name: string): string =>
   name
@@ -94,7 +95,7 @@ const relativeTime = (timestamp: number): string => {
 };
 
 interface RunTarget {
-  id: Id<"workbenchRuns">;
+  id: string;
   name: string;
 }
 
@@ -122,16 +123,24 @@ const RunStatusIndicator = ({ status }: { status: WorkbenchRunStatus }) => {
 
 const useWorkbenchLanding = ({
   harnessAvailability,
-  preloadedDatabases,
-  preloadedRuns,
 }: {
   harnessAvailability: HarnessAvailability;
-  preloadedDatabases: Preloaded<typeof api.databases.list>;
-  preloadedRuns: Preloaded<typeof api.workbenchRuns.list>;
 }) => {
-  const databases = usePreloadedAuthQuery(preloadedDatabases) ?? [];
-  const runsData = usePreloadedAuthQuery(preloadedRuns);
-  const renameRun = useMutation(api.workbenchRuns.rename);
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+
+  const { data: databases } = useSuspenseQuery(
+    trpc.databases.list.queryOptions()
+  );
+
+  const { data: runsData } = useSuspenseQuery(
+    trpc.workbenchRuns.list.queryOptions()
+  );
+
+  const { mutateAsync: renameRun } = useMutation(
+    trpc.workbenchRuns.rename.mutationOptions()
+  );
+
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
   const [renameTarget, setRenameTarget] = useState<RunTarget | null>(null);
@@ -140,9 +149,9 @@ const useWorkbenchLanding = ({
   const [isRenaming, setIsRenaming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const needle = query.trim().toLowerCase();
-  const currentUserId = runsData?.currentUserId;
+  const { currentUserId } = runsData;
 
-  const visible = (runsData?.runs ?? []).filter((run) => {
+  const visible = runsData.runs.filter((run) => {
     const title = run.name ?? run.prompt;
 
     return (
@@ -190,6 +199,7 @@ const useWorkbenchLanding = ({
         throw new Error(await responseError(response, "Could not delete run"));
       }
 
+      await queryClient.invalidateQueries();
       setDeleteTarget(null);
       toast.success("Run deleted");
     } catch (error) {
@@ -320,7 +330,7 @@ export const WorkbenchLanding = (
               ) : (
                 visible.map((run) => {
                   const title = run.name ?? run.prompt;
-                  const isPending = run._id.startsWith("optimistic:");
+                  const isPending = run.id.startsWith("optimistic:");
 
                   const runContent = (
                     <>
@@ -330,7 +340,7 @@ export const WorkbenchLanding = (
                       </div>
                       <div className="text-muted-foreground mt-0.5 truncate pl-3.5 text-xs">
                         {initialsOf(run.startedByName)} ·{" "}
-                        {relativeTime(run._creationTime)}
+                        {relativeTime(run.createdAt)}
                       </div>
                     </>
                   );
@@ -338,7 +348,7 @@ export const WorkbenchLanding = (
                   const runLink = (
                     <Link
                       className="hover:bg-accent/40 block min-w-0 flex-1 px-3 py-2.5 transition-colors"
-                      href={`/workbench/runs/${run._id}`}
+                      href={`/workbench/runs/${run.id}`}
                     >
                       {runContent}
                     </Link>
@@ -348,7 +358,7 @@ export const WorkbenchLanding = (
                     return (
                       <li
                         className="group flex items-center opacity-60"
-                        key={run._id}
+                        key={run.id}
                       >
                         <span className="block min-w-0 flex-1 px-3 py-2.5">
                           {runContent}
@@ -358,13 +368,13 @@ export const WorkbenchLanding = (
                   }
 
                   return (
-                    <li className="group flex items-center" key={run._id}>
+                    <li className="group flex items-center" key={run.id}>
                       <ContextMenu>
                         <ContextMenuTrigger render={runLink} />
                         <ContextMenuContent>
                           <ContextMenuItem
                             onClick={() => {
-                              setRenameTarget({ id: run._id, name: title });
+                              setRenameTarget({ id: run.id, name: title });
                               setRenameValue(title);
                             }}
                           >
@@ -374,7 +384,7 @@ export const WorkbenchLanding = (
                           <ContextMenuSeparator />
                           <ContextMenuItem
                             onClick={() =>
-                              setDeleteTarget({ id: run._id, name: title })
+                              setDeleteTarget({ id: run.id, name: title })
                             }
                             variant="destructive"
                           >
@@ -401,7 +411,7 @@ export const WorkbenchLanding = (
                             className="min-h-11 lg:min-h-0"
                             closeOnClick
                             onClick={() => {
-                              setRenameTarget({ id: run._id, name: title });
+                              setRenameTarget({ id: run.id, name: title });
                               setRenameValue(title);
                             }}
                           >
@@ -413,7 +423,7 @@ export const WorkbenchLanding = (
                             className="min-h-11 lg:min-h-0"
                             closeOnClick
                             onClick={() =>
-                              setDeleteTarget({ id: run._id, name: title })
+                              setDeleteTarget({ id: run.id, name: title })
                             }
                             variant="destructive"
                           >

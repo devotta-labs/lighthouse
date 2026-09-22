@@ -7,7 +7,7 @@ adapter and ChatGPT-managed Codex access; it never uses an OpenAI API key or AI
 Gateway model billing.
 
 Runs execute in the web app as a durable Workflow DevKit workflow
-(`apps/web/workflows/triage`), which imports the agent, the tools and the Convex
+(`apps/web/workflows/triage`), which imports the agent, the tools and the run
 sink from this package.
 
 ```
@@ -16,7 +16,7 @@ src/harness/            triage environment mapping and Codex credential pool
 ../agent-runtime/       shared Claude/Codex adapters and Vercel Sandbox provider
 src/sandbox/            DHIS2 wrapper and bootstrap: Docker, browser, template
 src/jira/               issue fetching, ADF rendering, prompt building
-src/runs/               Convex run persistence; start a run in the app, tail its stream
+src/runs/               run persistence sinks; start a run in the app, tail its stream
 src/skills/             skill definitions shared by the agent and the Codex adapter
 bootstrap/              shell scripts the sandbox hooks run
 dhis2/                  the Compose template itself, copied into each session
@@ -56,13 +56,13 @@ The UI selects the adapter for each run:
 | Value         | Model authentication                                |
 | ------------- | --------------------------------------------------- |
 | `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
-| `codex`       | A leased ChatGPT `auth.json` stored in Convex       |
+| `codex`       | A leased ChatGPT `auth.json` stored in Postgres     |
 
 Environment configuration:
 
 ```dotenv
 CLAUDE_CODE_OAUTH_TOKEN=<set in the deployment secret store>
-CODEX_CREDENTIAL_POOL_SECRET=<same secret configured in Convex>
+CODEX_CREDENTIAL_POOL_SECRET=<same secret configured in the web app>
 
 # Optional shared settings
 TRIAGE_HARNESS_MODEL=<provider-supported model id>
@@ -78,14 +78,13 @@ Codex mode rejects `OPENAI_API_KEY`, `CODEX_API_KEY`, and
 created with explicit empty OpenAI auth fields, preventing its normal
 environment auto-detection from falling back to API or Gateway billing.
 
-Codex credentials are stored in Convex and leased exclusively to one Lighthouse
+Codex credentials are stored in Postgres and leased exclusively to one Lighthouse
 run, across both Triage and Workbench. Each pool entry must come from a separate
 ChatGPT login; copying one `auth.json` into several entries would copy the same
 refresh token and would not make concurrent use safe. If every entry is leased,
 the workflow stays queued until one is released.
 
-Configure the same `CODEX_CREDENTIAL_POOL_SECRET` in the Convex deployment and
-the web app. Create each credential once in its own `CODEX_HOME`, then add it to
+Configure `CODEX_CREDENTIAL_POOL_SECRET` in the web app. Create each credential once in its own `CODEX_HOME`, then add it to
 the pool:
 
 ```bash
@@ -94,9 +93,8 @@ pnpm --filter @workspace/backend codex:credential \
   slot-1 /private/path/codex-slot-1/auth.json
 ```
 
-For local development, the upload command reads `CONVEX_URL` and
-`CODEX_CREDENTIAL_POOL_SECRET` from `apps/web/.env.local`, and the
-Lighthouse development wrapper configures the same pool secret in local Convex.
+For local development, the upload command reads `DATABASE_URL` and
+`CODEX_CREDENTIAL_POOL_SECRET` from `apps/web/.env.local`.
 Repeat with a different `CODEX_HOME` for each concurrent slot.
 
 References:
@@ -259,7 +257,7 @@ package disables every one of those paths:
 3. Before Codex starts, the leased `auth.json` is written to
    `$CODEX_HOME/auth.json`. Resumed workflow slices keep the sandbox copy so a
    refreshed file is never overwritten with the original lease.
-4. The sandbox provider checkpoints the current file back to Convex before the
+4. The sandbox provider checkpoints the current file back to the pool before the
    AI SDK delegates to Vercel's `destroy()`. The checkpoint also releases the
    lease. If it fails, the sandbox is stopped rather than deleted.
 

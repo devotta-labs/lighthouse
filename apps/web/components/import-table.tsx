@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  convexAction,
-  convexQuery,
-  useConvexMutation,
-} from "@convex-dev/react-query";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
 import { Button } from "@workspace/ui/components/button";
 import {
   Combobox,
@@ -27,10 +21,11 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table";
-import { useAction, useConvexAuth } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
 import { IssueDialog } from "@/components/issue-dialog";
+import { useTRPC, useTRPCClient } from "@/lib/trpc/client";
+import { EXTERNAL_QUERY_META } from "@/lib/trpc/query-client";
 
 const useDebounced = (value: string, delayMs: number) => {
   const [debounced, setDebounced] = useState(value);
@@ -129,7 +124,8 @@ const FilterSelect = ({
 };
 
 export const ImportTable = () => {
-  const { isAuthenticated } = useConvexAuth();
+  const trpc = useTRPC();
+  const trpcClient = useTRPCClient();
   const [searchText, setSearchText] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [issueTypes, setIssueTypes] = useState<string[]>(["Bug"]);
@@ -138,18 +134,18 @@ export const ImportTable = () => {
   const debouncedSearch = useDebounced(searchText, 300);
 
   const { data: filterOptions } = useQuery(
-    convexAction(api.jira.filterOptions, isAuthenticated ? {} : "skip")
+    trpc.jira.filterOptions.queryOptions(undefined, {
+      meta: EXTERNAL_QUERY_META,
+    })
   );
-
-  const searchIssues = useAction(api.jira.searchIssues);
 
   const { data, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery({
-      enabled: isAuthenticated,
       getNextPageParam: (lastPage) => lastPage.nextPageToken,
       initialPageParam: undefined,
+      meta: EXTERNAL_QUERY_META,
       queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
-        searchIssues({
+        trpcClient.jira.searchIssues.query({
           components: components.length ? components : undefined,
           issueTypes: issueTypes.length ? issueTypes : undefined,
           nextPageToken: pageParam,
@@ -173,15 +169,13 @@ export const ImportTable = () => {
     fetchNextPage
   );
 
-  const { data: tickets } = useQuery(
-    convexQuery(api.tickets.board, isAuthenticated ? {} : "skip")
-  );
+  const { data: tickets } = useQuery(trpc.tickets.board.queryOptions());
 
   const importedKeys = new Set(tickets?.map((ticket) => ticket.jiraKey));
 
-  const importTicket = useMutation({
-    mutationFn: useConvexMutation(api.tickets.importFromJira),
-  });
+  const importTicket = useMutation(
+    trpc.tickets.importFromJira.mutationOptions()
+  );
 
   return (
     <div className="flex h-full flex-col gap-3">

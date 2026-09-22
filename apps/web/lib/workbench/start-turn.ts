@@ -1,12 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
 import { assertVercelAuth } from "@workspace/workbench-agent";
 import { start } from "workflow/api";
 
-import { convexClient } from "@/lib/convex";
+import type { serviceCaller } from "@/lib/service-caller";
 /* eslint-disable no-await-in-loop -- Stream reads, polling, and state transitions must complete in order before the next iteration. */
 
 interface WorkflowCapability {
@@ -14,7 +12,7 @@ interface WorkflowCapability {
   token: string;
 }
 
-type WorkbenchClient = ReturnType<typeof convexClient>;
+export type WorkbenchClient = ReturnType<typeof serviceCaller>;
 
 const CLEANUP_POLL_INTERVAL_MS = 250;
 
@@ -22,11 +20,11 @@ const CLEANUP_POLL_ATTEMPTS = 120;
 
 const queryTurnLaunchState = async (
   client: WorkbenchClient,
-  turnId: Id<"workbenchTurns">,
+  turnId: string,
   workflowToken: string
 ) => {
   try {
-    return await client.query(api.workbenchRuns.turnLaunchState, {
+    return await client.workbenchRuns.turnLaunchState({
       turnId,
       workflowToken,
     });
@@ -44,10 +42,22 @@ export const createWorkflowCapability = (): WorkflowCapability => {
   };
 };
 
+const cancelQuietly = async (workflow: {
+  cancel: () => Promise<void>;
+}): Promise<boolean> => {
+  try {
+    await workflow.cancel();
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const startWorkflow = async (
   client: WorkbenchClient,
-  runId: Id<"workbenchRuns">,
-  turnId: Id<"workbenchTurns">,
+  runId: string,
+  turnId: string,
   workflowToken: string
 ): Promise<void> => {
   const { workbenchTurnWorkflow } =
@@ -58,43 +68,23 @@ const startWorkflow = async (
   ]);
 
   try {
-    await client.mutation(api.workbenchRuns.attachWorkflow, {
+    await client.workbenchRuns.attachWorkflow({
       turnId,
       workflowRunId: workflow.runId,
       workflowToken,
     });
   } catch (error) {
-    // attachWorkflow can commit before its response is lost; check which
-    // workflow the turn points at before cancelling anything.
-    const latest = await (async () => {
-      try {
-        return await client.query(api.workbenchRuns.turnLaunchState, {
-          turnId,
-          workflowToken,
-        });
-      } catch {
-        return null;
-      }
-    })();
+    const latest = await queryTurnLaunchState(client, turnId, workflowToken);
 
     if (latest?.workflowRunId) {
       if (latest.workflowRunId !== workflow.runId) {
-        // A concurrent launch attached a different workflow; ours is orphaned.
-        try {
-          await workflow.cancel();
-        } catch {
-          // Cleanup is best effort; the caller handles the primary failure.
-        }
+        await cancelQuietly(workflow);
       }
 
       return;
     }
 
-    try {
-      await workflow.cancel();
-    } catch {
-      // Cleanup is best effort; the caller handles the primary failure.
-    }
+    await cancelQuietly(workflow);
 
     throw error;
   }
@@ -102,16 +92,16 @@ const startWorkflow = async (
 
 export const launchPromotedWorkbenchTurns = async (
   client: WorkbenchClient,
-  runId: Id<"workbenchRuns">,
-  firstTurnId: Id<"workbenchTurns">,
+  runId: string,
+  firstTurnId: string,
   firstWorkflowToken: string
-): Promise<{ error?: string; launchedTurnId?: Id<"workbenchTurns"> }> => {
+): Promise<{ error?: string; launchedTurnId?: string }> => {
   let turnId = firstTurnId;
   let workflowToken = firstWorkflowToken;
   let lastError: string | undefined;
 
   while (true) {
-    const launchState = await client.query(api.workbenchRuns.turnLaunchState, {
+    const launchState = await client.workbenchRuns.turnLaunchState({
       turnId,
       workflowToken,
     });
@@ -140,7 +130,7 @@ export const launchPromotedWorkbenchTurns = async (
       lastError = `Workflow launch failed: ${String(error)}`;
       const nextCapability = createWorkflowCapability();
 
-      const failure = await client.mutation(api.workbenchRuns.failTurn, {
+      const failure = await client.workbenchRuns.failTurn({
         error: lastError,
         nextWorkflowCapabilityHash: nextCapability.hash,
         nextWorkflowCapabilityToken: nextCapability.token,
@@ -160,19 +150,16 @@ export const launchPromotedWorkbenchTurns = async (
 
 export const activateQueuedWorkbenchTurn = async (
   client: WorkbenchClient,
-  runId: Id<"workbenchRuns">
-): Promise<{ error?: string; launchedTurnId?: Id<"workbenchTurns"> }> => {
+  runId: string
+): Promise<{ error?: string; launchedTurnId?: string }> => {
   const capability = createWorkflowCapability();
 
   for (let attempt = 0; attempt < CLEANUP_POLL_ATTEMPTS; attempt += 1) {
-    const activation = await client.mutation(
-      api.workbenchRuns.activateNextQueuedTurn,
-      {
-        runId,
-        workflowCapabilityHash: capability.hash,
-        workflowCapabilityToken: capability.token,
-      }
-    );
+    const activation = await client.workbenchRuns.activateNextQueuedTurn({
+      runId,
+      workflowCapabilityHash: capability.hash,
+      workflowCapabilityToken: capability.token,
+    });
 
     if (activation.state === "cleanup") {
       await delay(CLEANUP_POLL_INTERVAL_MS);
@@ -199,16 +186,16 @@ export const activateQueuedWorkbenchTurn = async (
 };
 
 export const launchWorkbenchTurn = async (input: {
-  authToken: string;
-  runId: Id<"workbenchRuns">;
-  turnId: Id<"workbenchTurns">;
+  client: WorkbenchClient;
+  runId: string;
+  turnId: string;
   workflowToken: string;
 }): Promise<{ error?: string; ok: boolean }> => {
   try {
     assertVercelAuth();
 
     const launch = await launchPromotedWorkbenchTurns(
-      convexClient(input.authToken),
+      input.client,
       input.runId,
       input.turnId,
       input.workflowToken

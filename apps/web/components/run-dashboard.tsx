@@ -1,6 +1,5 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   ArrowCounterClockwiseIcon,
   CaretRightIcon,
@@ -9,7 +8,7 @@ import {
   PlayIcon,
   ToolboxIcon,
 } from "@phosphor-icons/react";
-import type { api } from "@workspace/backend/convex/_generated/api";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import {
   Tooltip,
@@ -18,8 +17,6 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import type { Preloaded } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useId, useState } from "react";
@@ -44,9 +41,13 @@ import {
 import {
   RUN_STATUS_LABELS,
   RUN_STATUS_STYLES,
+  stageStreamSignalApi,
   STAGE_DOT_STYLES,
   STAGE_TITLES,
 } from "@/lib/triage/status";
+import { useTRPC } from "@/lib/trpc/client";
+import type { RouterOutputs } from "@/lib/trpc/types";
+import { useWorkflowStreamSignal } from "@/lib/use-workflow-stream-signal";
 
 const Card = ({ children }: { children: React.ReactNode }) => (
   <section className="bg-card rounded-xl border shadow-xs">{children}</section>
@@ -240,9 +241,7 @@ const QuietLink = ({
   </Link>
 );
 
-type DashboardRun = NonNullable<
-  FunctionReturnType<typeof api.runs.watch>
->["run"];
+type DashboardRun = NonNullable<RouterOutputs["runs"]["watch"]>["run"];
 
 const QualityCheckReport = ({
   run,
@@ -421,19 +420,23 @@ const PendingTriageReport = ({ run }: { run: DashboardRun }) => (
 export const RunDashboard = ({
   harnessAvailability,
   jiraKey,
-  preloadedRun,
   runId,
 }: {
   harnessAvailability: HarnessAvailability;
   jiraKey: string;
-  preloadedRun: Preloaded<typeof api.runs.watch>;
   runId: string;
 }) => {
-  const data = usePreloadedAuthQuery(preloadedRun);
+  const trpc = useTRPC();
+
+  const { data } = useSuspenseQuery(trpc.runs.watch.queryOptions({ runId }));
+
   const [rerunRequest, setRerunRequest] = useState<RerunRequest | null>(null);
   const run = data?.run;
   const live = run?.status === "queued" || run?.status === "running";
   const now = useTicker(live);
+
+  useWorkflowStreamSignal(stageStreamSignalApi(run, "verifier"));
+  useWorkflowStreamSignal(stageStreamSignalApi(run, "triage"));
 
   if (!(data && run)) {
     return <RunNotFound dashboardHref={`/triage/${jiraKey}`} />;
@@ -488,9 +491,7 @@ export const RunDashboard = ({
               setRerunRequest={setRerunRequest}
             />
 
-            {run.result && (
-              <RunResultCard result={run.result} runId={run._id} />
-            )}
+            {run.result && <RunResultCard result={run.result} runId={run.id} />}
             <PendingTriageReport run={run} />
           </div>
 

@@ -20,7 +20,6 @@
     "@workspace/backend": "workspace:*",
     "@workspace/dhis2-agent-core": "workspace:*",
     "ai": "^7.0.101",
-    "convex": "^1.45.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

@@ -4,7 +4,7 @@ import type {
 } from "@workspace/backend/client";
 import { FatalError } from "workflow";
 
-import { codexCredentialPool } from "@/lib/convex";
+import { codexCredentialPool } from "@/lib/service-caller";
 
 type Claim = "claimed" | "at_capacity" | "not_queued";
 

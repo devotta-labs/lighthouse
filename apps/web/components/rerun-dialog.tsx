@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import type { ExecutionHarnessProvider } from "@workspace/triage-agent";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -38,6 +39,7 @@ const OpenRerunDialog = ({
   request: RerunRequest;
 }) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [harness, setHarness] = useState(defaultHarness);
   const [note, setNote] = useState("");
   const [skipVerifier, setSkipVerifier] = useState(request.skipVerifier);
@@ -57,6 +59,7 @@ const OpenRerunDialog = ({
         return;
       }
 
+      await queryClient.invalidateQueries();
       onClose();
       router.push(`/triage/${jiraKey}/runs/${result.runId}`);
     });

@@ -1,4 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then cd ../../packages/backend && npx convex deploy --cmd 'cd ../../apps/web && pnpm run build'; else pnpm run build; fi"
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then pnpm --dir ../../packages/backend db:migrate && pnpm run build; else pnpm run build; fi",
+  "crons": [
+    { "path": "/api/cron/scheduled-jobs", "schedule": "* * * * *" },
+    { "path": "/api/cron/end-expired-runs", "schedule": "17 * * * *" },
+    { "path": "/api/cron/cleanup-abandoned-uploads", "schedule": "37 * * * *" }
+  ]
 }

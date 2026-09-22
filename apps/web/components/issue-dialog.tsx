@@ -1,9 +1,7 @@
 "use client";
 
-import { convexAction } from "@convex-dev/react-query";
 import { ArrowSquareOutIcon, PaperclipIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@workspace/backend/convex/_generated/api";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
@@ -12,8 +10,10 @@ import {
 } from "@workspace/ui/components/dialog";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
-import { useConvexAuth } from "convex/react";
 import DOMPurify from "dompurify";
+
+import { useTRPC } from "@/lib/trpc/client";
+import { EXTERNAL_QUERY_META } from "@/lib/trpc/query-client";
 
 const richText = cn(
   "text-sm leading-relaxed break-words",
@@ -64,12 +64,14 @@ export const IssueDialog = ({
   onImport: () => void;
   onOpenChange: (open: boolean) => void;
 }) => {
-  const { isAuthenticated } = useConvexAuth();
+  const trpc = useTRPC();
 
-  const { data: details, isPending } = useQuery({
-    ...convexAction(api.jira.issueDetails, { jiraKey: jiraKey ?? "" }),
-    enabled: isAuthenticated && jiraKey !== null,
-  });
+  const { data: details, isPending } = useQuery(
+    trpc.jira.issueDetails.queryOptions(
+      jiraKey === null ? skipToken : { jiraKey },
+      { meta: EXTERNAL_QUERY_META }
+    )
+  );
 
   return (
     <Dialog onOpenChange={onOpenChange} open={jiraKey !== null}>

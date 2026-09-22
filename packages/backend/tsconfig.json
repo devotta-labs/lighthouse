@@ -10,6 +10,6 @@
     "declarationMap": false,
     "strictNullChecks": true
   },
-  "include": ["src", "convex"],
+  "include": ["src", "scripts", "drizzle.config.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

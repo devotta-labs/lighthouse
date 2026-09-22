@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import type { StoredVerifierVerdict } from "@workspace/backend/schemas";
 
 import { relatedItemCategory, relatedItemGroups } from "./related-items";
 
-type Verdict = NonNullable<Doc<"triageRuns">["verifierVerdict"]>;
+type Verdict = StoredVerifierVerdict;
 
 const base = {
   gate: "passed",

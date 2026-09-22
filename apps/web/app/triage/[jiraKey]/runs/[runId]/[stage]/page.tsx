@@ -1,10 +1,10 @@
-import { api } from "@workspace/backend/convex/_generated/api";
 import { notFound } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { StageTranscriptView } from "@/components/stage-transcript-view";
-import { preloadAuthQuery } from "@/lib/auth-server";
 import { runStageRouteParamsSchema } from "@/lib/triage/run-route-params";
+import { HydrateClient } from "@/lib/trpc/hydrate-client";
+import { prefetch, trpc } from "@/lib/trpc/server";
 
 const TriageStagePage = async ({
   params,
@@ -18,7 +18,7 @@ const TriageStagePage = async ({
   }
 
   const { jiraKey, runId, stage } = parsed.data;
-  const preloadedRun = await preloadAuthQuery(api.runs.watch, { runId });
+  await prefetch(trpc.runs.watch.queryOptions({ runId }));
 
   return (
     <AppShell
@@ -31,12 +31,9 @@ const TriageStagePage = async ({
       ]}
       flush
     >
-      <StageTranscriptView
-        jiraKey={jiraKey}
-        preloadedRun={preloadedRun}
-        runId={runId}
-        stage={stage}
-      />
+      <HydrateClient>
+        <StageTranscriptView jiraKey={jiraKey} runId={runId} stage={stage} />
+      </HydrateClient>
     </AppShell>
   );
 };

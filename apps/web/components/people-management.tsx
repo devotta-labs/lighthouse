@@ -1,6 +1,5 @@
 "use client";
 
-import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import {
   CaretDownIcon,
   CopySimpleIcon,
@@ -8,8 +7,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { revalidateLogic } from "@tanstack/react-form";
-import { api } from "@workspace/backend/convex/_generated/api";
-import type { Id } from "@workspace/backend/convex/_generated/dataModel";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
@@ -33,14 +31,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
-import type { Preloaded } from "convex/react";
-import { useMutation } from "convex/react";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { useAppForm } from "@/components/app-form";
+import { useTRPC } from "@/lib/trpc/client";
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -215,30 +212,25 @@ export const PeopleManagementSkeleton = () => (
   </div>
 );
 
-export const PeopleManagement = ({
-  preloadedPeople,
-}: {
-  preloadedPeople: Preloaded<typeof api.users.people>;
-}) => {
-  const people = usePreloadedAuthQuery(preloadedPeople);
-  const members = people?.members;
-  const invites = people?.invites;
-  const createInvite = useMutation(api.invites.create);
-  const revokeInvite = useMutation(api.invites.revoke);
-  const setRole = useMutation(api.users.setRole);
+export const PeopleManagement = () => {
+  const trpc = useTRPC();
+  const { data: people } = useSuspenseQuery(trpc.users.people.queryOptions());
+  const { invites, members } = people;
+  const createInvite = useMutation(trpc.invites.create.mutationOptions());
+  const revokeInvite = useMutation(trpc.invites.revoke.mutationOptions());
+  const setRole = useMutation(trpc.users.setRole.mutationOptions());
   const [inviteLink, setInviteLink] = useState<string | null>(null);
-  const [revokingInviteId, setRevokingInviteId] = useState<Id<"invites">>();
+  const [revokingInviteId, setRevokingInviteId] = useState<string>();
   const [changingMemberId, setChangingMemberId] = useState<string>();
   const origin = typeof window === "undefined" ? "" : window.location.origin;
 
-  const adminCount =
-    members?.filter((member) => member.role === "admin").length ?? 0;
+  const adminCount = members.filter((member) => member.role === "admin").length;
 
   const inviteForm = useAppForm({
     defaultValues: defaultInviteValues,
     onSubmit: async ({ formApi, value }) => {
       try {
-        const token = await createInvite({
+        const token = await createInvite.mutateAsync({
           email: value.email.trim().toLowerCase(),
         });
 
@@ -273,11 +265,11 @@ export const PeopleManagement = ({
     }
   };
 
-  const handleRevokeInvite = async (inviteId: Id<"invites">) => {
+  const handleRevokeInvite = async (inviteId: string) => {
     setRevokingInviteId(inviteId);
 
     try {
-      await revokeInvite({ inviteId });
+      await revokeInvite.mutateAsync({ inviteId });
       toast.success("Invite revoked");
     } catch {
       toast.error("Couldn’t revoke the invite. Please try again.");
@@ -290,7 +282,7 @@ export const PeopleManagement = ({
     setChangingMemberId(memberId);
 
     try {
-      await setRole({ role, userId: memberId });
+      await setRole.mutateAsync({ role, userId: memberId });
       toast.success("Role updated");
     } catch (error) {
       toast.error(
@@ -356,15 +348,12 @@ export const PeopleManagement = ({
           <div className="border-b px-4 py-3">
             <h2 className="text-sm font-medium">Pending invites</h2>
           </div>
-          {Boolean(invites === undefined) && (
-            <p className="text-muted-foreground p-4 text-xs">Loading…</p>
-          )}
-          {!(invites === undefined) && Boolean(invites.length === 0) && (
+          {invites.length === 0 && (
             <p className="text-muted-foreground p-4 text-xs">
               No pending invites.
             </p>
           )}
-          {!(invites === undefined) && !(invites.length === 0) && (
+          {invites.length > 0 && (
             <div className="divide-y">
               {invites.map((invite) => {
                 const link = `${origin}/invite/${invite.token}`;
@@ -412,45 +401,41 @@ export const PeopleManagement = ({
           <div className="border-b px-4 py-3">
             <h2 className="text-sm font-medium">Members</h2>
           </div>
-          {members === undefined ? (
-            <p className="text-muted-foreground p-4 text-xs">Loading…</p>
-          ) : (
-            <div className="divide-y">
-              {members.map((member) => {
-                const onlyAdmin = member.role === "admin" && adminCount === 1;
+          <div className="divide-y">
+            {members.map((member) => {
+              const onlyAdmin = member.role === "admin" && adminCount === 1;
 
-                return (
+              return (
+                <div
+                  className="flex items-center gap-3 px-4 py-3"
+                  key={member.id}
+                >
                   <div
-                    className="flex items-center gap-3 px-4 py-3"
-                    key={member.id}
+                    aria-hidden="true"
+                    className="bg-muted flex size-8 shrink-0 items-center justify-center text-xs font-semibold"
                   >
-                    <div
-                      aria-hidden="true"
-                      className="bg-muted flex size-8 shrink-0 items-center justify-center text-xs font-semibold"
-                    >
-                      {member.name.slice(0, 1).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm">{member.name}</p>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {member.email} · Joined{" "}
-                        {joinedDateFormatter.format(member.createdAt)}
-                      </p>
-                    </div>
-                    <RoleControl
-                      disabled={onlyAdmin}
-                      memberId={member.id}
-                      onChange={(memberId, role) =>
-                        handleRoleChange(memberId, role)
-                      }
-                      pending={changingMemberId === member.id}
-                      role={member.role}
-                    />
+                    {member.name.slice(0, 1).toUpperCase()}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm">{member.name}</p>
+                    <p className="text-muted-foreground truncate text-xs">
+                      {member.email} · Joined{" "}
+                      {joinedDateFormatter.format(member.createdAt)}
+                    </p>
+                  </div>
+                  <RoleControl
+                    disabled={onlyAdmin}
+                    memberId={member.id}
+                    onChange={(memberId, role) =>
+                      handleRoleChange(memberId, role)
+                    }
+                    pending={changingMemberId === member.id}
+                    role={member.role}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </section>
       </div>
       <InviteDialog

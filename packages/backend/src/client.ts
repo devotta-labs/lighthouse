@@ -1,30 +1,43 @@
-import { ConvexHttpClient } from "convex/browser";
-
-import { api } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
+import type { createCaller } from "./trpc/root";
 
 export interface CodexCredentialLease {
   authJson: string;
-  credentialId: Id<"codexCredentials">;
+  credentialId: string;
 }
 
-export type CredentialLeaseRunId = Id<"triageRuns"> | Id<"workbenchRuns">;
+export type CredentialLeaseRunId = string;
+
+type CodexCredentialProcedures = ReturnType<
+  typeof createCaller
+>["codexCredentials"];
+
+export interface CodexCredentialCaller {
+  codexCredentials: Pick<
+    CodexCredentialProcedures,
+    | "acquire"
+    | "checkpoint"
+    | "release"
+    | "releaseRun"
+    | "save"
+    | "saveAndRelease"
+  >;
+}
 
 export const createCodexCredentialPool = (
-  client: ConvexHttpClient,
+  caller: CodexCredentialCaller,
   secret: string
 ) => ({
   acquire: async (
     runId: CredentialLeaseRunId
   ): Promise<CodexCredentialLease | null> =>
-    await client.mutation(api.codexCredentials.acquire, { runId, secret }),
+    await caller.codexCredentials.acquire({ runId, secret }),
 
   checkpoint: async (
     runId: CredentialLeaseRunId,
     authJson: string,
     release: boolean
   ): Promise<boolean> =>
-    await client.mutation(api.codexCredentials.checkpoint, {
+    await caller.codexCredentials.checkpoint({
       authJson,
       release,
       runId,
@@ -35,7 +48,7 @@ export const createCodexCredentialPool = (
     runId: CredentialLeaseRunId,
     lease: CodexCredentialLease
   ): Promise<void> => {
-    await client.mutation(api.codexCredentials.release, {
+    await caller.codexCredentials.release({
       credentialId: lease.credentialId,
       runId,
       secret,
@@ -43,10 +56,7 @@ export const createCodexCredentialPool = (
   },
 
   releaseRun: async (runId: CredentialLeaseRunId): Promise<void> => {
-    await client.mutation(api.codexCredentials.releaseRun, {
-      runId,
-      secret,
-    });
+    await caller.codexCredentials.releaseRun({ runId, secret });
   },
 
   save: async (
@@ -54,7 +64,7 @@ export const createCodexCredentialPool = (
     lease: CodexCredentialLease,
     authJson: string
   ): Promise<void> => {
-    await client.mutation(api.codexCredentials.save, {
+    await caller.codexCredentials.save({
       authJson,
       credentialId: lease.credentialId,
       runId,
@@ -67,7 +77,7 @@ export const createCodexCredentialPool = (
     lease: CodexCredentialLease,
     authJson: string
   ): Promise<void> => {
-    await client.mutation(api.codexCredentials.saveAndRelease, {
+    await caller.codexCredentials.saveAndRelease({
       authJson,
       credentialId: lease.credentialId,
       runId,
@@ -77,13 +87,3 @@ export const createCodexCredentialPool = (
 });
 
 export type CodexCredentialPool = ReturnType<typeof createCodexCredentialPool>;
-
-export const createConvexClient = (url: string, authToken?: string) => {
-  const client = new ConvexHttpClient(url);
-
-  if (authToken) {
-    client.setAuth(authToken);
-  }
-
-  return client;
-};

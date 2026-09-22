@@ -50,17 +50,12 @@ export const POST = async (request: Request) => {
     );
   }
 
-  const started = await startTriageRun(
-    body.jiraKey,
-    body.harness,
-    {
-      harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
-      rerunNote: body.rerunNote,
-      sandboxName: body.sandboxName,
-      skipVerifier: body.skipVerifier,
-    },
-    principal.kind === "user" ? principal.authToken : undefined
-  );
+  const started = await startTriageRun(body.jiraKey, body.harness, {
+    harborApiKey: principal.kind === "harbor" ? principal.apiKey : undefined,
+    rerunNote: body.rerunNote,
+    sandboxName: body.sandboxName,
+    skipVerifier: body.skipVerifier,
+  });
 
   if (!started.ok) {
     return Response.json(

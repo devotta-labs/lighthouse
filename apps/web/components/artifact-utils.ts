@@ -1,10 +1,10 @@
-import type { Doc } from "@workspace/backend/convex/_generated/dataModel";
+import type { Artifact } from "@workspace/backend/db/schema";
 import { toast } from "sonner";
 
 export type ArtifactMetadata = Pick<
-  Doc<"artifacts">,
-  "_creationTime" | "_id" | "displayName" | "fileName" | "fileType" | "runId"
->;
+  Artifact,
+  "createdAt" | "displayName" | "fileName" | "fileType" | "id"
+> & { runId?: string };
 
 export type RunArtifact = ArtifactMetadata & { url: string | null };
 
@@ -13,7 +13,7 @@ export type PreviewableArtifact = ArtifactMetadata & { url: string };
 export const MARKDOWN_FILE_PATTERN = /\.(?:md|markdown)$/iu;
 
 export const isMarkdownArtifact = (
-  artifact: Pick<Doc<"artifacts">, "fileName" | "fileType">
+  artifact: Pick<Artifact, "fileName" | "fileType">
 ): boolean =>
   artifact.fileType === "text/markdown" ||
   artifact.fileType === "text/x-markdown" ||
